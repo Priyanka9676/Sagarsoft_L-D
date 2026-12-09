@@ -1,5 +1,106 @@
-# kanvas_tenant_lms_frontend
-KANVAS TENAT LMS FRONTED
+# SagarSoft L&D Frontend (KANVAS Tenant LMS)
+
+The web front end of the KANVAS tenant LMS, built with React 19, TypeScript, Vite, Ant Design and Bootstrap.
+
+## Getting started
+
+### 1. Prerequisites
+
+- **Node.js 22.12 or newer** (20.19+ also works). `.nvmrc` pins 22.12.0, so with nvm run `nvm use`.
+- **npm**, which comes with Node.
+- **Git**.
+- The **backend API** running somewhere you can reach, unless you use mock mode (see step 3).
+
+Check your versions:
+
+```bash
+node -v
+npm -v
+```
+
+### 2. Install
+
+```bash
+git clone https://github.com/Priyanka9676/SagarSoft_l-d_Frontend.git
+cd SagarSoft_l-d_Frontend
+npm install
+```
+
+### 3. Configure the environment
+
+Copy the example file to `.env` (this file is gitignored; never commit it):
+
+```bash
+# macOS / Linux / Git Bash
+cp .env.example .env
+
+# Windows PowerShell
+Copy-Item .env.example .env
+```
+
+| Variable | Default | What it does |
+|---|---|---|
+| `VITE_API_BASE_URL` | `http://localhost:8000` | Base URL of the backend API. Change it to point at your backend. |
+| `VITE_USE_MOCK` | `false` | Set to `true` to serve fake, contract-shaped data from the browser. Use it to explore the UI with no backend. |
+
+Vite reads these when it starts, so restart the dev server after changing `.env`.
+
+### 4. Run the app
+
+```bash
+npm run dev
+```
+
+Open **http://localhost:5174**. The port is fixed: if 5174 is busy the server stops with an error instead of picking another port, so free that port first.
+
+### 5. Other commands
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server with hot reload. |
+| `npm run build` | Type-check (`tsc -b`) and build the production bundle into `dist/`. |
+| `npm run preview` | Serve the built `dist/` locally to check the production build. |
+| `npm test` | Run the test suite once (Vitest). |
+| `npm run test:watch` | Run the tests in watch mode. |
+| `npm run lint` | Lint the code (oxlint). |
+
+CI runs lint, the tests and a production build on every pull request.
+
+### 6. Run with Docker (optional)
+
+The `Dockerfile` builds the app and serves it with nginx. The API address is baked in at build time:
+
+```bash
+docker build -t lms-frontend --build-arg VITE_API_BASE_URL=https://your-api.example.com .
+docker run -p 8080:8080 lms-frontend
+```
+
+Open **http://localhost:8080**. A health check is available at `/healthz`.
+
+### Troubleshooting
+
+- **"Port 5174 is already in use"**: stop whatever is using it, then run `npm run dev` again.
+- **Blank page or failed requests**: check that `VITE_API_BASE_URL` in `.env` points at a running backend, or set `VITE_USE_MOCK=true`. Restart `npm run dev` afterwards.
+- **Install or build errors about the Node version**: run `node -v` and upgrade to 22.12 or newer.
+- **Styling looks wrong after editing CSS**: the order of the files in `src/styles/index.css` matters (see [Styles](#styles)).
+
+## Project layout
+
+```
+src/
+  api/        API calls (axios) and the in-browser mock
+  auth/       Sign-in and session handling
+  brand/      Per-domain branding (colours, logo, name) and light/dark mode
+  components/ Shared UI components
+  features/   One folder per feature (courses, batches, reports, ...)
+  hooks/      Shared React hooks
+  layouts/    App shell: sidebar, top bar, menus
+  styles/     All app CSS (see Styles below)
+  test/       Test setup and shared test helpers
+docs/         Architecture notes
+specs/        Feature and design specs
+deploy/       nginx config used by the Docker image
+```
 
 ## Code structure
 
