@@ -1,0 +1,24 @@
+.venv/
+__pycache__/
+.pytest_cache/
+*.db
+*.db-shm
+*.db-wal
+.healthcheck-*
+scorm/
+course-covers/
+certificate-templates/
+module-media/
+lms-uploads/
+/hr-policy/
+branding/
+backups/
+
+# Local secrets - never commit
+.env
+.env.*
+!.env.example
+specs/
+
+# Chrome/Electron crash-reporter noise
+debug.log
