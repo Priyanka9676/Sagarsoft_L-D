@@ -1,0 +1,402 @@
+/* Admin Panel lists laid out as Kanvas's Branding and Certificates lists (BrandingTab.tsx, certificate/
+   CertificateTemplateList.tsx), in the LMS course-list look (.course-group, .course-row, .course-grid-card, .crd-* in
+   theme.scss). These are the parts that look has no rule for. Colours come from the brand (var(--shell-*)). */
+
+/* the note or toolbar above a list, with the list / grid switch on the right */
+.al-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.al-head .view-toggle {
+  flex-shrink: 0;
+}
+@media (max-width: 575.98px) {
+  .al-head {
+    flex-direction: column;
+    align-items: flex-end;
+  }
+}
+
+/* a row's picture: the login page (brand) or the certificate */
+.al-row-cover {
+  display: block;
+  flex-shrink: 0;
+  width: 88px;
+  overflow: hidden;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(26, 18, 40, 0.06);
+}
+.al-row-cover .bp-thumb {
+  border: 0;
+}
+.al-row-cover .cert-paper-scaler {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* a card's picture. Not a .course-grid-cover: that stretches every <img> in it to the cover's size. */
+.al-grid-cover {
+  position: relative;
+  overflow: hidden;
+  border-bottom: 1px solid var(--shell-line-100);
+  background: #fff;
+  cursor: pointer;
+}
+.al-grid-cover:focus-visible {
+  outline: 2px solid var(--shell-primary);
+  outline-offset: -2px;
+}
+.al-grid-cover:focus-visible .course-grid-cover-hover {
+  opacity: 1;
+}
+.al-grid-cover .bp-thumb {
+  border: 0;
+}
+.al-grid-cover .bp-thumb,
+.al-grid-cover .cert-paper {
+  transition: transform 300ms ease;
+}
+.course-grid-card:hover .al-grid-cover .bp-thumb {
+  transform: scale(1.04);
+}
+/* a certificate sits on a soft tint, as a sheet of paper */
+.al-grid-cover.is-paper {
+  padding: 16px 18px;
+  background: var(--shell-tint-50);
+}
+.course-grid-card:hover .al-grid-cover.is-paper .cert-paper {
+  transform: scale(1.03);
+}
+
+/* "Configuration complete" / "Setup complete" in green */
+.course-row-stat.al-stat-done {
+  font-weight: 600;
+  color: var(--tone-15803d);
+}
+.course-row-stat.al-stat-done svg {
+  color: var(--tone-16a34a);
+}
+
+/* an opened row: the large picture, and the line (and button) under it */
+.al-detail-preview {
+  max-width: 560px;
+  overflow: hidden;
+  border: 1px solid var(--shell-line-150);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(26, 18, 40, 0.08);
+}
+.al-detail-preview .bp-thumb {
+  border: 0;
+}
+.al-detail-preview.is-paper {
+  padding: 14px;
+  background: var(--shell-tint-50);
+}
+.al-detail-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  max-width: 560px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--shell-text-500);
+}
+
+/* the details column: colour swatches, a long text, and the sections still to do */
+.al-swatches {
+  display: inline-flex;
+  gap: 4px;
+}
+.al-swatches i {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(26, 18, 40, 0.12);
+}
+.al-fact-text {
+  display: block;
+  max-width: 130px;
+}
+.al-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.al-chip {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--shell-tint-100);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--shell-text-600);
+}
+
+/* the certificate on the status popup's rail */
+.al-csm-cert {
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--shell-tint-50);
+  box-shadow: inset 0 0 0 1px var(--shell-line-100);
+}
+
+/* ---- Certificates: what Kanvas's Certificates list adds on top of the course list look (kavas_frontend
+   components/certificates/Certificates.css and the split detail in its theme.scss), in the brand's colours ---- */
+
+/* a card's certificate: centred on a soft tint, at a little over half the card's width */
+.al-grid-cover.is-cert {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 2 / 1;
+  max-height: 170px;
+  background: var(--shell-tint-100);
+}
+.al-grid-thumb {
+  display: block;
+  width: 56%;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #fff;
+  box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--shell-shade) 35%, transparent);
+  transition: transform 300ms ease;
+}
+.al-grid-thumb .cert-paper-scaler {
+  border-radius: 0;
+  box-shadow: none;
+}
+.course-grid-card:hover .al-grid-thumb {
+  transform: scale(1.05);
+}
+/* no course uses the template */
+.al-grid-unassigned {
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--shell-text-400);
+}
+.al-list-empty {
+  padding: 8px 0;
+}
+
+/* an opened row with a picture: the picture on the left, its lists beside it */
+.crd-main.is-split {
+  display: grid;
+  grid-template-columns: minmax(300px, 460px) minmax(0, 1fr);
+  align-items: start;
+  gap: 22px;
+}
+@media (max-width: 1280px) {
+  .crd-main.is-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.crd-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.crd-preview > div {
+  max-width: none;
+}
+.crd-caption {
+  margin: 0;
+  font-size: 12px;
+  color: var(--shell-text-400);
+}
+.crd-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+/* a long list shows about six rows, then scrolls inside its box */
+.crd-list.is-scroll {
+  max-height: 296px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+/* the hover card beside a row's certificate (CertificateHoverCard.tsx), in the course hover popup's look */
+.bhc-anchor {
+  display: inline-flex;
+  cursor: zoom-in;
+}
+.bhc-preview {
+  overflow: hidden;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(26, 18, 40, 0.08);
+}
+.bhc-preview .cert-paper-scaler {
+  border-radius: 0;
+  box-shadow: none;
+}
+.chc .chc-kicker-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.chc .chp-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.chc-status {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--tone-dcfce7);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--tone-15803d);
+}
+.chc-status i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.chc-status.is-off {
+  background: var(--tone-f1f5f9);
+  color: var(--tone-64748b);
+}
+/* one row per detail: the label on the left, the value on the right */
+.chc-facts {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 12px;
+  background: var(--shell-tint-50);
+}
+.chc-fact {
+  display: grid;
+  grid-template-columns: 136px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 12px;
+}
+.chc-fact + .chc-fact {
+  border-top: 1px solid var(--shell-line-100);
+}
+.chc-fact-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding-top: 1px;
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--shell-text-500);
+}
+.chc-fact-label svg {
+  flex-shrink: 0;
+  color: var(--shell-primary);
+}
+.chc-fact-value {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--shell-text-900);
+}
+.chc-fact-value b {
+  font-weight: 600;
+}
+.chc-line {
+  display: block;
+}
+.chc-muted {
+  font-weight: 400;
+  color: var(--shell-text-400);
+}
+.chc-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+}
+.chc-swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--shell-text-600);
+  cursor: default;
+}
+.chc-swatch i {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px rgba(26, 18, 40, 0.12);
+}
+.chc-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--shell-primary);
+}
+.chc-progress.is-done {
+  color: var(--tone-15803d);
+}
+.chc-progress svg {
+  margin-right: -4px;
+}
+.chc-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--shell-tint-200);
+}
+.chc-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--shell-primary);
+}
+.chc-progress.is-done .chc-bar span {
+  background: var(--tone-16a34a);
+}
+
+/* a list with nothing to show */
+.al-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 36px 16px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--shell-text-500);
+}
+.al-empty b {
+  font-size: 14.5px;
+  color: var(--shell-text-900);
+}
+.al-empty-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 4px;
+  border-radius: 12px;
+  background: var(--shell-tint-200);
+  color: var(--shell-primary);
+}

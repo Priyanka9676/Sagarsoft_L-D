@@ -1,0 +1,76 @@
+/* Form fields: labels, required star, field style, dropdown arrow and icon sizes, everywhere in the app. */
+
+/* ---- One label style, one field style, one icon scale ---- */
+.ant-form-item-label > label,
+label.d-block.fw-semibold {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--shell-text-900);
+}
+/* Required star sits after the label text, always red. */
+.ant-form-item-label > label.ant-form-item-required::before {
+  display: none !important;
+  content: none !important;
+}
+.ant-form-item-label > label.ant-form-item-required::after {
+  content: '*' !important;
+  display: inline-block !important;
+  margin: 0 0 0 4px;
+  color: var(--tone-dc2626);
+  font-size: 14px;
+  line-height: 1;
+  visibility: visible;
+  position: static;
+}
+.ant-input::placeholder,
+.ant-input-number input::placeholder,
+.ant-select-placeholder {
+  /* text-400, not lighter: an empty filter must not look disabled */
+  color: var(--shell-text-400);
+  opacity: 1;
+}
+.ant-input[disabled],
+.ant-input-disabled,
+.ant-select-disabled .ant-select-selector {
+  background-color: var(--shell-page) !important;
+  color: var(--shell-text-400) !important;
+}
+/* Dropdown arrow: small and soft purple-grey; brand purple on hover or open. */
+/* One dropdown arrow everywhere (the same rule is in the platform app): a clear chevron that turns over while the list is open */
+.ant-select .ant-select-suffix { inset-inline-end: 10px; color: var(--shell-text-600); }
+.ant-select .ant-select-suffix .anticon-down {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+  transition: transform 200ms ease;
+}
+.ant-select .ant-select-suffix .anticon-down svg { display: none; }
+.ant-select:hover .ant-select-suffix,
+.ant-select-focused .ant-select-suffix,
+.ant-select-open .ant-select-suffix {
+  color: var(--shell-primary);
+}
+.ant-select-open .ant-select-suffix .anticon-down { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .ant-select .ant-select-suffix .anticon-down { transition: none; } }
+/* Icon sizes: 16px in buttons/inputs/tabs/menus, 18px in alerts, 20px in stat cards. */
+.ant-btn .ant-btn-icon svg,
+.ant-btn > svg,
+.ant-input-prefix svg,
+.ant-tabs-tab svg,
+.ant-segmented-item svg,
+.ant-dropdown-menu-item svg {
+  width: 16px;
+  height: 16px;
+}
+.ant-alert-icon svg,
+.ant-message-notice svg {
+  width: 18px;
+  height: 18px;
+}
+.stat-card svg {
+  width: 20px;
+  height: 20px;
+}

@@ -1,0 +1,5 @@
+/* Audit-list pages: compact toolbar controls (36px selects / pickers). Loaded after the LMS Admin rules, which it overrides. */
+
+.audit-list .pill-toolbar .ant-btn-primary { font-size: 13px; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--shell-accent) 55%, transparent); }
+.audit-list .pill-toolbar .ant-select { height: 36px; }
+.audit-list .pill-toolbar .ant-picker { height: 36px; border-radius: 10px; }

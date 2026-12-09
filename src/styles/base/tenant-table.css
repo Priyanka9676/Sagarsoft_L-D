@@ -1,0 +1,9 @@
+/* Tables: the .tenant-table look (heading, cell and pill measures like the platform's Tenants table). Loaded after the report rules, which it overrides. */
+
+/* Every table reads like the platform's Tenants table: same heading, cell and pill measures. */
+.ant-table-wrapper.tenant-table .ant-table-thead > tr > th { letter-spacing: 0.69px !important; line-height: 18.5769px; }
+.ant-table-wrapper.tenant-table .ant-table-thead > tr > th:first-child { border-start-start-radius: 10px !important; }
+.ant-table-wrapper.tenant-table .ant-table-thead > tr > th:last-child { border-start-end-radius: 10px !important; }
+.ant-table-wrapper.tenant-table .ant-table-tbody > tr > td { line-height: 21.8077px; }
+.ant-table-wrapper.tenant-table .tenant-status, .ant-table-wrapper.tenant-table .tenant-usage-pct { line-height: 19.3846px; }
+.ant-table-wrapper.tenant-table .ant-pagination { padding: 12px 20px !important; }

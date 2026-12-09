@@ -1,0 +1,27 @@
+/* Popup open / close motion, as in the admin app. */
+
+/* ---- Popups: open and close like the admin app ----
+   The admin app mounts a popup when it opens and removes it the moment it closes, so closing never plays an exit
+   animation; opening keeps Ant Design's own motion. Here the exit is cut to 1ms (an animation that still ends
+   normally, so Ant Design takes the popup out at once). The hover popovers open with the admin app's 140ms slide. */
+.ant-modal.ant-zoom-leave-active,
+.ant-modal-mask.ant-fade-leave-active,
+.ant-popover.ant-zoom-big-leave-active,
+.ant-dropdown.ant-slide-up-leave-active,
+.ant-dropdown.ant-slide-down-leave-active {
+  animation-duration: 1ms !important;
+}
+@keyframes popup-slide-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.ant-popover.ant-zoom-big-appear-active,
+.ant-popover.ant-zoom-big-enter-active {
+  animation: popup-slide-in 140ms ease both !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ant-popover.ant-zoom-big-appear-active,
+  .ant-popover.ant-zoom-big-enter-active {
+    animation: none !important;
+  }
+}

@@ -1,0 +1,106 @@
+/* Authoring popups (BrandModal, .brand-modal): the platform's popup form look - labels, fields, placeholders, close button. */
+
+/* ---- Authoring popups (BrandModal): the platform's popup form - 13px semibold labels, 40px controls, 10px radius,
+   16px between fields, errors 12px red; hints live in the label's info tooltip ---- */
+.ant-modal.brand-modal .ant-form-vertical .ant-form-item { margin-bottom: 0; }
+.ant-modal.brand-modal .ant-form-vertical .ant-form-item-label { padding: 0 0 6px; line-height: 18px; }
+.ant-modal.brand-modal .ant-form-vertical .ant-form-item-label > label { height: auto; font-size: 13px; font-weight: 600; color: var(--shell-text-900); }
+.ant-modal.brand-modal .ant-form-item-explain-error { font-size: 12px; line-height: 16px; margin-top: 6px; color: var(--tone-dc2626); }
+.ant-modal.brand-modal .ant-form-item-additional { min-height: 0; }
+.ant-modal.brand-modal .ant-modal-body .ant-input,
+.ant-modal.brand-modal .ant-modal-body .ant-input-affix-wrapper,
+.ant-modal.brand-modal .ant-modal-body .ant-input-number,
+.ant-modal.brand-modal .ant-modal-body .ant-select-single { min-height: 40px; border-radius: 10px; font-size: 14px; }
+.ant-modal.brand-modal .ant-modal-body .ant-input:not(.ant-input-status-error):not(:focus),
+.ant-modal.brand-modal .ant-modal-body .ant-select:not(.ant-select-status-error):not(.ant-select-focused) { border-color: var(--shell-line-200); }
+.ant-modal.brand-modal .ant-modal-body .ant-select-single { height: 40px; }
+.ant-modal.brand-modal .ant-modal-body textarea.ant-input { min-height: 88px; }
+.ant-modal.brand-modal .ant-modal-body .ant-input::placeholder,
+.ant-modal.brand-modal .ant-modal-body textarea::placeholder,
+.ant-modal.brand-modal .ant-modal-body .ant-select-placeholder,
+.ant-modal.brand-modal .ant-modal-body .ant-select-selection-placeholder { color: var(--tone-a8aeb8); font-size: 13px; font-weight: 400; opacity: 1; }
+.ant-modal.brand-modal .ant-modal-body .ant-btn,
+.ant-modal.brand-modal .ant-modal-footer .ant-btn { height: 40px; padding: 0 20px; border-radius: 10px; font-size: 14px; font-weight: 600; }
+.ant-modal.brand-modal .ant-modal-body .ant-btn.ant-btn-sm { height: 24px; padding: 0 7px; border-radius: 6px; font-size: 12px; }
+.ant-modal.brand-modal .ant-modal-body .ant-btn.ant-btn-icon-only.ant-btn-sm { width: 24px; padding: 0; }
+
+/* ---- Authoring popups on phones: the platform's compact header and padding ---- */
+.ant-modal.brand-modal .ant-modal-header svg { width: 20px; height: 20px; }
+@media (max-width: 575.98px) {
+  .ant-modal.brand-modal { margin: 8px auto !important; max-width: calc(100vw - 16px) !important; }
+  .ant-modal.brand-modal .ant-modal-header { padding: 14px 16px !important; }
+  .ant-modal.brand-modal .ant-modal-body { padding: 16px !important; }
+  .ant-modal.brand-modal .ant-modal-footer { padding: 12px 16px !important; }
+  .ant-modal.brand-modal .brand-modal-title { font-size: 15px !important; }
+  .ant-modal.brand-modal .brand-modal-sub { font-size: 12px !important; }
+  .ant-modal.brand-modal .brand-modal-icon { width: 34px !important; height: 34px !important; }
+}
+
+/* ---- Authoring popups: the platform's popup type scale - 20px bold title, 14px subtitle / body / labels / inputs,
+   14px semibold buttons (the course preview player, the brand preview's login page and a certificate drawing keep their own scale) ---- */
+.ant-modal.brand-modal .ant-modal-body,
+.ant-modal.brand-modal .ant-modal-body :where(p, span, div, li, label, small, td, th, a, code):not(:is(.cp-shell, .bp-root, .cert-paper) *) { font-size: 14px; }
+.ant-modal.brand-modal .ant-modal-body :where(.ant-input, .ant-input-affix-wrapper, .ant-select, .ant-select-selector, .ant-select-content, textarea, input) { font-size: 14px; }
+.ant-modal.brand-modal .ant-btn, .ant-modal.brand-modal .ant-btn > span { font-size: 14px; font-weight: 600; }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input:hover, .ant-input-affix-wrapper:hover, .ant-select:not(.ant-select-disabled):hover .ant-select-selector) { border-color: var(--shell-primary-soft); }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input:focus, .ant-input-focused, .ant-input-affix-wrapper-focused, .ant-select-focused .ant-select-selector) { border-color: var(--shell-primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-side) 14%, transparent); }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input-disabled, .ant-input[disabled], .ant-select-disabled .ant-select-selector) { background-color: var(--shell-page); color: var(--shell-text-400); }
+
+/* ---- Authoring popups: the platform's ONE FIELD STYLE rules, copied as-is and scoped to the branded popups ---- */
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input:not(textarea), .ant-input-affix-wrapper, .ant-input-number, .ant-select .ant-select-selector) {
+  min-height: 38px !important; border-radius: 10px !important; border-color: var(--shell-line-200) !important; background-color: var(--shell-surface) !important; font-size: 14px !important;
+}
+.ant-modal.brand-modal .ant-modal-body .ant-select:not(.ant-select-customize-input) .ant-select-selector { height: 38px !important; }
+.ant-modal.brand-modal .ant-modal-body .ant-input-affix-wrapper { padding-block: 0 !important; }
+.ant-modal.brand-modal .ant-modal-body .ant-input-affix-wrapper input.ant-input { min-height: 0 !important; height: 36px; border: 0 !important; }
+.ant-modal.brand-modal .ant-modal-body .ant-input-number .ant-input-number-input { height: 36px; font-size: 14px !important; }
+.ant-modal.brand-modal .ant-modal-body textarea.ant-input { min-height: 76px !important; border-radius: 10px !important; border-color: var(--shell-line-200) !important; font-size: 14px !important; padding: 8px 11px; }
+.ant-modal.brand-modal .ant-modal-body .ant-input-group-addon { border-color: var(--shell-line-200) !important; font-size: 14px !important; }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input:hover, .ant-input-affix-wrapper:hover, .ant-select:not(.ant-select-disabled):hover .ant-select-selector) { border-color: var(--shell-primary-soft) !important; }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input:focus, .ant-input-focused, .ant-input-affix-wrapper-focused, .ant-select-focused .ant-select-selector) { border-color: var(--shell-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-side) 14%, transparent) !important; }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input-status-error, .ant-input-affix-wrapper-status-error, .ant-select-status-error .ant-select-selector) { border-color: var(--tone-dc2626) !important; }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input-disabled, .ant-input[disabled], .ant-select-disabled .ant-select-selector) { background-color: var(--shell-page) !important; color: var(--shell-text-400) !important; }
+.ant-modal.brand-modal .ant-modal-body input::placeholder, .ant-modal.brand-modal .ant-modal-body textarea::placeholder
+{ color: var(--tone-a8aeb8) !important; -webkit-text-fill-color: var(--tone-a8aeb8); font-size: 13px !important; font-weight: 400 !important; opacity: 1; }
+.ant-modal.brand-modal .ant-modal-body .ant-select-selection-placeholder { color: var(--tone-a8aeb8) !important; font-size: 13px !important; }
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input:not(textarea), .ant-input-affix-wrapper, .ant-input-number, .ant-select .ant-select-selector) {
+  min-height: 40px !important;
+}
+.ant-modal.brand-modal .ant-modal-body .ant-select:not(.ant-select-customize-input) .ant-select-selector { height: 40px !important; }
+.ant-modal.brand-modal .ant-modal-body .ant-select-single:not(.ant-select-customize-input),
+.ant-modal.brand-modal .ant-modal-body .ant-select:not(.ant-select-multiple):not(.ant-select-customize-input) { height: 40px !important; }
+.ant-modal.brand-modal .ant-modal-body .ant-input-affix-wrapper input.ant-input { height: 38px; }
+.ant-modal.brand-modal .ant-modal-body .ant-input-number .ant-input-number-input { height: 38px; }
+
+/* the platform's popup-form block (theme.scss): 40px controls, 88px textareas, centred select text */
+.ant-modal.brand-modal .ant-modal-body :is(.ant-input, .ant-input-affix-wrapper, .ant-input-number, .ant-select .ant-select-selector) { min-height: 40px; border-radius: 10px !important; border-color: var(--shell-line-200); font-size: 14px !important; }
+.ant-modal.brand-modal .ant-modal-body textarea.ant-input { min-height: 88px !important; }
+.ant-modal.brand-modal .ant-modal-body .ant-select .ant-select-selector { display: flex; align-items: center; }
+.ant-modal.brand-modal .ant-modal-body .ant-select-single { height: 40px; }
+.ant-modal.brand-modal .ant-modal-body .ant-select-single .ant-select-selector { height: 40px; align-items: center; }
+/* field errors: 12px red under the field, as the platform's Field component draws them */
+.ant-modal.brand-modal .ant-modal-body .ant-form-item-explain,
+.ant-modal.brand-modal .ant-modal-body .ant-form-item-explain-error,
+.ant-modal.brand-modal .ant-modal-body .ant-form-item-explain-error * { font-size: 12px !important; line-height: 16px !important; color: var(--tone-dc2626); }
+.ant-modal.brand-modal .ant-modal-body .ant-form-item-explain-error { margin-top: 6px; }
+
+/* ---- Authoring popups: placeholders exactly as the platform draws them - 13px, regular, grey #a8aeb8 (antd 6 selects
+   use .ant-select-placeholder), and they slide away and fade out as soon as a field is focused ---- */
+.ant-modal.brand-modal .ant-modal-body :is(input, textarea)::placeholder,
+.ant-modal.brand-modal .ant-modal-body .ant-select .ant-select-placeholder,
+.ant-modal.brand-modal .ant-modal-body .ant-select .ant-select-selection-placeholder {
+  color: var(--tone-a8aeb8) !important; -webkit-text-fill-color: var(--tone-a8aeb8); font-size: 13px !important; font-weight: 400 !important; opacity: 1;
+  transition: opacity 160ms ease, transform 160ms ease;
+}
+.ant-modal.brand-modal .ant-modal-body :is(input, textarea):focus::placeholder,
+.ant-modal.brand-modal .ant-modal-body .ant-select-focused .ant-select-placeholder,
+.ant-modal.brand-modal .ant-modal-body .ant-select-focused .ant-select-selection-placeholder { opacity: 0 !important; transform: translateX(-8px); }
+
+/* Authoring popups: label row exactly as the platform's Field label - 18px line, 6px gap above the control. */
+.ant-modal.brand-modal .ant-form-vertical .ant-form-item-label { padding: 0 0 6px !important; line-height: 18px !important; }
+.ant-modal.brand-modal .ant-form-vertical .ant-form-item-label > label { height: 18px !important; line-height: 18px !important; }
+.ant-modal.brand-modal .ant-form-vertical .ant-form-item-label > label .field-label,
+.ant-modal.brand-modal .ant-form-vertical .ant-form-item-label > label .field-label > * { line-height: 18px !important; }
+
+/* Authoring popups: the close (x) button where the platform puts it - 11px from the top and right, 6px corners. */
+.ant-modal.brand-modal .ant-modal-close { top: 11px; inset-inline-end: 11px; border-radius: 6px; }

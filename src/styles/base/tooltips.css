@@ -1,0 +1,26 @@
+/* Tooltips: the brand bubble, every antd Tooltip in the app. */
+
+/* Tooltips: solid brand bubble. */
+.ant-tooltip .ant-tooltip-inner {
+  background: var(--shell-side); /* the brand colour, as the sidebar */
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.ant-tooltip .ant-tooltip-arrow {
+  --antd-arrow-background-color: var(--shell-side);
+}
+
+/* ---- Tooltips (every antd Tooltip in the app): the platform's bubble - brand purple, 14px corners, soft shadow,
+   13px / 500 white text, Inter ---- */
+.ant-tooltip .ant-tooltip-inner,
+.ant-tooltip .ant-tooltip-container {
+  background: var(--shell-side); color: var(--shell-on-side);
+  border-radius: 14px; padding: 8px 14px; font-size: 13px; font-weight: 500; line-height: 1.35;
+  box-shadow: 0 12px 28px color-mix(in srgb, var(--shell-side-dark) 35%, transparent);
+  min-height: 0;
+}
+.ant-tooltip { --antd-arrow-background-color: var(--shell-side); }
+.ant-tooltip .ant-tooltip-arrow::before { background: var(--shell-side); }
+.ant-tooltip { font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }

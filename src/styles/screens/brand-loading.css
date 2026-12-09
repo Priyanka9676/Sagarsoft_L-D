@@ -1,0 +1,18 @@
+/* Screen: the neutral first-visit loading screen (src/brand/BrandLoading.tsx), shown until the brand lookup answers.
+   Neutral on purpose: it must not use --shell-* or any brand colour. */
+.brand-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--tone-f5f5f7);
+}
+.brand-loading-mark {
+  width: 64px;
+  height: 64px;
+  --lotus-fill: var(--tone-d6d6dd);
+  --lotus-track: var(--tone-d6d6dd);
+  --lotus-arc: var(--tone-9a9aa6);
+}

@@ -1,0 +1,403 @@
+/* App shell: the left sidebar (logo, nav links, icon-only rail, mobile drawer, footer). */
+
+/* ---- Shell: sidebar ---- */
+.lms-sidebar {
+  /* the brand's primary colour (Admin Panel > Branding), and what palette.ts worked out to read on it */
+  --side-bg: var(--shell-side);
+  --side-text: var(--shell-on-side);
+  --side-muted: var(--shell-on-side-muted);
+  --side-accent: var(--shell-side-accent); /* the brand's accent where it reads on the sidebar, else as the text */
+  --side-line: color-mix(in srgb, var(--side-text) 12%, transparent);
+  position: relative;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 280px; /* wide enough for every menu name on one line */
+  height: 100vh;
+  background: var(--side-bg);
+  transition: width 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Collapse handle: a round button astride the sidebar's right edge, halfway down. Its arrow points the way the sidebar will go. */
+.lms-sidebar-handle {
+  position: absolute;
+  top: 50%;
+  right: 0;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--shell-line-200);
+  border-radius: 50%;
+  background: var(--shell-surface);
+  color: var(--shell-primary);
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shell-shade) 16%, transparent);
+  cursor: pointer;
+  transform: translate(50%, -50%);
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+/* a larger area to hit than the circle shows */
+.lms-sidebar-handle::before {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+}
+.lms-sidebar-handle svg {
+  transition: transform 200ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.lms-sidebar.is-collapsed .lms-sidebar-handle svg {
+  transform: rotate(180deg);
+}
+.lms-sidebar-handle:hover {
+  border-color: var(--shell-side);
+  background: var(--shell-side);
+  color: var(--shell-on-side);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-side) 35%, transparent);
+}
+.lms-sidebar-handle:focus-visible {
+  outline: 2px solid var(--shell-primary);
+  outline-offset: 2px;
+}
+
+/* Logo block, as tall as the top bar: the mark, then the name over its line. It and the footer sit on a darker
+   shade of the brand's primary (palette.ts: primary with 20% black), so the menu reads as the band between them. */
+.lms-sidebar-brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  height: 64px; /* as tall as the top bar */
+  padding: 0 16px;
+  border-bottom: 1px solid var(--side-line);
+  background: var(--shell-side-dark);
+  text-decoration: none;
+  overflow: hidden;
+}
+.lms-sidebar-brand img {
+  display: block;
+  height: 28px;
+  max-width: 100%;
+  object-fit: contain;
+}
+/* the mark: beside the name, and on its own when the sidebar is collapsed */
+.lms-sidebar-brand img.lms-sidebar-mark-img {
+  flex-shrink: 0;
+  width: 40px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #fff; /* a plate: the orange mark must show on any brand colour, orange included */
+}
+/* A brand's own logo covers the whole header inside its padding and keeps its proportions. */
+.lms-sidebar-brand.has-brand-logo {
+  padding: 8px 14px;
+}
+.lms-sidebar-brand.has-brand-logo img {
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+}
+.lms-sidebar-names {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.lms-sidebar-name,
+.lms-sidebar-tagline {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lms-sidebar-name {
+  color: var(--side-text);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+.lms-sidebar-tagline {
+  color: var(--side-muted);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+/* Menu: it scrolls, and fades out at the bottom instead of cutting a link in half. */
+.lms-sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  padding: 12px 12px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--side-text) 22%, transparent) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent);
+}
+.lms-sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+.lms-sidebar-nav::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--side-text) 22%, transparent);
+  border-radius: 999px;
+}
+/* Group heading: a quiet button that folds its group. Its arrow shows on hover, or while the group is folded. */
+.lms-nav-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 28px;
+  margin-top: 14px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--side-muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-align: left;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+.lms-nav-label > span {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lms-nav-label svg {
+  flex-shrink: 0;
+  opacity: 0;
+  transition: transform 200ms ease, opacity 140ms ease;
+}
+.lms-nav-label:hover svg,
+.lms-nav-label:focus-visible svg,
+.lms-nav-label[aria-expanded='false'] svg {
+  opacity: 1;
+}
+@media (hover: none) {
+  .lms-nav-label svg {
+    opacity: 1;
+  }
+}
+.lms-nav-label[aria-expanded='false'] svg {
+  transform: rotate(-90deg);
+}
+.lms-nav-label:hover {
+  color: var(--side-text);
+}
+/* a folded group that holds the current page */
+.lms-nav-label.has-current[aria-expanded='false'] > span::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 8px;
+  border-radius: 50%;
+  background: var(--side-accent);
+  vertical-align: middle;
+}
+.lms-nav-group {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 220ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+.lms-nav-group.is-closed {
+  grid-template-rows: 0fr;
+}
+.lms-nav-group > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.lms-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 36px;
+  margin: 1px 0;
+  padding: 0 10px;
+  border-radius: 8px;
+  color: var(--side-text);
+  font-size: 13.5px;
+  font-weight: 400;
+  text-decoration: none;
+  transition: background 140ms ease;
+}
+/* Menu names are always shown whole, never cut with "…": the sidebar is wide enough for all of them, and a longer
+   one wraps onto a second line. min-width is the room a name has in the open sidebar (280 - 24 nav padding - 6
+   scrollbar - 20 link padding - 29 icon and gap), so while the sidebar slides open the names don't wrap word by
+   word; they show as the sidebar widens, the way a one-line name does. */
+.lms-nav-link > span:not(.nav-icon) {
+  flex: 1 1 auto;
+  min-width: 201px;
+  padding: 8px 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.lms-nav-link .nav-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--side-muted);
+  transition: color 140ms ease;
+}
+.lms-nav-link svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.lms-nav-link:hover {
+  background: color-mix(in srgb, var(--side-text) 7%, transparent);
+  color: var(--side-text);
+}
+.lms-nav-link:hover .nav-icon {
+  color: var(--side-text);
+}
+/* Active page: a soft fill, a bar down its edge and the icon in the brand's accent. */
+.lms-nav-link.active,
+.lms-nav-link.active:hover {
+  background: var(--shell-side-active);
+  font-weight: 600;
+}
+.lms-nav-link.active::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--side-accent);
+}
+.lms-nav-link.active .nav-icon,
+.lms-nav-link.active:hover .nav-icon {
+  color: var(--side-accent);
+}
+.lms-sidebar-brand:focus-visible,
+.lms-nav-label:focus-visible,
+.lms-nav-link:focus-visible {
+  outline: 2px solid var(--side-text);
+  outline-offset: -2px;
+}
+
+.lms-sidebar-footer {
+  flex-shrink: 0;
+  padding: 12px;
+  overflow: hidden;
+  border-top: 1px solid var(--side-line);
+  background: var(--shell-side-dark);
+  color: var(--side-muted);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  white-space: nowrap;
+}
+.lms-sidebar-footer strong {
+  font-weight: 600;
+}
+/* the copyright line is wider than the sidebar: two lines, each kept whole while the sidebar opens and closes */
+.lms-sidebar-footer > span:not(.lms-sidebar-year) {
+  display: block;
+}
+.lms-sidebar-footer .lms-sidebar-year {
+  margin-left: 4px;
+  color: inherit;
+}
+
+/* Collapsed by the user: an icon-only rail, each icon exactly in the middle, a line between groups. */
+.lms-sidebar.is-collapsed {
+  width: 68px;
+}
+.lms-sidebar.is-collapsed .lms-sidebar-brand {
+  justify-content: center;
+  padding: 0;
+}
+/* no scrollbar beside the icons (it would push them off centre); the list still scrolls */
+.lms-sidebar.is-collapsed .lms-sidebar-nav {
+  padding: 12px;
+  scrollbar-width: none;
+}
+.lms-sidebar.is-collapsed .lms-sidebar-nav::-webkit-scrollbar {
+  display: none;
+}
+.lms-sidebar.is-collapsed .lms-nav-label {
+  width: 28px; /* a button with nothing in it would shrink to no width */
+  height: 1px;
+  margin: 10px auto;
+  padding: 0;
+  border-radius: 0;
+  background: var(--side-line);
+}
+.lms-sidebar.is-collapsed .lms-nav-label > * {
+  display: none;
+}
+.lms-sidebar.is-collapsed .lms-nav-link {
+  justify-content: center;
+  width: 44px;
+  min-height: 40px;
+  margin: 2px auto;
+  padding: 0;
+}
+.lms-sidebar.is-collapsed .lms-nav-link > span:not(.nav-icon) {
+  display: none;
+}
+.lms-sidebar.is-collapsed .lms-sidebar-footer {
+  padding: 12px 0;
+}
+.lms-sidebar.is-collapsed .lms-sidebar-footer strong,
+.lms-sidebar.is-collapsed .lms-sidebar-footer .lms-sidebar-year {
+  display: block;
+  margin-left: 0;
+  letter-spacing: -0.1px;
+}
+.lms-sidebar.is-collapsed .lms-sidebar-year {
+  font-size: 10.5px;
+}
+
+/* Below 992px: an off-canvas drawer opened from the top bar's menu button. */
+.lms-sidebar-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1090;
+  background: color-mix(in srgb, var(--shell-text-900) 45%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 220ms ease;
+}
+.lms-sidebar-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+.lms-sidebar.is-drawer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 1100;
+  max-width: 86vw;
+  visibility: hidden; /* its links are out of the keyboard's reach while it is closed */
+  transform: translateX(-105%);
+  transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1), visibility 260ms;
+}
+.lms-sidebar.is-drawer.is-open {
+  visibility: visible;
+  transform: translateX(0);
+  box-shadow: 8px 0 32px color-mix(in srgb, var(--shell-shade) 25%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lms-sidebar,
+  .lms-sidebar * {
+    transition: none !important;
+  }
+}

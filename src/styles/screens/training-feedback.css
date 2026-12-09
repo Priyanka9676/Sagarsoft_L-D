@@ -1,0 +1,108 @@
+/* Screen: Training Feedback (the learner's form) - card, branded header, drawn radios, answered rows. */
+
+/* ---- Training Feedback page ---- */
+.feedback-back {
+  color: var(--brand-primary);
+  font-weight: 600;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+.feedback-course {
+  color: var(--tb-sub);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.feedback-intro {
+  color: var(--tb-sub);
+  font-size: 0.85rem;
+}
+.feedback-table {
+  margin-bottom: 0;
+}
+.feedback-table th {
+  color: var(--tb-title);
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--card-border);
+}
+.feedback-table td,
+.feedback-table th {
+  vertical-align: middle;
+}
+.feedback-scale-head {
+  width: 88px;
+  font-size: 0.72rem !important;
+}
+.feedback-table input[type='radio'],
+.feedback-overall-option input[type='radio'] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--brand-primary);
+}
+.feedback-table tbody tr:nth-child(odd) > td {
+  background: var(--tb-btn-bg, var(--tone-f6f2fc));
+}
+.feedback-table tbody tr.feedback-row-missing > td {
+  background: var(--tone-fef2f2);
+}
+.feedback-missing-note {
+  color: var(--tone-dc2626);
+  font-size: 0.8rem;
+}
+.feedback-label {
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--tb-title);
+}
+.feedback-overall-option {
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.rotate-180 {
+  transform: rotate(180deg);
+}
+
+/* ---- Training Feedback: the platform's card, table head and control sizes ---- */
+.feedback-back { font-size: 13px; }
+.feedback-card.ant-card { border: 1px solid var(--shell-line-150); border-radius: 14px; box-shadow: 0 1px 3px color-mix(in srgb, var(--shell-shade) 5%, transparent); }
+.feedback-card .ant-card-head { min-height: 64px; padding: 0 24px; border-bottom-color: var(--shell-line-100); }
+.feedback-card .ant-card-head-title { color: var(--shell-text-900); font-size: 15px; font-weight: 700; }
+.feedback-card .ant-card-body { padding: 20px 24px 24px; }
+.feedback-card .ant-card-extra { max-width: 50%; min-width: 0; color: var(--shell-text-500); }
+.feedback-title-icon { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-right: 4px; border-radius: 10px; color: var(--shell-primary); background: color-mix(in srgb, var(--shell-primary) 8.2%, transparent); }
+.feedback-course { color: var(--shell-text-500); font-size: 13px; font-weight: 600; }
+.feedback-intro { margin-bottom: 16px; color: var(--shell-text-500); font-size: 13px; line-height: 20px; }
+.feedback-table-wrap { border: 1px solid var(--shell-line-100); border-radius: 12px; }
+.feedback-table th { padding: 12px 8px; color: var(--shell-text-900); background: var(--shell-tint-50) !important; font-size: 12px; font-weight: 600; line-height: 16px; letter-spacing: 0.69px; text-transform: uppercase; border-bottom: 1px solid var(--shell-line-100); }
+.feedback-table th:first-child { padding-left: 16px; }
+/* the rating columns share the width evenly, so the choices sit close to the statements; each heading stays on one line */
+.feedback-scale-head { width: 12%; min-width: 140px; white-space: nowrap; font-size: 11px !important; letter-spacing: 0.04em !important; }
+.feedback-table tbody td { padding: 11px 8px; color: var(--shell-text-900); background: var(--shell-surface) !important; font-size: 14px; line-height: 20px; border-bottom: 1px solid var(--shell-line-100); transition: background 120ms ease; }
+.feedback-table tbody td:first-child { padding-left: 16px; }
+.feedback-table tbody tr:last-child td { border-bottom: 0; }
+.feedback-table tbody tr:hover td { background: var(--shell-tint-50) !important; }
+.feedback-table tbody tr.feedback-row-missing td { background: var(--tone-fef2f2) !important; }
+.feedback-choice { padding: 0 !important; }
+.feedback-choice label { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 42px; margin: 0; cursor: pointer; }
+.feedback-table input[type='radio'], .feedback-overall-option input[type='radio'] { width: 17px; height: 17px; margin: 0; accent-color: var(--shell-primary); }
+.feedback-missing-note { font-size: 12px; }
+.feedback-label { margin-bottom: 10px; color: var(--shell-text-900); font-size: 14px; font-weight: 600; line-height: 20px; }
+.feedback-overall-option { height: 38px; padding: 0 14px; color: var(--shell-text-700); background: var(--shell-surface); border: 1px solid var(--shell-line-150); border-radius: 10px; font-size: 13px; font-weight: 500; transition: background 120ms ease, border-color 120ms ease, color 120ms ease; }
+.feedback-overall-option:hover { border-color: var(--shell-primary-soft); background: var(--shell-tint-50); }
+.feedback-overall-option.is-on { color: var(--shell-primary); font-weight: 600; background: var(--shell-tint-100); border-color: var(--shell-primary-soft); }
+.feedback-card textarea.ant-input { font-size: 13px; }
+
+/* ---- Training Feedback: branded header, drawn radios, answered rows ---- */
+.feedback-hero.ant-card { overflow: hidden; }
+.feedback-hero .ant-card-head { background: var(--shell-side); border-bottom: 0; }
+.feedback-hero .ant-card-head-title { color: #fff; font-size: 17px; }
+.feedback-hero .feedback-title-icon { color: #fff; background: rgba(255, 255, 255, 0.16); }
+.feedback-hero .ant-card-extra, .feedback-hero .feedback-course { color: rgba(255, 255, 255, 0.9); }
+.feedback-table input[type='radio'], .feedback-overall-option input[type='radio'] { appearance: none; -webkit-appearance: none; flex-shrink: 0; width: 18px; height: 18px; margin: 0; background: var(--shell-surface); border: 1.5px solid var(--shell-line-300); border-radius: 50%; cursor: pointer; transition: border-color 120ms ease, box-shadow 120ms ease, background 120ms ease; }
+.feedback-table input[type='radio']:hover, .feedback-overall-option input[type='radio']:hover { border-color: var(--shell-primary-light); box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-primary-light) 12%, transparent); }
+.feedback-table input[type='radio']:checked, .feedback-overall-option input[type='radio']:checked { border: 5px solid var(--shell-primary); }
+.feedback-table input[type='radio']:focus-visible, .feedback-overall-option input[type='radio']:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: 2px; }
+.feedback-table tbody tr.feedback-row-done td { background: var(--shell-tint-50) !important; }
+.feedback-table tbody tr.feedback-row-done td:first-child { box-shadow: inset 3px 0 0 var(--shell-primary-light); }
+.feedback-overall-option { flex: 1 1 120px; justify-content: center; height: 44px; }

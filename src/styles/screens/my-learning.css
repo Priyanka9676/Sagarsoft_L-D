@@ -1,0 +1,63 @@
+/* Screen: My Learning - the Courses tab grid and list, progress, learner actions, completed-course preview. */
+
+/* ---- My Learning: the Courses tab's grid and list, with progress and the learner's actions ---- */
+.learning-card .course-grid-cover { cursor: default; }
+.learning-card .learning-card-status { position: absolute; top: 10px; right: 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+.learning-facts { display: flex; flex-direction: column; gap: 5px; min-width: 0; margin-bottom: 12px; }
+.learning-fact { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; line-height: 16px; color: var(--shell-text-500); white-space: nowrap; }
+.learning-fact svg { flex-shrink: 0; color: var(--shell-primary-light); }
+@media (min-width: 1200px) and (max-width: 1599.98px) { .course-grid.learning-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.learning-card .course-grid-body { padding: 14px 16px 16px; }
+.learning-card .course-grid-name { min-height: 0; margin-bottom: 10px; }
+.learning-card-foot { display: flex; align-items: center; gap: 12px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--shell-line-100); }
+.learning-progress-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; font-size: 12px; color: var(--shell-text-500); }
+.learning-progress-head strong { font-size: 13px; font-weight: 600; color: var(--shell-text-900); }
+.learning-bar { height: 6px; border-radius: 999px; background: var(--shell-tint-200); overflow: hidden; }
+.learning-bar-fill { height: 100%; border-radius: 999px; background: var(--shell-primary); }
+.learning-earned { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.learning-earned-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px; color: var(--tone-16804a); background: var(--tone-edf8f1); }
+.learning-earned-title { font-size: 13px; font-weight: 600; line-height: 18px; color: var(--shell-text-900); }
+.learning-earned-number { font-size: 12px; line-height: 16px; color: var(--shell-text-500); }
+@media (min-width: 1600px) { .learning-stats > .col { flex: 0 0 16.6667%; width: 16.6667%; } }
+/* Every card as tall as its row, so a hint that wraps to two lines does not leave the others shorter. */
+.learning-stats .stat-card { height: 100%; }
+/* Label, number and hint: three lines, never more. A hint too long for its card ends in "..." instead of wrapping. */
+.learning-stats .stat-card p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* The card: batch chip and dates, then one tinted panel with progress (or the certificate) and the actions; the main action is filled. */
+.learning-batch-row { display: flex; min-width: 0; margin-bottom: 10px; }
+.learning-batch { min-width: 0; max-width: 100%; }
+.learning-card .learning-facts { margin-bottom: 14px; }
+.learning-card .learning-card-foot { padding: 10px 10px 10px 12px; border-top: 0; border-radius: 12px; background: var(--shell-tint-50); }
+.learning-card .learning-card-foot.is-done { background: var(--tone-f3faf6); }
+.learning-card .learning-earned-icon { background: var(--shell-surface); box-shadow: 0 1px 2px rgba(22, 128, 74, 0.15); }
+.learning-card .course-row-actions { padding-left: 0; border-left: 0; gap: 6px !important; }
+.learning-card .course-row-actions .tenant-action { width: 36px; height: 36px; background: var(--shell-surface); }
+.learning-card .course-row-actions .tenant-action:first-child:not(.learning-action-done) { color: var(--shell-on-accent); border-color: transparent; background: var(--shell-accent); box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--shell-accent) 60%, transparent); }
+.learning-card .course-row-actions .tenant-action:first-child:not(.learning-action-done):hover { color: var(--shell-on-accent-hover); background: var(--shell-accent-hover); }
+.learning-row { cursor: default; }
+.learning-row-progress { flex: 0 0 150px; }
+.course-status-pill.is-blue { color: var(--tone-2563eb); background: var(--tone-eaf1fe); }
+.course-status-pill.is-blue .dot { background: currentColor; }
+.course-status-pill { white-space: nowrap; }
+.tenant-status.is-blue { color: var(--tone-2563eb); background: var(--tone-eaf1fe); }
+
+.course-status-pill.is-amber { color: var(--tone-a96a09); background: var(--tone-fff6e5); }
+.course-status-pill.is-red { color: var(--tone-d33b48); background: var(--tone-fdeff0); }
+.course-status-pill.is-slate { color: var(--tone-475569); background: var(--tone-f1f5f9); }
+.course-status-pill.is-amber .dot, .course-status-pill.is-red .dot, .course-status-pill.is-slate .dot { background: currentColor; }
+a.tenant-action, a.tenant-action:hover { text-decoration: none; }
+.learning-action-done { cursor: default; }
+@media (max-width: 767.98px) {
+  .learning-row { flex-wrap: wrap; }
+  .learning-row-progress { order: 5; flex: 1 1 100%; }
+}
+
+/* Previewing a completed course */
+.player-hero-chip { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; padding: 4px 10px; color: var(--shell-primary); background: var(--shell-surface); border-radius: 999px; font-size: 12px; font-weight: 600; }
+.tenant-action.is-off { color: var(--shell-text-300); background: var(--shell-tint-100); }
+.learning-cover-link { position: absolute; inset: 0; display: block; cursor: pointer; text-decoration: none !important; }
+.learning-cover-link:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: -2px; }
+.learning-cover-link:focus-visible .course-grid-cover-hover { opacity: 1; }
+/* no hover on a touch screen: the offer stays visible */
+@media (hover: none) { .learning-cover-link .course-grid-cover-hover { opacity: 1; } }
+.learning-card .learning-card-status { z-index: 1; }

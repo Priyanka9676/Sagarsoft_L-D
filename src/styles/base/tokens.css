@@ -1,0 +1,55 @@
+/* Design tokens (:root) and page defaults. The brand colour variables are in brand-colors.css, the fixed colours as
+   variables in tones.css. */
+
+/* Small overrides on top of the shared antd theme (antdTheme.ts) for things tokens can't express.
+   Values follow specs/look-and-feel.md (brand colours, Inter). */
+
+:root {
+  --sb-bg-from: var(--shell-surface);
+  --sb-bg-to: var(--shell-tint-50);
+  --card-border: var(--shell-line-100);
+  /* what shadows are made of: the text colour in light mode, black in dark mode (a light shadow would glow) */
+  --shell-shade: var(--shell-text-900);
+  /* one flat elevation for every card: a hairline shadow under the border, no glow (the grey page sets cards apart) */
+  --card-elevation: 0 1px 2px color-mix(in srgb, var(--shell-shade) 5%, transparent);
+  --tb-title: var(--shell-text-900);
+  --tb-sub: var(--shell-text-400);
+  --tb-btn-bg: var(--shell-tint-100);
+  --tb-btn-hbg: var(--shell-tint-200);
+  --tb-btn-color: var(--shell-primary);
+  --brand-primary: var(--shell-primary);
+  --brand-primary-d: var(--shell-primary-dark);
+  --border-soft: var(--shell-line-150);
+}
+
+/* ---- Dark mode (src/brand/colorMode.tsx sets data-theme on <html>, in the workspace only) ----
+   Native scrollbars and fields turn dark; Bootstrap's own greys (text-secondary, border...) take the palette's. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --shell-shade: #000;
+  --card-elevation: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --bs-body-color: var(--shell-text-900);
+  --bs-body-bg: var(--shell-page);
+  --bs-emphasis-color: var(--shell-text-900);
+  --bs-secondary-color: var(--shell-text-500);
+  --bs-tertiary-color: var(--shell-text-400);
+  --bs-border-color: var(--shell-line-150);
+  --bs-heading-color: inherit;
+}
+/* A page, a certificate or authored content (class light-scope) stays white paper with its light colours in dark mode:
+   the brand's light colours are set on it (brand-colors.css, brandTheme.ts), the fixed ones in tones.css. */
+:root[data-theme='dark'] .light-scope {
+  color-scheme: light;
+  --shell-shade: var(--shell-text-900);
+}
+/* white paper and dark text unless the element sets its own (no specificity, so any rule of its own wins) */
+:where(:root[data-theme='dark'] .light-scope) {
+  color: var(--shell-text-900);
+  background-color: var(--shell-surface);
+}
+
+body {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  background: var(--shell-page);
+  color: var(--shell-text-900);
+}

@@ -1,0 +1,114 @@
+/* Admin Panel > Branding. The list (BrandingTab.tsx) is Kanvas's Branding list in the LMS course-list look
+   (.course-group, .course-row, .crd-* in theme.scss, and ../adminList.css); the editor (BrandEditor.tsx) is Kanvas's
+   Branding editor (.kce .be-*, from certificate/kanvasEditor.css). These are the few parts none of those has. New
+   colours come from the brand (var(--shell-*)). */
+
+/* ---- list ---- */
+.bt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.bt-notice {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 12px;
+  background: var(--shell-tint-50);
+  font-size: 0.9rem;
+  color: var(--shell-text-700);
+}
+.bt-notice svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--shell-primary);
+}
+
+/* ---- editor: the brand's logo (or its first letter) in the title card ---- */
+.kce .bt-hero-logo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  padding: 6px;
+  overflow: hidden;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 14px;
+  background: #fff;
+}
+.kce .bt-hero-logo img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+/* the "managed by Kanvas" line under the brand's meta line, and the "nothing is saved" line on the status card */
+.kce .bt-hero-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--shell-text-500);
+}
+.kce .bt-hero-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--shell-primary);
+}
+.kce .bt-savecard-note {
+  flex-basis: 100%;
+  margin-top: -4px;
+  font-size: 12px;
+  color: var(--shell-text-400);
+}
+.kce .bt-hero-logo b {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 10px;
+  font-size: 20px;
+  color: #fff;
+}
+
+/* Login Page Content: which template's fields are listed, and the warnings about the layout */
+.kce .be-layout-hint {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--shell-tint-50);
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--shell-text-600);
+}
+.kce .be-layout-hint strong {
+  color: var(--shell-text-600);
+}
+.kce .be-layout-hint.is-warn {
+  background: var(--tone-fff7e6);
+  color: var(--tone-8a5a00);
+}
+.kce .be-layout-hint.is-warn strong {
+  color: var(--tone-8a5a00);
+}
+.kce .be-layout-note.is-warn {
+  color: var(--tone-8a5a00);
+}
+.kce .be-link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--shell-primary);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}

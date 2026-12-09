@@ -1,0 +1,33 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { render, screen } from '@testing-library/react'
+import { LOTUS, SWOOSH, TenantLoader } from '../components/ui/TenantLoader'
+import { SplashScreen } from '../components/ui/SplashScreen'
+import { LoadingBlock } from '../components/ui/State'
+
+describe('the logo loader', () => {
+  it('draws the Sagarsoft logo on the page loader and on the launch splash', () => {
+    const { container } = render(<><LoadingBlock /><SplashScreen /></>)
+    expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Preparing your workspace…' })).toBeInTheDocument()
+    const marks = container.querySelectorAll('svg.lotus')
+    expect(marks).toHaveLength(2)
+    for (const mark of marks) {
+      expect([...mark.querySelectorAll('path')].some((p) => p.getAttribute('d') === LOTUS)).toBe(true)
+      expect([...mark.querySelectorAll('path')].some((p) => p.getAttribute('d') === SWOOSH)).toBe(true)
+    }
+  })
+
+  it('gives each loader its own gradient and clip, so loaders on one page never share them', () => {
+    const { container } = render(<><TenantLoader /><TenantLoader size="sm" /></>)
+    const ids = [...container.querySelectorAll('radialGradient, linearGradient, clipPath')].map((el) => el.id)
+    expect(ids).toHaveLength(6)
+    expect(new Set(ids).size).toBe(6)
+  })
+
+  it('is drawn the same by the splash in index.html, which shows before this code has loaded', () => {
+    const html = readFileSync('index.html', 'utf8')
+    expect(html).toContain(`d="${LOTUS}"`)
+    expect(html).toContain(`d="${SWOOSH}"`)
+  })
+})

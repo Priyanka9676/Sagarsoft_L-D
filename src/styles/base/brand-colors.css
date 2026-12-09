@@ -1,0 +1,109 @@
+/* Brand colour variables: every brand colour in the app. src/brand/brandTheme.ts sets them on <html> from the domain's brand; these are the defaults (Sagarsoft navy and lotus orange, from the logo), in light and dark mode. */
+
+/* ---- Brand colours ----
+   The domain's brand (GET /api/brands/by-host) gives a primary colour and, optionally, an accent colour.
+   src/brand/palette.ts works out every colour below from those two and brandTheme.ts sets them on <html>; the values
+   here are what it gives for the default navy with the orange accent, in light mode and (data-theme="dark", set by
+   src/brand/colorMode.tsx) in dark mode; src/test/palette.test.ts keeps both equal to the palette.
+   Every surface is one solid colour, never a gradient. brandTheme.ts also sets --shell-secondary; its default is
+   a soft peach (DEFAULT_SECONDARY in palette.ts).
+
+   --shell-primary*      the brand as ink and accents on a card: links, headings, active page, brand icons
+                         (a light shade of the brand in dark mode)
+   --shell-on-primary    text / icons on a primary fill
+   --shell-side*         the sidebar's fill (and its darker logo block), tooltips and branded headers: the brand
+                         colour itself, in both modes; --shell-side-accent its highlight
+   --shell-on-side       text / icons on the sidebar: white or dark, never the accent
+   --shell-on-side-muted quieter text and icons on the sidebar
+   --shell-side-active   the fill behind the sidebar's current page
+   --shell-accent*       primary buttons (the primary colour when the brand has no accent)
+   --shell-on-accent*    text / icons on an accent fill
+   --shell-text-900..300 text, strongest to faintest (brand-tinted greys)
+   --shell-line-100..300 border lines, faintest to strongest
+   --shell-tint-300..50  accent tints behind items: pressed, selected, hover, surface
+   --shell-page          page background
+   --shell-surface       cards, panels, the top bar and fields (white in light mode)
+   --shell-raised        popups, menus and dropdowns (white in light mode, a step lighter than a card in dark mode)
+   A page, a certificate or authored content (class light-scope) keeps the light colours in dark mode; with a brand
+   painted, brandTheme.ts sets that brand's light colours on it. */
+:root,
+:root[data-theme='dark'] .light-scope {
+  --shell-primary: #1b2039;
+  --shell-primary-dark: #161a2e;
+  --shell-primary-hover: #32364d;
+  --shell-primary-light: #4d5165;
+  --shell-primary-soft: #989ba6;
+  --shell-on-primary: #ffffff;
+  --shell-side: #1b2039;
+  --shell-side-dark: #161a2e;
+  --shell-side-accent: #ffffff;
+  --shell-on-side: #ffffff;
+  --shell-on-side-muted: #a8aab4;
+  --shell-side-active: #363b51;
+  --shell-accent: #cc4a1c;
+  --shell-accent-hover: #1b2039;
+  --shell-on-accent: #ffffff;
+  --shell-on-accent-hover: #ffffff;
+  --shell-text-900: #15171d;
+  --shell-text-700: #373942;
+  --shell-text-600: #515561;
+  --shell-text-500: #707380;
+  --shell-text-400: #8e919f;
+  --shell-text-300: #adafb7;
+  --shell-line-100: #e7e8ea;
+  --shell-line-150: #e0e1e4;
+  --shell-line-200: #d8d9dd;
+  --shell-line-300: #c4c5cc;
+  --shell-tint-300: #f4d8ce;
+  --shell-tint-200: #f9ebe7;
+  --shell-tint-100: #fcf3f0;
+  --shell-tint-50: #fdfaf8;
+  --shell-page: #f3f0f1;
+  --shell-surface: #ffffff;
+  --shell-raised: #ffffff;
+  --shell-secondary: #fdf0e7;
+  /* see-through brand, for shadows and textures */
+  --shell-soft: color-mix(in srgb, var(--shell-primary) 8%, transparent);
+  --shell-dots: color-mix(in srgb, var(--shell-primary) 8%, transparent);
+  --shell-glow: color-mix(in srgb, var(--shell-primary) 35%, transparent);
+}
+
+:root[data-theme='dark'] {
+  --shell-primary: #b3bce0;
+  --shell-primary-dark: #c2c9e6;
+  --shell-primary-hover: #bbc3e3;
+  --shell-primary-light: #9198b6;
+  --shell-primary-soft: #5d6277;
+  --shell-on-primary: #0d0f17;
+  --shell-side: #1b2039;
+  --shell-side-dark: #161a2e;
+  --shell-side-accent: #ffffff;
+  --shell-on-side: #ffffff;
+  --shell-on-side-muted: #a8aab4;
+  --shell-side-active: #363b51;
+  --shell-accent: #cc4a1c;
+  --shell-accent-hover: #b44119;
+  --shell-on-accent: #ffffff;
+  --shell-on-accent-hover: #ffffff;
+  --shell-text-900: #e9ebf2;
+  --shell-text-700: #cfd1d8;
+  --shell-text-600: #b5b7be;
+  --shell-text-500: #9c9ea5;
+  --shell-text-400: #87898f;
+  --shell-text-300: #67696f;
+  --shell-line-100: #272a33;
+  --shell-line-150: #2d3039;
+  --shell-line-200: #353741;
+  --shell-line-300: #474a54;
+  --shell-tint-300: #4d2820;
+  --shell-tint-200: #3b2320;
+  --shell-tint-100: #2d1f20;
+  --shell-tint-50: #221c21;
+  --shell-page: #0d0f17;
+  --shell-surface: #171921;
+  --shell-raised: #1f212a;
+  /* the soft brand tint (icon tiles) and dot texture are faint light ones; the glow, a shadow, stays dark */
+  --shell-soft: color-mix(in srgb, var(--shell-primary) 10%, transparent);
+  --shell-dots: color-mix(in srgb, var(--shell-primary) 7%, transparent);
+  --shell-glow: rgba(0, 0, 0, 0.45);
+}
