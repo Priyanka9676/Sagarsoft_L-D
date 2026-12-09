@@ -1,4 +1,4 @@
-name: CI
+name: Backend CI
 
 # Every pull request and every push to develop/main runs the tests and a Docker build.
 # A push to develop (or "Run workflow" on develop) also deploys to staging (https://api.staging.kanvaslearn.com) once the build passes.
@@ -6,16 +6,22 @@ name: CI
 
 on:
   pull_request:
+    paths: ["backend/**", ".github/workflows/backend-ci.yml"]
   push:
     branches: [develop, main]
+    paths: ["backend/**", ".github/workflows/backend-ci.yml"]
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: backend-ci-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
   contents: read
+
+defaults:
+  run:
+    working-directory: backend
 
 jobs:
   test:
@@ -36,6 +42,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: pip
+          cache-dependency-path: backend/requirements*.txt
       - run: pip install -r requirements.txt -r requirements-dev.txt
       - run: python -m pytest -q
 
