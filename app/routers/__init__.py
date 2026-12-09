@@ -1,0 +1,25 @@
+"""Assembles every LMS route under the `/lms` prefix. Importing this module validates the LMS settings, so the
+application refuses to start without a proper KANVAS_LMS_JWT_SECRET.
+
+Layering: routers (HTTP in/out only) -> services (business rules, commit) -> repositories (queries)."""
+
+from fastapi import APIRouter
+
+from ..core.config import get_settings
+from . import (  # noqa: E402
+    administration, announcements, audit_log, auth, authoring, batch_approvals, batches, calendar, categories,
+    certificate_templates, content, courses, employee_history, enrollments, health, hr_policy, learning,
+    notification_inbox, notifications, reports, roles, settings, users,
+)
+
+_settings = get_settings()
+_settings.validate_lms()  # raises at start-up when KANVAS_LMS_JWT_SECRET is missing/default/weak
+
+router = APIRouter(prefix="/lms")
+for _module in (
+    health, auth, users, roles, settings, certificate_templates, courses, batches, batch_approvals,
+    enrollments, learning, content, authoring, employee_history, reports, notification_inbox, notifications, announcements,
+    calendar, hr_policy, categories, audit_log, administration,
+):
+    router.include_router(_module.router)
+router.include_router(employee_history.self_router)  # /my/training-history: the employee's own record

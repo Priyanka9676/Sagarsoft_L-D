@@ -1,0 +1,11 @@
+.git
+.env
+.env.*
+.venv/
+__pycache__/
+.pytest_cache/
+scorm/
+course-covers/
+module-media/
+hr-policy/
+backups/

@@ -1,0 +1,70 @@
+name: CI
+
+# Every pull request and every push to develop/main runs the tests and a Docker build.
+# A push to develop (or "Run workflow" on develop) also deploys to staging (https://api.staging.kanvaslearn.com) once the build passes.
+# Live is never deployed from this repository.
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    env:
+      # Test-only placeholders so the settings load. The tests use an in-memory SQLite database.
+      KANVAS_DATABASE_URL: "sqlite://"
+      KANVAS_SECRET_KEY: ci-only-secret-key-not-used-anywhere-0123456789
+      KANVAS_LMS_JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-0123456789
+      KANVAS_LMS_PII_ENCRYPTION_KEY: Y2ktb25seS1mZXJuZXQta2V5LW5vdC1hLXNlY3JldCE=
+      KANVAS_LMS_PII_HASH_KEY: ci-only-hash-key-0123456789abcdef
+      KANVAS_DB_SCHEMA: kan
+      KANVAS_LMS_SCHEMA: tnt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  build:
+    name: Docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t kanvas-api:ci .
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: build
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-staging-kanvas-api
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @railway/cli@5.75.0
+      - name: Deploy kanvas-api to staging
+        run: railway up --ci --service kanvas-api
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_STAGING_TOKEN }}
+      - name: Health check
+        run: |
+          for _ in $(seq 1 30); do
+            curl -fsS https://api.staging.kanvaslearn.com/health && exit 0
+            sleep 10
+          done
+          exit 1

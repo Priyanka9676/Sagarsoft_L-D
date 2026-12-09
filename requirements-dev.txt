@@ -1,0 +1,5 @@
+-r requirements.txt
+# tests (tests/): an in-memory SQLite copy of the schema, no database server needed
+pytest>=8
+httpx>=0.27
+pillow>=10  # the certificate picture tests draw small PNGs
