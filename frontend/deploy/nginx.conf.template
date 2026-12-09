@@ -1,0 +1,34 @@
+server {
+    listen ${PORT};
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+
+    # MIME types
+    include /etc/nginx/mime.types;
+    types {
+        text/javascript mjs;
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript text/javascript application/json image/svg+xml;
+
+    # Vite fingerprints everything in /assets, so it can be cached for good.
+    location /assets/ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+        try_files $uri =404;
+    }
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok";
+    }
+
+    # Client-side routes: anything that isn't a file is the React app.
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+}

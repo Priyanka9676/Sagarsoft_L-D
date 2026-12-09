@@ -1,0 +1,55 @@
+/* The logo loader (LotusMark). Its colours come from --lotus-*, set by whatever holds it (.tloader below, SplashScreen.css,
+   brand-loading.css): --lotus-track and --lotus-arc for the ring, --lotus-plate for a disc behind the logo (none by
+   default), --lotus-fill to paint the logo one flat colour instead of its own. index.html repeats these as .boot-*. */
+.lotus { display: block; width: 100%; height: 100%; overflow: visible; }
+.lotus-plate { fill: var(--lotus-plate, none); }
+.lotus-track { fill: none; stroke: var(--lotus-track); stroke-width: 3.5; }
+/* The arc chases round: it turns, and grows and shrinks (pathLength 100, so the dashes are percentages of the ring).
+   Different periods, so it never starts from the same place twice running. */
+.lotus-arc {
+  fill: none; stroke: var(--lotus-arc); stroke-width: 3.5; stroke-linecap: round;
+  transform-box: view-box; transform-origin: 50px 50px;
+  animation: lotus-spin 2s linear infinite, lotus-dash 1.5s ease-in-out infinite;
+}
+/* scale and translate, not transform: the logo sits inside a group whose transform attribute places it. */
+.lotus-logo { transform-box: view-box; transform-origin: 50px 50px; animation: lotus-breathe 2.4s ease-in-out infinite; }
+.lotus-sheen { animation: lotus-sheen 2.4s ease-in-out infinite; }
+@keyframes lotus-spin { to { rotate: 360deg; } }
+@keyframes lotus-dash {
+  0% { stroke-dasharray: 1 150; stroke-dashoffset: 0; }
+  50% { stroke-dasharray: 38 150; stroke-dashoffset: -14; }
+  100% { stroke-dasharray: 38 150; stroke-dashoffset: -100; }
+}
+@keyframes lotus-breathe { 0%, 100% { scale: 0.95; } 50% { scale: 1; } }
+/* the light crosses the logo in the first half, then rests off to the right */
+@keyframes lotus-sheen { 0% { translate: -70px 0; } 55%, 100% { translate: 170px 0; } }
+
+.tloader {
+  display: inline-block; flex: none; line-height: 0;
+  --lotus-track: var(--shell-line-150); --lotus-arc: #d4561f; /* the arc in the logo's own orange */
+}
+
+.tring { display: inline-flex; flex: none; color: var(--shell-primary); line-height: 0; }
+.tring svg { width: 100%; height: 100%; }
+.tring-track, .tring-arc { fill: none; stroke: currentColor; stroke-width: 12; }
+.tring-track { opacity: 0.2; }
+.tring-arc { stroke-linecap: round; transform-box: view-box; transform-origin: 50px 50px; animation: lotus-spin 1.4s linear infinite, lotus-dash 1.4s ease-in-out infinite; }
+.ant-btn-primary .tring { color: var(--shell-on-accent); }
+
+/* Page / content-area loader */
+.tloader-block { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 260px; padding: 72px 16px; text-align: center; border-radius: 16px; background: var(--shell-tint-200); }
+.tloader-block strong { margin-top: 14px; color: var(--shell-text-900); font-size: 14px; }
+.tloader-block small { color: var(--shell-text-500); font-size: 12.5px; }
+
+/* Buttons: the ring replaces antd's default loading icon; keep it from being squashed by the icon slot. */
+.ant-btn-loading .ant-btn-icon { display: inline-flex; align-items: center; }
+/* Any antd Spin (tables, lists, cards) shows the logo loader centred over softly faded content. */
+.ant-spin-spinning .ant-spin-dot-holder { display: flex; align-items: center; justify-content: center; }
+.ant-spin-nested-loading > div > .ant-spin { background: rgba(255, 255, 255, 0.55); }
+
+/* Reduced motion: a still logo and a steady arc that only turns, slowly. */
+@media (prefers-reduced-motion: reduce) {
+  .lotus-logo, .lotus-sheen { animation: none; }
+  .lotus-sheen { display: none; }
+  .lotus-arc, .tring-arc { stroke-dasharray: 30 150; animation: lotus-spin 3s linear infinite; }
+}

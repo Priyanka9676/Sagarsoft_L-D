@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="theme-color" content="#1b2039" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Sagarsoft - Enterprise Capability System</title>
+    <style>
+      /* Launch splash shown instantly, before the JS bundle loads; React replaces it with the same-looking SplashScreen. */
+      .boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff;
+        font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; background: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.5px) 0 0 / 26px 26px, var(--shell-primary, #1b2039); }
+      /* The same logo loader as src/components/ui/TenantLoader.tsx and .css, on a white disc as in SplashScreen.css */
+      .boot-mark { width: 132px; height: 132px; margin-bottom: 24px; overflow: visible; }
+      .boot-track { fill: none; stroke: rgba(255,255,255,.16); stroke-width: 3.5; }
+      .boot-arc { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; transform-box: view-box; transform-origin: 50px 50px;
+        animation: boot-spin 2s linear infinite, boot-dash 1.5s ease-in-out infinite; }
+      .boot-logo { transform-box: view-box; transform-origin: 50px 50px; animation: boot-breathe 2.4s ease-in-out infinite; }
+      .boot-sheen { animation: boot-sheen 2.4s ease-in-out infinite; }
+      .boot-name { margin-bottom: 8px; font: 700 22px/28px 'Inter', ui-sans-serif, system-ui, sans-serif; }
+      .boot-plate { display: inline-flex; margin-bottom: 12px; padding: 8px 14px; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.2); }
+      .boot-plate img { display: block; height: 32px; max-width: 220px; object-fit: contain; }
+      .boot p { margin: 0 0 18px; font-size: 14px; color: rgba(255,255,255,.72); }
+      .boot-bar { position: relative; width: 176px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+      .boot-bar i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 3px; background: #fff; animation: boot-slide 1.4s ease-in-out infinite; }
+      @keyframes boot-spin { to { rotate: 360deg; } }
+      @keyframes boot-dash { 0% { stroke-dasharray: 1 150; stroke-dashoffset: 0; } 50% { stroke-dasharray: 38 150; stroke-dashoffset: -14; } 100% { stroke-dasharray: 38 150; stroke-dashoffset: -100; } }
+      @keyframes boot-breathe { 0%, 100% { scale: .95; } 50% { scale: 1; } }
+      @keyframes boot-sheen { 0% { translate: -70px 0; } 55%, 100% { translate: 170px 0; } }
+      @keyframes boot-slide { 0% { left: -40%; } 100% { left: 100%; } }
+      @media (prefers-reduced-motion: reduce) { .boot-logo { animation: none; } .boot-sheen { display: none; } .boot-arc { stroke-dasharray: 30 150; animation: boot-spin 3s linear infinite; } }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <div class="boot">
+        <svg class="boot-mark" viewBox="0 0 100 100" aria-hidden="true">
+          <defs>
+            <radialGradient id="boot-fill" gradientUnits="userSpaceOnUse" cx="67" cy="59" r="64">
+              <stop offset="0" stop-color="#ecbd78" /><stop offset=".2" stop-color="#e2a264" /><stop offset=".45" stop-color="#d8743e" /><stop offset=".7" stop-color="#cd481d" /><stop offset="1" stop-color="#c42e06" />
+            </radialGradient>
+            <linearGradient id="boot-sheen"><stop offset="0" stop-color="#fff" stop-opacity="0" /><stop offset=".5" stop-color="#fff" stop-opacity=".55" /><stop offset="1" stop-color="#fff" stop-opacity="0" /></linearGradient>
+            <path id="boot-lotus" d="M76.3 1.3C76.3 1.3 81.9 5.2 83.8 7.2C85.7 9.2 86.9 11.6 87.8 13.2C88.7 14.7 88.7 15.8 89.2 16.6C89.6 17.3 90.4 17.7 90.4 17.7C90.4 17.7 96.3 13.4 98.3 12.1C100.3 10.9 100.8 10.8 102.3 10.3C103.8 9.7 105.4 9.4 107.2 9.1C109 8.8 111.4 8.7 113.1 8.7C114.7 8.7 115.5 8.7 117.2 9.1C118.9 9.6 121.9 10.8 123.1 11.3C124.2 11.9 124.1 12.4 124.1 12.4C124.1 12.4 117.7 15.4 114.8 17.2C111.9 19 109.5 21 107 23.3C104.5 25.7 104.5 25.3 99.9 31.3C95.3 37.4 83.8 54 79.7 59.6C75.5 65.1 76.5 63.1 74.8 64.6C73.1 66.1 71.7 67.4 69.4 68.6C67.2 69.7 63.9 70.8 61.3 71.4C58.7 72 56.1 72.1 53.7 72.2C51.2 72.2 49.1 72.2 46.6 71.8C44 71.4 40.8 70.5 38.2 69.7C35.5 68.8 33.2 67.8 30.7 66.6C28.1 65.5 26 64.6 22.8 62.5C19.6 60.5 15.3 57.5 11.7 54.5C8.1 51.6 3 46.6 1.3 44.8C-0.5 43 1 44.1 1.1 43.8C1.2 43.5 0.8 43.4 1.9 43.2C3.1 42.9 6.1 42.4 8.1 42.3C10 42.2 11.7 42.2 13.8 42.5C15.9 42.7 20.5 43.6 20.5 43.6C20.5 43.6 21.1 44.1 20.9 41.7C20.8 39.3 19.7 31.5 19.7 29.2C19.6 26.8 20.6 27.5 20.6 27.5C20.6 27.5 23.4 28.2 25.6 29.2C27.7 30.1 33.5 33.4 33.5 33.4C33.5 33.4 34 33 33.9 32.4C33.9 31.9 33.3 31.9 33.2 29.9C33.1 28 33.2 22.4 33.2 20.6C33.3 18.7 33.3 19.1 33.5 18.7C33.6 18.3 33.2 17.9 34.2 18C35.2 18.2 37.7 18.7 39.6 19.5C41.4 20.2 43.7 21.4 45.2 22.3C46.6 23.2 47.6 24.4 48.3 24.8C49 25.3 49.5 25 49.5 25C49.5 25 50.5 17 51.3 14.1C52.2 11.2 54.6 7.6 54.6 7.6C54.6 7.6 59.2 9.7 61.4 11.4C63.7 13.1 66.7 16.7 68.1 17.9C69.4 19.1 69.5 18.5 69.5 18.5C69.5 18.5 71.3 10.5 72.3 7.8C73.2 5.1 74.6 3.2 75.3 2.1C75.9 1 76.3 1.3 76.3 1.3Z" />
+            <path id="boot-swoosh" d="M113.7 32.4C115.1 32.2 116.5 32.7 117.4 33.4C118.4 34.1 119 35.3 119.3 36.7C119.5 38 119.4 39.8 119 41.4C118.5 43.1 118.1 44.1 116.5 46.5C114.9 49 111.6 53.5 109.5 56.1C107.5 58.6 106.8 59.3 104.2 61.8C101.5 64.3 96.8 68.3 93.7 70.8C90.6 73.3 87.6 75.4 85.5 76.7C83.5 78 83.5 77.9 81.3 78.8C79.2 79.7 76 81.1 72.7 82.1C69.4 83.1 65.4 84.2 61.6 84.8C57.8 85.3 53.7 85.7 49.8 85.6C45.9 85.4 41.4 84.7 38.2 84C35 83.4 32.8 82.6 30.7 81.7C28.6 80.9 26.8 79.7 25.4 78.7C24 77.7 22.8 76.5 22.3 75.7C21.8 74.8 22 74.1 22.5 73.6C22.9 73.1 23.8 72.6 24.9 72.7C26.1 72.8 27.3 73.2 29.6 74.2C31.8 75.2 35.2 77.7 38.6 78.8C42 79.9 46.2 80.7 49.9 80.9C53.7 81.2 57.9 80.9 61.2 80.4C64.5 79.9 66.5 79.2 69.6 77.8C72.6 76.4 77 73.8 79.7 72C82.4 70.2 83.3 69.4 85.7 66.8C88 64.2 90.3 61.2 93.6 56.4C96.9 51.6 102.9 41.6 105.5 37.9C108.1 34.2 107.8 35.2 109.2 34.3C110.6 33.3 112.3 32.5 113.7 32.4Z" />
+            <clipPath id="boot-clip"><use href="#boot-lotus" /><use href="#boot-swoosh" /></clipPath>
+          </defs>
+          <circle cx="50" cy="50" r="40" fill="#fff" />
+          <circle class="boot-track" cx="50" cy="50" r="46" />
+          <circle class="boot-arc" cx="50" cy="50" r="46" pathLength="100" />
+          <g class="boot-logo">
+            <g transform="translate(16.6 26.6) scale(.54)" fill="url(#boot-fill)">
+              <use href="#boot-lotus" />
+              <use href="#boot-swoosh" />
+              <g clip-path="url(#boot-clip)"><path class="boot-sheen" d="M0-10H36L6 100H-30Z" fill="url(#boot-sheen)" /></g>
+            </g>
+          </g>
+        </svg>
+        <strong class="boot-name" id="boot-name">Sagarsoft</strong>
+        <p>Preparing your workspace…</p>
+        <div class="boot-bar"><i></i></div>
+      </div>
+    </div>
+    <!-- The domain's brand colour, name, logo and tab icon, from the last visit
+         (src/brand/brandTheme.ts, src/brand/brandIdentity.ts): nothing else has loaded yet to ask. -->
+    <script>
+      try {
+        var colors = JSON.parse(localStorage.getItem('kanvas.brandColors') || 'null');
+        if (colors && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(colors[0])) document.documentElement.style.setProperty('--shell-primary', colors[0]);
+        var brand = JSON.parse(localStorage.getItem('kanvas.brandIdentity') || 'null');
+        if (brand && (brand.tenantName || brand.name)) document.title = brand.tenantName || brand.name;
+        if (brand && brand.faviconUrl) {
+          var icon = document.querySelector('link[rel="icon"]');
+          icon.removeAttribute('type');
+          icon.href = brand.faviconUrl;
+        }
+        if (brand && brand.logoUrl) {
+          var logo = document.createElement('img');
+          logo.src = brand.logoUrl;
+          logo.alt = brand.name || '';
+          var plate = document.createElement('span');
+          plate.className = 'boot-plate';
+          plate.appendChild(logo);
+          document.getElementById('boot-name').replaceWith(plate);
+        } else if (brand && brand.name) {
+          document.getElementById('boot-name').textContent = brand.name;
+        }
+      } catch (e) {}
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

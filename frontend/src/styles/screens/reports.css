@@ -1,0 +1,431 @@
+/* Screens: Reports - stat cards, filters, record listing, pager, report tables and the feedback report. */
+
+/* Report stat cards: the platform's flat card and line height, so both apps' cards are the same size */
+.lms-report .stat-card { box-shadow: none; }
+.lms-report .stat-card p:not(.font-value) { line-height: 17.7692px; }
+/* Report table with a details pane on its right, inside the same card: the table makes room, nothing covers the page */
+.report-split { display: flex; align-items: stretch; }
+/* TruncatedText's two-line form; a name with no spaces still breaks to fit. */
+.text-two-lines { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; overflow-wrap: anywhere; }
+.report-split-table { flex: 1 1 auto; min-width: 0; }
+.report-split .tenant-table tr.report-row { cursor: pointer; }
+@media (max-width: 1500px) {
+  .report-pane { flex-basis: 320px; }
+}
+/* The platform table's line heights and tag height, where this app's larger base font would differ */
+.report-split .tenant-table .ant-table-thead > tr > th { line-height: 18.5769px; }
+.report-split .tenant-table .ant-table-tbody > tr > td { line-height: 21.8077px; }
+.report-split .tenant-table .ant-tag { height: 20px; line-height: 18px; }
+.report-split .tenant-table tr.report-row:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: -2px; }
+.report-split .tenant-table tr.is-selected > td { background: var(--shell-tint-100) !important; }
+.report-split .tenant-table tr.is-selected > td:first-child { box-shadow: inset 3px 0 0 var(--shell-primary); }
+.report-pane { position: relative; flex: 0 0 360px; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--shell-line-150); background: var(--shell-surface); animation: report-pane-in 220ms cubic-bezier(0.4, 0, 0.2, 1) both; }
+@keyframes report-pane-in { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
+/* Same height and look as the table's header row, so the two read as one bar */
+.report-pane-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 39px; padding: 0 12px 0 20px; background: var(--shell-tint-100); border-bottom: 1px solid var(--shell-line-150); }
+.report-pane-title { min-width: 0; font-size: 13px; color: var(--shell-text-500); }
+.report-pane-title strong { font-weight: 600; color: var(--shell-text-900); }
+.report-pane-close { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--shell-text-500); cursor: pointer; }
+.report-pane-close:hover { background: var(--shell-tint-300); color: var(--shell-primary); }
+/* The platform's fact list, flush inside the pane; a missing value is quieter than a real one */
+.report-pane-facts { padding: 2px 20px 6px; }
+.report-pane-facts > li:last-child { border-bottom: 0; }
+.report-pane-facts .crd-fact-value.is-empty { font-weight: 400; color: var(--shell-text-400); }
+/* What says a row opens: its arrow and the row answering the pointer */
+.ant-table-wrapper.tenant-table .ant-table-tbody > tr.report-row > td svg.report-row-arrow { display: block; margin-inline: auto; width: 18px; height: 18px; color: var(--shell-text-400); transition: transform 160ms ease, color 160ms ease; }
+.ant-table-wrapper.tenant-table .ant-table-tbody > tr.report-row:hover > td svg.report-row-arrow { color: var(--shell-primary); transform: translateX(3px); }
+.ant-table-wrapper.tenant-table .ant-table-tbody > tr.report-row.is-selected > td svg.report-row-arrow { color: var(--shell-primary); transform: translateX(3px); }
+.report-split .tenant-table tr.report-row:hover > td:first-child { box-shadow: inset 3px 0 0 var(--shell-line-300); }
+.report-split .tenant-table tr.report-row:hover > td { background: var(--shell-tint-100) !important; }
+.lms-report .audit-list .pager .form-label { color: var(--shell-text-600) !important; }
+.report-pane-foot { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 20px 12px; border-top: 1px solid var(--shell-line-100); border-bottom: 1px solid var(--shell-line-100); }
+.report-pane-foot .ant-btn { flex: 1 1 130px; height: 30px; padding: 0 10px; font-size: 12.5px; font-weight: 500; border-radius: 8px; border-color: var(--shell-line-200); color: var(--shell-primary); box-shadow: none; }
+.report-pane-foot .ant-btn svg { width: 13px; height: 13px; }
+.report-pane-foot .ant-btn:hover { border-color: var(--shell-primary-soft) !important; background: var(--shell-tint-50) !important; color: var(--shell-primary) !important; }
+@media (max-width: 1199.98px) {
+  .report-split.has-details { flex-direction: column; }
+  .report-pane { flex: 0 0 auto; border-left: 0; border-top: 1px solid var(--shell-line-150); }
+}
+@media (prefers-reduced-motion: reduce) { .report-pane { animation: none; } }
+/* Report filters that have no place in the toolbar: a second row under it */
+.report-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 24px; border-bottom: 1px solid var(--shell-line-150); background: var(--shell-surface); }
+.report-filters .ant-select { width: 170px; }
+.lms-report .participation-course { display: block; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+.lms-report .participation-table .tenant-table .ant-table-thead > tr > th,
+.lms-report .participation-table .tenant-table .ant-table-tbody > tr > td { padding-inline: 10px !important; }
+/* The report dropdowns' box: the platform's padding and border */
+.lms-report .ant-select:not(.ant-select-focused):not(.ant-select-open):not(:hover) { border-color: var(--shell-line-100); }
+.lms-report .ant-select { padding-block: 4.5px; padding-inline: 11px; line-height: 21px; }
+.ant-select-dropdown .ant-select-item { border-radius: 9px; font-size: 14px; line-height: 22px; }
+.report-filters .ant-btn-default { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; border-radius: 8px; border: 1px solid var(--shell-line-150); color: var(--shell-text-900); box-shadow: none; }
+.report-filters .ant-btn-primary { height: 32px; padding: 0 12px; font-size: 13px; font-weight: 600; border-radius: 8px; }
+.lms-report .audit-list .pager { color: var(--shell-text-600); margin: 0; padding: 12px 20px; border-top: 1px solid var(--shell-line-150); background: var(--shell-surface); }
+/* The Location-Wise and Category-Wise tables, row for row the Learning Progress table: its row height (two lines of text)
+   and its hover, without the pointer because these rows do not open anything. */
+.report-rows .tenant-table .ant-table-tbody > tr.ant-table-row { height: 64.625px; }
+.report-rows .tenant-table tr.ant-table-row:hover > td { background: var(--shell-tint-100) !important; }
+.report-rows .tenant-table tr.ant-table-row:hover > td:first-child { box-shadow: inset 3px 0 0 var(--shell-line-300); }
+.report-rows .tenant-table .ant-tag { height: 20px; line-height: 18px; }
+/* The TOTAL row: the table's cell type and padding on its header's band, closing the table the way the header opens it */
+.ant-table-wrapper.tenant-table .report-total td { padding: 10px 20px !important; font-size: 13.5px; font-weight: 700; line-height: 21.8077px; background: var(--shell-tint-100); border-top: 1px solid var(--shell-line-150); border-bottom: 0; }
+.report-count { font-variant-numeric: tabular-nums; }
+.report-count.is-zero { font-weight: 400; color: var(--shell-text-300); }
+/* A figure in the status pill: only as wide as a number needs, so it fits these tables' narrower columns */
+.ant-table-wrapper.tenant-table .tenant-status.report-count { min-width: 56px; }
+/* Long headings may wrap, between words only, so every column stays inside the card */
+.wrap-heads .ant-table-wrapper.tenant-table .ant-table-thead > tr > th { white-space: normal !important; word-break: normal !important; overflow-wrap: normal !important; }
+@media (max-width: 1500px) {
+  .wrap-heads .ant-table-wrapper.tenant-table .ant-table-thead > tr > th:not(:first-child),
+  .wrap-heads .ant-table-wrapper.tenant-table .ant-table-tbody > tr > td:not(:first-child),
+  .wrap-heads .ant-table-wrapper.tenant-table .ant-table-summary > tr > td:not(:first-child) { padding-inline: 10px !important; }
+}
+/* Learning Progress Report: ten columns, so a little less side room than other tables at every width (the column
+   widths in CompletionReportPage count on these 14px); statuses and tags stay on one line, a longer tag ends in "…". */
+.report-split.progress-cols .ant-table-wrapper.tenant-table .ant-table-thead > tr > th:not(:first-child),
+.report-split.progress-cols .ant-table-wrapper.tenant-table .ant-table-tbody > tr:not(.ant-table-measure-row) > td:not(:first-child) { padding-inline: 14px !important; }
+.report-split.progress-cols .tenant-table .tenant-status { white-space: nowrap; }
+.report-split.progress-cols .tenant-table .ant-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.report-split.progress-cols .tenant-table .tenant-usage { max-width: 96px; }
+.report-score { color: var(--shell-text-900); font-variant-numeric: tabular-nums; }
+
+/* The report footer, like the Tenants table's: total on the left, page buttons on the right. */
+.lms-report .audit-list .pager { padding: 12px 20px; background: var(--tone-fdfcfe); border-radius: 0 0 16px 16px; }
+.lms-report .audit-list .pager .pager-total { color: var(--tone-727587); font-size: 13px; }
+.lms-report .audit-list .pager-btn, .lms-report .audit-list .pager-page { width: auto; min-width: 30px; height: 30px; border-radius: 9px; font-size: 13px; }
+.lms-report .audit-list .pager-num { color: var(--shell-text-900); font-weight: 400; background: var(--shell-surface); }
+.lms-report .audit-list .pager-page { background: var(--shell-primary); box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-side) 32%, transparent); font-weight: 600; }
+.lms-report .audit-list .pager-gap { color: var(--tone-727587); padding: 0 2px; }
+
+/* Report pages: icon-tile stat cards, filter card, search and export, pager, card title bars and the radio-style
+   course picker, in the shared brand purple look (specs/look-and-feel.md).
+   Everything is scoped to .lms-report. */
+
+.lms-report {
+  --card-bg: var(--shell-surface);
+  --badge-admin: var(--tone-dc2626);
+  --tb-btn-border: var(--shell-line-100);
+  --body-color: var(--shell-text-900);
+}
+
+.lms-report .rp-card {
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: var(--card-elevation);
+}
+
+
+/* ---- buttons ---- */
+.lms-report .btn-brand {
+  background: var(--shell-accent);
+  border-color: transparent;
+  color: var(--shell-on-accent);
+  font-weight: 600;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px color-mix(in srgb, var(--shell-accent) 30%, transparent);
+}
+.lms-report .btn-brand:hover,
+.lms-report .btn-brand:focus {
+  background: var(--shell-accent-hover);
+  border-color: transparent;
+  color: var(--shell-on-accent-hover);
+}
+.lms-report .btn-brand:disabled {
+  opacity: 0.65;
+}
+.lms-report .form-label {
+  font-size: 0.85rem;
+}
+.lms-report .form-select:focus,
+.lms-report .form-control:focus {
+  border-color: var(--brand-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-side) 14%, transparent);
+}
+
+/* ---- card-header record listing ---- */
+.lms-report .list-card-count {
+  color: var(--tb-sub);
+  font-weight: 500;
+  font-size: 0.85rem;
+  margin-left: 4px;
+}
+.lms-report .search-box {
+  position: relative;
+}
+.lms-report .search-box input {
+  padding-left: 32px;
+  font-size: 0.85rem;
+}
+.lms-report .search-box svg {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--tb-sub);
+  pointer-events: none;
+}
+
+.lms-report .table-empty {
+  color: var(--tb-sub);
+  text-align: center;
+  padding: 24px 12px;
+}
+.lms-report .table-note {
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--tone-727587);
+  margin: 0;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--shell-line-150);
+}
+.lms-report .table-note strong { color: var(--shell-text-600); font-weight: 600; }
+
+/* ---- soft badges and progress ---- */
+.lms-report .badge-soft {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 0;
+  text-decoration: none;
+}
+.lms-report .badge-soft-green {
+  background: rgba(22, 163, 74, 0.12);
+  color: var(--tone-15803d);
+}
+.lms-report .badge-soft-amber {
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--tone-b45309);
+}
+.lms-report .badge-soft-red {
+  background: rgba(220, 38, 38, 0.12);
+  color: var(--badge-admin);
+}
+.lms-report .badge-soft-gray {
+  background: rgba(107, 114, 128, 0.14);
+  color: var(--tone-6b7280);
+}
+.lms-report .badge-soft-blue {
+  background: rgba(37, 99, 235, 0.12);
+  color: var(--tone-2563eb);
+}
+.lms-report button.badge-soft {
+  cursor: pointer;
+}
+.lms-report .progress-outside {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.lms-report .progress-track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--shell-primary) 12%, transparent);
+  overflow: hidden;
+}
+.lms-report .progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--shell-primary-soft);
+  transition: width 0.5s ease;
+}
+.lms-report .progress-outside-pct {
+  font-size: 0.75rem;
+  color: var(--tb-sub);
+  min-width: 34px;
+  text-align: right;
+}
+
+/* ---- pager ---- */
+.lms-report .pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: 0.82rem;
+  color: var(--tb-sub);
+}
+.lms-report .pager-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lms-report .pager-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 1px solid var(--shell-line-200);
+  background: var(--tb-btn-bg);
+  color: var(--tb-btn-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.lms-report .pager-btn:hover:not(:disabled) {
+  background: var(--tb-btn-hbg);
+  color: var(--brand-primary);
+}
+.lms-report .pager-btn:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+.lms-report .pager-page {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--shell-primary);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-side) 32%, transparent);
+  color: var(--shell-on-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* ---- radio-style course picker: its rows answer like the Learning Progress table's (same hover, same selected row) ---- */
+.lms-report .course-filter-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 20px;
+  border: 0;
+  border-bottom: 1px solid var(--shell-line-100);
+  background: transparent;
+  color: var(--tone-202333);
+  text-align: left;
+  text-decoration: none;
+  font-size: 13.5px;
+  line-height: 21.8px;
+  transition: background 120ms ease;
+}
+.lms-report .course-filter-item:hover {
+  background: var(--shell-tint-100);
+  box-shadow: inset 3px 0 0 var(--shell-line-300);
+}
+.lms-report .course-filter-item.active {
+  background: var(--shell-tint-100);
+  box-shadow: inset 3px 0 0 var(--shell-primary);
+  color: var(--shell-primary);
+  font-weight: 600;
+}
+.lms-report .course-filter-item:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: -2px; }
+.lms-report .course-filter-count { color: var(--shell-text-500); font-size: 12px; font-weight: 400; }
+.lms-report .course-filter-radio {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--shell-line-300);
+  flex-shrink: 0;
+  box-sizing: border-box;
+}
+.lms-report .course-filter-item.active .course-filter-radio {
+  border-color: var(--brand-primary);
+  background: var(--brand-primary);
+  box-shadow: inset 0 0 0 2px var(--shell-surface);
+}
+.lms-report .side-filter-scroll {
+  max-height: 70vh;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--card-border) transparent;
+}
+
+/* ---- a card's title bar ---- */
+.lms-report .section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 10px 20px;
+  background: var(--shell-surface);
+  border-bottom: 1px solid var(--shell-line-150);
+}
+.lms-report .section-head-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  color: var(--shell-primary);
+  background: var(--shell-tint-200);
+  border-radius: 9px;
+}
+.lms-report .section-head-title { min-width: 0; margin: 0; color: var(--shell-text-900); font-size: 14px; font-weight: 700; line-height: 20px; }
+
+/* ---- training feedback: the course list beside its table, inside one card; the card's own width decides, so a
+   collapsed sidebar gives the table its room back. Below that the courses go on top as pills: never a cut-off column. ---- */
+.lms-report .feedback-card { container-type: inline-size; }
+.lms-report .feedback-split { display: flex; align-items: stretch; }
+.lms-report .feedback-rail { flex: 0 0 250px; min-width: 0; background: var(--shell-tint-50); border-right: 1px solid var(--shell-line-150); }
+.lms-report .feedback-rail .section-head { background: transparent; }
+.lms-report .feedback-main { flex: 1 1 auto; min-width: 0; }
+.lms-report .feedback-main .ant-table-wrapper.tenant-table .tenant-usage { max-width: 120px; }
+.lms-report .feedback-empty { margin: 0; padding: 16px 20px; color: var(--tb-sub); font-size: 13.5px; }
+@container (max-width: 1119.98px) {
+  .lms-report .feedback-split { flex-direction: column; }
+  .lms-report .feedback-rail { flex: 0 0 auto; border-right: 0; border-bottom: 1px solid var(--shell-line-150); }
+  .lms-report .feedback-rail .side-filter-scroll { display: flex; flex-wrap: wrap; gap: 8px; max-height: 148px; padding: 12px 20px; }
+  .lms-report .feedback-rail .course-filter-item { width: auto; padding: 6px 14px 6px 10px; background: var(--shell-surface); border: 1px solid var(--shell-line-200); border-radius: 999px; box-shadow: none; }
+  .lms-report .feedback-rail .course-filter-item:hover { background: var(--shell-tint-100); border-color: var(--shell-line-300); box-shadow: none; }
+  .lms-report .feedback-rail .course-filter-item.active { background: var(--shell-tint-100); border-color: var(--shell-primary); box-shadow: none; }
+}
+
+/* Overall Rating and Summary: the rows share out the card's height, so the two cards end level whatever their row count */
+.lms-report .feedback-facts-card { display: flex; flex-direction: column; }
+.lms-report .feedback-facts { flex: 1 1 auto; display: flex; flex-direction: column; padding: 4px 20px 6px; }
+.lms-report .feedback-facts li { flex: 1 1 auto; min-height: 44px; font-size: 13.5px; }
+.lms-report .feedback-facts .crd-fact-value { font-variant-numeric: tabular-nums; }
+.lms-report .feedback-ratings .crd-fact-label { flex: 0 0 30%; min-width: 0; }
+.lms-report .feedback-ratings .crd-fact-value { flex: 0 0 32px; }
+.lms-report .feedback-bar { flex: 1 1 auto; min-width: 0; height: 6px; border-radius: 999px; background: var(--shell-tint-200); overflow: hidden; }
+.lms-report .feedback-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--shell-primary); }
+
+/* Employee Training History: one employee's record. Header card (avatar, name, facts, period + export, details strip),
+   then the tabbed card of trainings / certificates / policies. */
+.lms-report .report-back-link { color: var(--brand-primary); font-weight: 600; font-size: 0.9rem; }
+.lms-report .employee-record-head { margin-bottom: 1rem; }
+.lms-report .employee-record-title { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; padding: 18px 24px; }
+.lms-report .erd-identity { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 320px; }
+.lms-report .erd-avatar {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 52px; height: 52px; border-radius: 14px;
+  background: color-mix(in srgb, var(--shell-primary) 12%, var(--shell-surface)); color: var(--shell-primary);
+  font-size: 18px; font-weight: 700; letter-spacing: 0.5px;
+}
+.lms-report .erd-avatar.is-former { background: var(--shell-tint-200); color: var(--shell-text-500); }
+.lms-report .employee-record-name { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 0 4px; font-size: 1.2rem; font-weight: 600; color: var(--shell-text-900); }
+.lms-report .employee-record-name .tenant-status { flex-shrink: 0; }
+.lms-report .erd-facts { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; font-size: 13px; color: var(--shell-text-500); }
+.lms-report .erd-facts > span + span::before { content: '2'; margin: 0 8px; color: var(--shell-text-400); }
+.lms-report .employee-record-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.lms-report .erd-details {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0; margin: 0;
+  border-top: 1px solid var(--shell-line-150); background: var(--shell-tint-100);
+}
+.lms-report .erd-detail { min-width: 0; padding: 12px 24px; }
+.lms-report .erd-detail + .erd-detail { border-left: 1px solid var(--shell-line-150); }
+.lms-report .erd-detail dt { margin-bottom: 2px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.3px; text-transform: uppercase; color: var(--shell-text-500); }
+.lms-report .erd-detail dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--shell-text-900); }
+.lms-report .erd-detail dd.is-empty { font-weight: 400; color: var(--shell-text-400); }
+
+.lms-report .erd-tabs .line-tabs { margin-bottom: 0; padding: 0 24px; }
+.lms-report .erd-course { min-width: 0; }
+.lms-report .erd-course-name { font-weight: 600; color: var(--shell-text-900); }
+.lms-report .erd-due { display: flex; flex-direction: column; color: var(--shell-text-500); }
+.lms-report .erd-due.is-overdue { color: var(--bs-danger, #dc3545); }
+.lms-report .erd-due-flag { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+@media (max-width: 767.98px) {
+  .lms-report .employee-record-title, .lms-report .erd-detail { padding-left: 16px; padding-right: 16px; }
+  .lms-report .erd-detail + .erd-detail { border-left: 0; }
+}

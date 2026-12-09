@@ -1,0 +1,108 @@
+/* Modals: the one look for every popup, always opened centred. */
+
+/* ---- Modals: one look, always opened centered (the `centered` prop is set on every Modal) ----
+   White throughout: a header and a footer set off by hairlines, a soft deep shadow, the page dimmed and blurred behind. */
+.ant-modal .ant-modal-container,
+.ant-modal .ant-modal-content {
+  border-radius: 16px;
+  overflow: hidden;
+  padding: 0;
+  box-shadow:
+    0 24px 64px -16px color-mix(in srgb, var(--shell-shade) 32%, transparent),
+    0 0 0 1px color-mix(in srgb, var(--shell-shade) 6%, transparent);
+}
+.ant-modal .ant-modal-header {
+  margin: 0;
+  padding: 18px 64px 16px 24px; /* room on the right for the close button */
+  background: var(--shell-surface);
+  border-bottom: 1px solid var(--shell-line-100);
+}
+.ant-modal .ant-modal-title {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--shell-text-900);
+}
+.ant-modal .ant-modal-body {
+  padding: 24px;
+  max-height: calc(100vh - 220px);
+  overflow-y: auto;
+}
+.ant-modal .ant-modal-footer {
+  margin: 0;
+  padding: 16px 24px;
+  background: var(--shell-surface);
+  border-top: 1px solid var(--shell-line-100);
+}
+.ant-modal .ant-modal-close {
+  top: 14px;
+  inset-inline-end: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  color: var(--shell-text-500);
+}
+.ant-modal .ant-modal-close:hover {
+  background: var(--shell-tint-100);
+  color: var(--shell-text-900);
+}
+/* on the brand-coloured header of an authoring popup (BrandModal) the white cross stays white */
+.ant-modal.brand-modal .ant-modal-close:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+/* beside a title with an icon chip (ModalTitle), the close button sits level with the chip */
+.ant-modal:has(.modal-title-icon) .ant-modal-close {
+  top: 22px;
+}
+.ant-modal-mask {
+  background: color-mix(in srgb, var(--shell-text-900) 40%, transparent);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+
+/* ---- Popup title (components/ui/ModalTitle.tsx): icon chip, title, a quieter line under it ---- */
+.modal-title {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.modal-title-icon {
+  --tone: var(--shell-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--tone) 11%, var(--shell-surface));
+  color: var(--tone);
+}
+.modal-title-icon svg {
+  width: 20px;
+  height: 20px;
+}
+.modal-title-text {
+  min-width: 0;
+}
+.modal-title-main {
+  color: var(--shell-text-900);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.modal-title-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 2px;
+  color: var(--shell-text-500);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  letter-spacing: 0;
+}

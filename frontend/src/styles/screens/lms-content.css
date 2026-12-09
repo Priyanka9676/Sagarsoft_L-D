@@ -1,0 +1,191 @@
+/* Screen: LMS Content (course authoring) - tabs, course picker, drop areas, document frame. */
+
+/* Left-hand "pick a course" card of the Modules and Quiz Questions tabs. */
+.course-picker {
+  width: 280px;
+  flex-shrink: 0;
+  border-radius: 14px;
+  border: 1px solid var(--shell-line-100);
+  background: var(--shell-surface);
+  overflow: hidden;
+  min-height: 320px;
+}
+.course-picker-list { margin: 0; padding: 0; }
+.course-picker-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--shell-text-900);
+  cursor: pointer;
+}
+.course-picker-item:hover { background: var(--shell-tint-100); }
+.course-picker-item.is-active { background: var(--shell-tint-200); border-left-color: var(--shell-primary); }
+.course-picker-item .name { font-size: 13.5px; font-weight: 600; }
+.course-picker-item .code { font-size: 11.5px; color: var(--shell-text-400); }
+@media (max-width: 991px) {
+  .lms-split { flex-direction: column; }
+  .course-picker { width: 100%; min-height: 0; max-height: 280px; }
+}
+
+/* Module image / video / document picker and cover picker: a big drop area instead of a small button */
+.media-drop {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  min-height: 110px; padding: 18px; text-align: center; cursor: pointer;
+  border: 1.5px dashed var(--shell-line-300); border-radius: 14px; background: var(--shell-tint-50); color: var(--shell-primary);
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.media-drop:hover, .media-drop.is-over { background: var(--shell-tint-200); border-color: var(--shell-primary-light); }
+.media-drop.has-file { min-height: 0; align-items: stretch; padding: 12px 14px; border-style: solid; border-color: var(--shell-line-200); background: var(--shell-surface); }
+.media-drop-title { font-size: 15px; font-weight: 600; color: var(--shell-primary-dark); }
+.media-drop-hint { font-size: 12px; color: var(--shell-text-400); }
+.media-drop-file { display: flex; align-items: center; gap: 14px; text-align: left; }
+.media-drop-preview { width: 96px; height: 64px; object-fit: cover; border-radius: 10px; border: 1px solid var(--shell-line-100); flex-shrink: 0; background: var(--shell-tint-100); }
+.media-drop-meta { min-width: 0; flex: 1; }
+
+/* SCORM ZIP picker */
+.scorm-dragger.ant-upload-wrapper .ant-upload-drag {
+  border: 1.5px dashed var(--shell-line-300); border-radius: 14px; background: var(--shell-tint-50);
+}
+.scorm-dragger.ant-upload-wrapper .ant-upload-drag:hover { background: var(--shell-tint-200); border-color: var(--shell-primary-light); }
+
+.spin { animation: lms-spin 1s linear infinite; }
+@keyframes lms-spin { to { transform: rotate(360deg); } }
+
+/* ---- Page tabs, line variant: an underline bar like antd's (Admin Panel), each tab with its icon ---- */
+.line-tabs {
+  display: flex; gap: 28px; margin-bottom: 20px;
+  border-bottom: 1px solid var(--shell-line-150);
+  overflow-x: auto; scrollbar-width: none;
+}
+.line-tabs::-webkit-scrollbar { display: none; }
+.line-tab {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 2px;
+  border: 0; background: transparent; cursor: pointer; white-space: nowrap;
+  font-size: 14px; font-weight: 500; color: var(--shell-text-500);
+  transition: color 160ms ease;
+}
+.line-tab-icon { display: inline-flex; flex-shrink: 0; color: var(--shell-text-400); transition: color 160ms ease; }
+.line-tab-icon svg { width: 16px; height: 16px; }
+.line-tab::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 2px 2px 0 0;
+  background: var(--shell-primary); transform: scaleX(0); transition: transform 200ms ease;
+}
+.line-tab:hover,
+.line-tab:hover .line-tab-icon { color: var(--shell-text-900); }
+.line-tab:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: -2px; border-radius: 6px; }
+.line-tab.is-active,
+.line-tab.is-active:hover,
+.line-tab.is-active .line-tab-icon { color: var(--shell-primary); }
+.line-tab.is-active { font-weight: 600; }
+.line-tab.is-active::after { transform: scaleX(1); }
+@media (max-width: 767.98px) {
+  .line-tabs { gap: 20px; margin-bottom: 14px; }
+  .line-tab { height: 40px; font-size: 13px; }
+}
+
+/* ---- Course picker (Modules / Quiz Questions): the platform's card, list and active marker ---- */
+.lms-split > .course-picker {
+  width: 280px; flex-shrink: 0; border-radius: 14px; border: 1px solid var(--shell-line-100); background: var(--shell-surface); overflow: hidden;
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--shell-side) 6%, transparent);
+  max-height: none;
+}
+.course-picker .course-picker-list { display: flex; flex-direction: column; gap: 4px; }
+.course-picker .course-picker-item {
+  position: relative; width: 100%; display: flex; flex-direction: column; align-items: stretch; gap: 1px; text-align: left;
+  padding: 9px 12px 9px 14px; border: 0; border-radius: 10px; background: transparent; cursor: pointer;
+  transition: background 140ms ease, transform 140ms ease;
+}
+.course-picker .course-picker-item .name { font-size: 13px; font-weight: 500; color: var(--shell-text-700); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.course-picker .course-picker-item .code { font-size: 11px; color: var(--shell-text-400); }
+.course-picker .course-picker-item:hover { background: var(--shell-tint-100); transform: translateX(2px); }
+.course-picker .course-picker-item.is-active { background: var(--shell-tint-100); }
+.course-picker .course-picker-item.is-active::before {
+  content: ''; position: absolute; left: 0; top: 8px; bottom: 8px; width: 3px; border-radius: 3px; background: var(--shell-primary);
+}
+.course-picker .course-picker-item.is-active .name { color: var(--shell-primary); font-weight: 700; }
+@media (max-width: 991px) {
+  .lms-split { flex-direction: column; height: auto !important; min-height: 0 !important; }
+  .lms-split > .course-picker { width: 100% !important; height: 320px !important; min-height: 0 !important; }
+  .lms-split > .lms-split-main { overflow: visible !important; }
+}
+@media (max-width: 575px) {
+  .course-summary { flex-direction: column; }
+  .course-summary > div { flex: 0 0 auto !important; border-left: 0 !important; border-top: 1px solid var(--shell-line-100); }
+  .course-summary > div:first-child { border-top: 0; }
+}
+
+/* ---- Module file / SCORM pickers: the platform's sizes ---- */
+.media-drop-icon { color: var(--shell-primary-light); }
+.media-drop.has-file { cursor: pointer; }
+.media-drop { min-height: 110px; flex: 1 1 auto; gap: 12px; }
+.media-drop .media-drop-icon { width: 38px; height: 38px; }
+.media-drop-title { font-size: 15px; }
+.media-drop.has-file { min-height: 0; flex: 0 0 auto; }
+/* A Form.Item that takes the free height of a fixed-height form, so its control can stretch (the platform's Field grow). */
+.form-item-grow { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.form-item-grow:has(.media-drop.has-file) { flex: 0 0 auto; }
+.form-item-grow > .ant-form-item-row { flex: 1 1 auto; flex-flow: column nowrap; }
+.form-item-grow .ant-form-item-label { flex: 0 0 auto; }
+.form-item-grow .ant-form-item-control { display: flex; flex-direction: column; flex: 1 1 auto; }
+.form-item-grow .ant-form-item-control-input { flex: 1 1 auto; align-items: stretch; }
+.form-item-grow .ant-form-item-control-input-content { display: flex; flex-direction: column; }
+.scorm-dragger.ant-upload-wrapper .ant-upload-drag {
+  min-height: 270px; display: flex; align-items: center; justify-content: center;
+  border: 1.5px dashed var(--shell-line-300); border-radius: 14px; background: var(--shell-tint-50);
+}
+.scorm-dragger.ant-upload-wrapper .ant-upload-drag:hover, .scorm-dragger.ant-upload-wrapper .ant-upload-drag.ant-upload-drag-hover { background: var(--shell-tint-200); border-color: var(--shell-primary-light); }
+.scorm-dragger .ant-upload-btn { display: flex !important; align-items: center; justify-content: center; min-height: 270px; }
+
+/* ---- Document frame (PDF / Word / PowerPoint pages), same as the platform's DocumentViewer ---- */
+.doc-pages { border: 1px solid var(--shell-line-100); border-radius: 12px; background: var(--shell-tint-100); padding: 12px; max-height: 520px; overflow: auto; }
+.doc-pages .docx-wrapper { background: transparent; padding: 0; }
+.doc-pages .docx-wrapper > section.docx { box-shadow: 0 2px 10px color-mix(in srgb, var(--shell-side-dark) 12%, transparent); margin-bottom: 12px; padding: 28px 32px; width: 100% !important; min-height: 0 !important; background: var(--shell-surface); }
+.doc-loading { display: flex; align-items: center; gap: 8px; padding: 18px; color: var(--shell-text-500); font-size: 14px; }
+.doc-card { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border: 1px solid var(--shell-line-200); border-radius: 14px; background: var(--shell-tint-50); }
+.doc-card-badge { flex: none; width: 46px; height: 46px; border-radius: 12px; background: var(--shell-primary); color: var(--shell-on-primary); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.doc-card-meta { flex: 1; min-width: 0; }
+.doc-card-name { font-weight: 700; font-size: 15px; color: var(--shell-text-900); }
+.doc-card-note { font-size: 12.5px; color: var(--shell-text-500); margin-top: 2px; }
+
+.doc-pages .pdf-page { display: block; margin: 0 auto 12px; background: var(--shell-surface); box-shadow: 0 2px 10px color-mix(in srgb, var(--shell-side-dark) 12%, transparent); }
+/* kept in the layout (so its width can be measured) but invisible until the pages are drawn */
+.doc-pages.is-hidden { visibility: hidden; height: 0; padding: 0; border: 0; overflow: hidden; }
+/* no sideways scroll bar in the document frame - pages are scaled to fit its width */
+.doc-pages { overflow-x: hidden; }
+.doc-pages .docx-wrapper, .doc-pages .docx-wrapper > section.docx { max-width: 100%; box-sizing: border-box; overflow-x: hidden; }
+.doc-pages .docx-wrapper > section.docx img, .doc-pages .docx-wrapper > section.docx table { max-width: 100%; }
+.module-preview-body, .module-html { display: flow-root; }
+/* video modules have two extra fields (link, size), so their drop area is a little shorter to keep the form on one screen */
+.media-drop.is-compact:not(.has-file) { min-height: 110px; }
+
+/* PowerPoint slides: stacked full-width "pages" inside the one scrolling document frame, like PDF and Word pages. */
+.doc-pages .pptx-preview-wrapper { height: auto !important; overflow: visible !important; background: transparent !important; padding: 0 !important; }
+.doc-pages .pptx-preview-wrapper .pptx-preview-slide-wrapper { margin: 0 auto 12px !important; background: var(--shell-surface); box-shadow: 0 2px 10px color-mix(in srgb, var(--shell-side-dark) 12%, transparent); }
+.cp-body .doc-pages { max-height: none; overflow: visible; padding: 16px; border-radius: 12px; }
+.cp-body .doc-pages .pdf-page, .cp-body .doc-pages .pptx-preview-wrapper .pptx-preview-slide-wrapper { margin-bottom: 16px !important; }
+
+/* Inside a Course Content themed page, the table head keeps the Audit Logs spacing and corners. */
+.lms-content-page .list-card.audit-list .ant-table-thead > tr > th { letter-spacing: 0.69px; }
+.lms-content-page .list-card.audit-list .ant-table-thead > tr > th:first-child { border-start-start-radius: 10px !important; }
+.lms-content-page .list-card.audit-list .ant-table-thead > tr > th:last-child { border-start-end-radius: 10px !important; }
+
+/* ---- Course Content: the certificate a course issues, under its facts (CourseCertificate.tsx) ---- */
+.crd-cert { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--shell-line-100, var(--tone-efeaf6)); }
+.crd-cert-paper { position: relative; display: block; width: 100%; padding: 10px; border: 1px solid var(--shell-line-150, var(--tone-ebe5f3)); border-radius: 12px; background: radial-gradient(120% 90% at 50% 0%, var(--tone-f7f5fb) 0%, var(--tone-eeebf4) 100%); cursor: zoom-in; transition: border-color 160ms ease, box-shadow 160ms ease; }
+.crd-cert-paper:not(:disabled):hover { border-color: var(--shell-line-300, var(--tone-d9cdea)); box-shadow: 0 10px 22px -16px rgba(26, 18, 40, 0.45); }
+.crd-cert-paper:focus-visible { outline: 2px solid var(--shell-primary); outline-offset: 2px; }
+.crd-cert-paper:disabled { cursor: default; }
+.crd-cert-zoom { position: absolute; right: 16px; bottom: 16px; display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(26, 18, 40, 0.78); font-size: 11.5px; font-weight: 600; color: #fff; opacity: 0; transform: translateY(3px); transition: opacity 140ms ease, transform 140ms ease; }
+.crd-cert-paper:hover .crd-cert-zoom, .crd-cert-paper:focus-visible .crd-cert-zoom { opacity: 1; transform: none; }
+.crd-cert-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; aspect-ratio: 780 / 551; font-size: 12px; color: var(--shell-text-400); }
+.crd-cert-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; min-width: 0; font-size: 12.5px; }
+.crd-cert-meta strong { min-width: 0; font-weight: 600; color: var(--shell-text-900); }
+.crd-cert-design { flex-shrink: 0; padding: 1px 8px; border-radius: 999px; background: var(--shell-soft, var(--tone-f3edfb)); font-size: 11.5px; font-weight: 600; color: var(--shell-primary); }

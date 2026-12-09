@@ -1,0 +1,2234 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@600;700;800&display=swap');
+
+// ---- LMS brand palette (specs/look-and-feel.md, section 1) ----
+$brand-50: #fcf3f0;
+$brand-100: #e7e8ea;
+$brand-200: #e0e1e4;
+$brand-300: #989ba6;
+$brand-400: #4d5165;
+$brand-500: #32364d;
+$brand-600: #1b2039;
+$brand-700: #161a2e;
+$brand-800: #121626;
+$brand-900: #0c0f1a;
+$surface: #f4f5f8;
+
+// ---- Bootstrap variable overrides (must precede the Bootstrap import) ----
+$primary: $brand-600;
+$body-bg: $surface;
+$body-color: #15171d;
+
+$font-family-sans-serif: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+$font-family-base: $font-family-sans-serif;
+
+$border-radius: 0.625rem; // 10px: buttons, inputs
+$border-radius-sm: 0.5rem;
+$border-radius-lg: 0.875rem; // 14px: cards, modals
+$border-radius-xl: 1rem;
+$border-radius-pill: 50rem;
+
+$input-focus-border-color: $brand-600;
+$input-focus-box-shadow: 0 0 0 0.2rem rgba($brand-600, 0.14);
+
+$link-color: $brand-600;
+$link-hover-color: #32364d;
+
+$card-border-color: $brand-200;
+$card-border-radius: $border-radius-lg;
+
+@import 'bootstrap/scss/bootstrap';
+
+// ---- App-wide utility classes ----
+.font-display,
+.font-value {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background-color: var(--shell-line-100);
+  border-radius: 9999px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: spin 1s linear infinite;
+}
+
+// ---- LMS additions ----
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 16px;
+}
+.course-card {
+  border-radius: 14px;
+  border: 1px solid var(--shell-line-100);
+  height: 100%;
+}
+.player-frame {
+  width: 100%;
+  height: 82vh;
+  min-height: 600px;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 14px;
+  background: var(--shell-surface);
+}
+.min-w-0 {
+  min-width: 0;
+}
+
+// ---- Course player: outline + overall progress ----
+// Normal view is fixed to the screen: the page itself never scrolls. The outline list scrolls inside its card, the
+// module area fills what is left, and Complete / Next stay pinned at the bottom of the card.
+main.lms-content:has(.player-page) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 6px; // the module card runs down to the bottom edge, level with the menu's copyright footer
+}
+.player-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.player-main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  gap: 16px;
+}
+.course-outline-col {
+  flex: 0 0 300px;
+  width: 300px;
+  min-height: 0;
+  align-self: stretch; // runs down to the bottom edge, level with the content card
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.player-col {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  // antd 6 renders .ant-tabs > .ant-tabs-body-holder > .ant-tabs-body > .ant-tabs-content (one per tab; the leaving one
+  // is .ant-tabs-content-hidden). Its own rules (flex: none, row direction) win on specificity, so the height chain needs !important
+  .ant-tabs,
+  .ant-tabs-body-holder,
+  .ant-tabs-body {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .ant-tabs-body > .ant-tabs-content-active {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    width: 100%;
+    overflow-y: auto; // the final assessment can be long: it scrolls inside its own area
+    display: flex !important;
+    flex-direction: column;
+    > .player-card {
+      flex: 1 1 auto;
+    }
+    // final assessment loading: fill the area so the loader sits in the middle
+    > .tloader-block {
+      flex: 1 1 auto;
+    }
+    // final assessment start screen: the card fills the area, its content stays centred
+    > .quiz-intro {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      > .ant-card-body {
+        flex: 1 1 auto;
+        justify-content: center;
+      }
+    }
+  }
+  // final assessment: a long question scrolls inside its card, so Previous / Next stay in view; a short one just fits
+  .quiz-form {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    .quiz-question {
+      flex: 0 1 auto;
+      min-height: 160px;
+      overflow-y: auto;
+    }
+  }
+}
+// Styling the scrollbar (even a little) turns off the OS's auto-hiding overlay scrollbar, so it is always drawn.
+.quiz-question,
+.player-col .ant-tabs-body > .ant-tabs-content-active {
+  &::-webkit-scrollbar {
+    width: 10px;
+  }
+  &::-webkit-scrollbar-track {
+    background: var(--shell-tint-100);
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--shell-primary-soft);
+    border-radius: 9999px;
+    border: 2px solid var(--shell-tint-100);
+  }
+}
+.course-outline {
+  width: 100%;
+  max-width: 100%;
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  > .ant-card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .outline-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+}
+// the module card (normal and full screen): title / content / footer, content takes the space between
+.player-card {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  > .ant-card-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px;
+  }
+}
+.player-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto; // only a text module longer than the area scrolls, inside the card, so nothing is cut off
+  > * {
+    flex: 0 0 auto;
+    width: 100%;
+  }
+  // loading state: fill the content area so the loader sits in the middle of the card
+  > .tloader-block {
+    flex: 1 1 auto;
+  }
+  // Complete & Next: the module that was open stays on screen, softly faded, with the brand ring over it until the next
+  // one has loaded - the card never blanks out.
+  > .module-stage {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    .module-viewer {
+      transition: opacity 0.2s ease;
+    }
+    &.is-switching .module-viewer {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+    .module-stage-loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  }
+  // media: full width and the height that is left, centred (SCORM, video, image, PDF, Word, PowerPoint)
+  .module-viewer.fill {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    .module-media {
+      flex: 1 1 0;
+      min-height: 240px;
+      width: 100%;
+      margin: 0 0 10px;
+    }
+    video.module-media,
+    img.module-media {
+      object-fit: contain;
+      object-position: center;
+    }
+    .module-doc {
+      display: flex;
+      flex-direction: column;
+      > a {
+        flex: 0 0 auto;
+        align-self: center;
+      }
+    }
+    .module-doc-frame {
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+    }
+    .module-html {
+      width: 100%;
+      flex: 0 0 auto;
+    }
+  }
+  .player-frame {
+    flex: 1 1 auto;
+    width: 100%;
+    height: auto;
+    min-height: 240px;
+    border-radius: 8px;
+  }
+}
+@media (max-width: 991.98px) {
+  // stacked on small screens: let the page scroll again, the outline stays a short list
+  main.lms-content:has(.player-page) {
+    display: block;
+    overflow-y: auto;
+  }
+  .player-page,
+  .player-main {
+    display: block;
+  }
+  .course-outline-col {
+    width: 100%;
+    margin-bottom: 12px;
+  }
+  .course-outline {
+    height: auto;
+    max-height: 40vh;
+  }
+  .player-card {
+    min-height: 70vh;
+  }
+}
+.outline-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  margin-bottom: 6px;
+  background: transparent;
+  border: 0;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  color: var(--shell-text-900);
+  font-size: 0.9rem;
+  min-width: 0;
+  overflow: hidden;
+  > span {
+    max-width: 100%;
+    overflow-wrap: anywhere; // a long module name wraps inside the outline, never past its edge
+    word-break: break-word;
+  }
+  &:hover:not(:disabled) {
+    background: var(--shell-tint-100);
+  }
+  &.active {
+    background: var(--shell-tint-200);
+    border-left-color: var(--shell-primary);
+  }
+  &.locked {
+    color: var(--shell-text-300);
+    cursor: not-allowed;
+  }
+  .outline-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.75rem;
+    color: var(--shell-text-400);
+  }
+}
+// ---- Course player: full-screen view (covers the menu and top bar; Prev / Complete / Next sit below) ----
+.player-fs {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  background: var(--shell-page);
+}
+.player-fs-top {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 20px;
+  background: var(--shell-surface);
+  border-bottom: 1px solid var(--shell-line-100);
+}
+.player-fs-heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.player-fs-title {
+  flex: 0 1 auto;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--shell-text-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-fs-sep {
+  color: var(--shell-text-400);
+}
+.player-fs-module {
+  flex: 1 1 auto;
+  margin: 0;
+  min-width: 0;
+  font-weight: 700;
+  font-size: 15px;
+  color: var(--shell-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.player-fs-sub {
+  font-size: 12px;
+  color: var(--shell-text-400);
+}
+.player-fs-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 220px;
+  .overall-bar {
+    flex: 1 1 auto;
+    height: 10px;
+  }
+}
+.player-fs-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden; // the view is fixed to the screen: no page scroll between the top bar and the buttons
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  > .player-card {
+    flex: 1 1 auto;
+  }
+}
+.player-fs-close.ant-btn {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 14px 0 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--shell-primary);
+  background: var(--shell-tint-200);
+  border: 1px solid var(--shell-line-200);
+  box-shadow: none;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  &:hover:not(:disabled),
+  &:focus-visible {
+    color: var(--shell-on-primary);
+    background: var(--shell-primary);
+    border-color: var(--shell-primary);
+  }
+  &:active:not(:disabled) {
+    background: var(--shell-primary-dark);
+    border-color: var(--shell-primary-dark);
+  }
+}
+.player-fs-footer {
+  flex: 0 0 auto;
+  min-height: 64px; // keeps its height while loading, so nothing jumps when the buttons arrive
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 20px;
+  background: var(--shell-surface);
+  border-top: 1px solid var(--shell-line-100);
+}
+@media (max-width: 575.98px) {
+  .player-fs-progress {
+    display: none;
+  }
+  .player-fs-top,
+  .player-fs-footer {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+.quiz-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--shell-primary);
+  color: var(--shell-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.overall-bar {
+  height: 14px;
+  border-radius: 999px;
+  background: var(--shell-tint-200);
+  overflow: hidden;
+  > div {
+    height: 100%;
+    background: var(--shell-primary);
+    border-radius: 999px;
+    transition: width 0.4s ease;
+  }
+}
+
+// ---- LMS Content: category groups, list rows, grid cards (same look as the admin app's Courses tab) ----
+.content-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-100);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+// Course grid: 4 cards per row on a wide screen (fewer as the window narrows), each short enough that the
+// whole card - cover to actions - fits in the visible area.
+.course-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 18px;
+  @media (max-width: 1199.98px) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @media (max-width: 991.98px) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  @media (max-width: 575.98px) { grid-template-columns: minmax(0, 1fr); }
+}
+
+// Course grid cards (Udemy-style): 16:9 cover, status chip, lift on hover.
+.course-grid-card {
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-150);
+  border-radius: 16px;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--shell-shade) 5%, transparent);
+  overflow: hidden;
+  transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease;
+  &:hover {
+    transform: translateY(-4px);
+    border-color: var(--shell-line-300);
+    box-shadow: 0 16px 32px -10px color-mix(in srgb, var(--shell-side) 30%, transparent);
+  }
+  .course-grid-cover {
+    aspect-ratio: 2 / 1; // a little shorter than 16:9 so the full card fits on screen
+    max-height: 170px;
+    background: var(--shell-page);
+    overflow: hidden;
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 300ms ease;
+    }
+  }
+  &:hover .course-grid-cover img { transform: scale(1.06); }
+  .course-grid-cover-empty {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--shell-side);
+  }
+  .course-grid-status {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--shell-surface) 95%, transparent);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+    .dot { width: 7px; height: 7px; border-radius: 50%; }
+    &.is-active { color: var(--tone-15803d); .dot { background: var(--tone-22c55e); } }
+    &.is-inactive { color: var(--tone-64748b); .dot { background: var(--tone-94a3b8); } }
+  }
+  .course-grid-category {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 10px;
+    border-radius: 999px;
+    color: var(--shell-primary);
+    background: var(--shell-tint-200);
+  }
+  .course-grid-title {
+    font-weight: 700;
+    font-size: 15px;
+    line-height: 1.35;
+    color: var(--shell-text-900);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    min-height: 2.7em;
+  }
+  .course-grid-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    font-size: 12px;
+    color: var(--shell-text-500);
+    span { display: inline-flex; align-items: center; gap: 4px; }
+    svg { color: var(--shell-text-400); }
+  }
+}
+
+// LMS Courses tab: category groups + list rows.
+.course-group {
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-100);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--shell-side) 5%, transparent);
+  .course-group-header {
+    padding: 14px 18px;
+    cursor: pointer;
+    background: var(--shell-tint-50);
+    border-bottom: 1px solid var(--shell-line-100);
+    transition: background 140ms ease;
+    &:hover { background: var(--shell-tint-100); }
+  }
+  .course-group-chevron {
+    display: inline-flex;
+    width: 26px;
+    height: 26px;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--shell-primary);
+    background: var(--shell-tint-200);
+  }
+  .course-group-count {
+    font-size: 12px;
+    font-weight: 600;
+    padding: 3px 12px;
+    border-radius: 999px;
+    color: var(--shell-primary);
+    background: var(--shell-tint-200);
+  }
+}
+// Course list row (Udemy-style): 16:9 cover, title + meta line, status, actions, expand chevron.
+.course-row {
+  position: relative;
+  padding: 12px 14px 12px 18px;
+  cursor: pointer;
+  transition: background 140ms ease;
+  &:hover { background: var(--shell-tint-50); }
+  &:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: -2px; border-radius: 10px; }
+}
+.course-row-wrap.is-open > .course-row {
+  background: var(--shell-tint-50);
+  &::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent, var(--shell-primary)); }
+}
+.course-row-cover {
+  flex-shrink: 0;
+  width: 88px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid var(--shell-line-100);
+  background: var(--shell-tint-100);
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--shell-shade) 6%, transparent);
+}
+.course-row-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin-top: 4px;
+}
+.course-row-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--shell-text-400);
+  white-space: nowrap;
+  svg { color: var(--shell-text-400); }
+}
+.course-row-chevron {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: var(--shell-text-400);
+  transition: transform 200ms ease, background 140ms ease, color 140ms ease;
+}
+.course-row:hover .course-row-chevron { background: var(--shell-tint-200); color: var(--shell-primary); }
+.course-row-wrap.is-open .course-row-chevron { transform: rotate(180deg); color: var(--shell-primary); }
+.course-row-actions { padding-left: 10px; border-left: 1px solid var(--shell-line-100); }
+// Expanded course row (Udemy-style): description, what you'll learn, curriculum list, details column.
+.course-row-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  margin: 0 14px 14px 18px;
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-150);
+  border-radius: 14px;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--shell-side-dark) 5%, transparent);
+  overflow: hidden;
+  @media (max-width: 960px) { grid-template-columns: minmax(0, 1fr); }
+}
+.crd-main { padding: 18px 20px; min-width: 0; display: flex; flex-direction: column; gap: 18px; }
+.crd-desc { margin: 0; font-size: 13px; line-height: 1.6; color: var(--shell-text-600); }
+.crd-h { margin: 0 0 10px; font-size: 13px; font-weight: 650; letter-spacing: -0.005em; color: var(--shell-text-900); }
+.crd-h-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  .crd-h { margin-bottom: 10px; }
+}
+.crd-meta { font-size: 12px; color: var(--shell-text-400); white-space: nowrap; }
+
+.crd-learn {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 20px;
+  @media (max-width: 760px) { grid-template-columns: minmax(0, 1fr); }
+  li { display: flex; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--shell-text-700); }
+  svg { flex-shrink: 0; margin-top: 3px; color: var(--shell-primary-light); }
+}
+
+// Curriculum: one bordered list, hairline dividers, quiz + certificate as tinted milestones at the end.
+.crd-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.crd-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--shell-surface);
+  transition: background 120ms ease;
+  & + & { border-top: 1px solid var(--shell-line-100); }
+  &:hover { background: var(--shell-tint-50); }
+  &.is-milestone { background: var(--shell-tint-50); }
+  &.is-milestone:hover { background: var(--shell-tint-100); }
+  &.is-milestone .crd-icon { background: var(--shell-primary-light); color: var(--shell-on-primary); }
+}
+.crd-empty { padding: 12px 14px; font-size: 13px; color: var(--shell-text-400); background: var(--shell-surface); }
+.crd-icon {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--shell-tint-200);
+  color: var(--shell-primary-light);
+}
+.crd-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--shell-text-700);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.crd-num { color: var(--shell-text-400); font-weight: 600; font-variant-numeric: tabular-nums; }
+.crd-type { flex-shrink: 0; font-size: 12px; color: var(--shell-text-400); }
+
+// Details column.
+.crd-aside {
+  padding: 18px 20px;
+  background: var(--shell-tint-50);
+  border-left: 1px solid var(--shell-line-100);
+  @media (max-width: 960px) { border-left: 0; border-top: 1px solid var(--shell-line-100); }
+}
+.crd-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  li {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    font-size: 13px;
+    & + li { border-top: 1px dashed var(--shell-line-150); }
+  }
+}
+.crd-fact-icon { display: inline-flex; color: var(--shell-primary-light); }
+.crd-fact-label { flex: 1 1 auto; color: var(--shell-text-500); }
+.crd-fact-value { font-weight: 600; color: var(--shell-text-900); text-align: right; }
+
+// Typography for the LMS Courses tab.
+.course-group-title {
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+  color: var(--shell-text-900);
+}
+.course-row-title {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  color: var(--shell-text-900);
+}
+.course-row-code {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--shell-text-500);
+  background: var(--shell-tint-100);
+  border-radius: 6px;
+  padding: 1px 7px;
+}
+.course-group .course-group-count,
+.course-status-pill { font-size: 11.5px; }
+.course-grid-card .course-grid-title { font-size: 14.5px; font-weight: 600; letter-spacing: -0.005em; }
+.course-grid-card .course-grid-stats { font-size: 13px; }
+.course-grid-card .course-grid-category { font-size: 11.5px; }
+
+// Category group header: accent colour per category.
+.course-group {
+  .course-group-header {
+    padding: 12px 16px;
+    background: var(--shell-surface);
+    border-bottom: 0;
+    position: relative;
+    &::before { content: ''; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent, var(--shell-primary)); }
+    &:hover { background: color-mix(in srgb, var(--accent-bg, var(--shell-tint-100)) 55%, var(--shell-surface)); }
+  }
+  .course-group-icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    color: var(--accent, var(--shell-primary));
+    background: var(--accent-bg, var(--shell-tint-200));
+  }
+  .course-group-blurb { font-size: 12px; color: var(--shell-text-400); margin-top: 2px; }
+  .course-group-count { font-size: 11.5px; padding: 2px 10px; color: var(--accent, var(--shell-primary)); background: var(--accent-bg, var(--shell-tint-200)); }
+  .course-group-chevron { color: var(--accent, var(--shell-primary)); background: transparent; }
+  &:hover { box-shadow: 0 4px 14px color-mix(in srgb, var(--shell-side) 8%, transparent); }
+  border-radius: 14px;
+}
+
+// Course hover details (Udemy-style), shown beside the card - positioned in JS; z-index kept below the header's dropdowns.
+// The popup itself doesn't scroll (so its arrow isn't clipped); the body inside it does.
+.course-hover-popup {
+  position: fixed;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  user-select: none; // hovering / clicking around the popup must not paint it with a text selection
+  cursor: auto;
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-200);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px -12px color-mix(in srgb, var(--shell-shade) 28%, transparent), 0 2px 6px color-mix(in srgb, var(--shell-shade) 6%, transparent);
+  animation: course-popup-in 150ms ease;
+  border-top: 3px solid var(--accent, var(--shell-primary));
+
+  // arrow pointing back at the card
+  &::before {
+    content: '';
+    position: absolute;
+    top: var(--arrow-top, 40px);
+    width: 14px;
+    height: 14px;
+    background: var(--shell-surface);
+    border: 1px solid var(--shell-line-200);
+    transform: rotate(45deg);
+  }
+  &.is-right::before { left: -8px; border-top: 0; border-right: 0; }
+  &.is-left::before { right: -8px; border-bottom: 0; border-left: 0; }
+  &.is-left { animation-name: course-popup-in-left; }
+}
+@keyframes course-popup-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes course-popup-in-left {
+  from { opacity: 0; transform: translateX(6px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.chp-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  border-radius: 0 0 14px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--shell-line-200) transparent;
+}
+.chp-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 18px 0;
+}
+.chp-kicker { font-size: 10.5px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--shell-text-400); }
+.chp-main { display: flex; flex-direction: column; gap: 12px; padding: 12px 18px 18px; }
+.chp-title {
+  margin: 0;
+  font-size: 15px !important;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.005em;
+  color: var(--shell-text-900);
+  // long names stay on two lines, the full name is on the card
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.chp-updated { font-size: 12px; font-weight: 600; color: var(--tone-16a34a); }
+// One quiet line: "7 modules · 2 questions · 50% pass"
+.chp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 4px;
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--shell-text-600);
+    white-space: nowrap;
+  }
+  span + span::before {
+    content: '';
+    width: 3px;
+    height: 3px;
+    margin: 0 9px 0 4px;
+    border-radius: 50%;
+    background: var(--shell-tint-300);
+  }
+  svg { color: var(--shell-text-400); }
+}
+.chp-desc {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--shell-text-700);
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.chp-block { padding-top: 14px; border-top: 1px solid var(--shell-line-100); }
+.chp-heading { margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--shell-text-900); }
+.chp-outcomes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  li { display: flex; gap: 9px; font-size: 13px; line-height: 1.45; color: var(--shell-text-700); }
+  svg { flex-shrink: 0; margin-top: 2px; color: var(--tone-16a34a); }
+}
+.chp-modules {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  li { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--shell-text-700); }
+}
+.chp-module-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 16px;
+  color: var(--shell-text-400);
+}
+.chp-module-title { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chp-more { margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--shell-primary); }
+// Card cover with no image (or one that failed to load): a branded tile in the category colour.
+.course-grid-cover-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #fff;
+  background: var(--accent, var(--shell-primary));
+}
+.course-grid-cover-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  svg { width: 24px; height: 24px; }
+}
+.course-grid-cover-label { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.9; }
+
+// Card body: eyebrow category, two-line title (fixed height so cards line up), code + published, one facts line, actions.
+.course-grid-body { display: flex; flex-direction: column; flex: 1 1 auto; padding: 12px 14px; }
+// Hovering the cover darkens it and offers "Preview course" (the cover opens the preview).
+.course-grid-cover { cursor: pointer; }
+.course-grid-cover-hover {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #fff;
+  background: color-mix(in srgb, var(--shell-text-900) 42%, transparent);
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+.course-grid-card:hover .course-grid-cover-hover,
+.course-grid-cover:focus-visible .course-grid-cover-hover { opacity: 1; }
+.course-grid-name {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+  color: var(--shell-text-900);
+  min-height: calc(2 * 1.35em);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.course-grid-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; font-size: 12px; }
+.course-grid-code { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--shell-text-500); background: var(--shell-tint-100); }
+.course-grid-published { font-weight: 600; color: var(--tone-16a34a); white-space: nowrap; }
+.course-grid-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 10px 0 2px;
+  font-size: 12px;
+  color: var(--shell-text-500);
+  span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+  svg { color: var(--shell-primary-light); }
+  strong { color: var(--shell-text-900); font-weight: 700; }
+}
+.course-grid-new { padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.02em; color: var(--tone-92400e); background: var(--tone-fde9b8); }
+
+// Quick actions on the cover: white round buttons, top-left, shown on hover (always on touch screens).
+.course-grid-quick {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    color: var(--shell-primary);
+    background: color-mix(in srgb, var(--shell-surface) 95%, transparent);
+    box-shadow: 0 2px 8px color-mix(in srgb, var(--shell-shade) 25%, transparent);
+    cursor: pointer;
+    transition: transform 120ms ease, background 120ms ease, color 120ms ease;
+    &:hover { transform: scale(1.08); color: var(--shell-on-primary); background: var(--shell-primary); }
+    &.is-warn:hover { background: var(--tone-d97706); }
+    &.is-ok:hover { background: var(--tone-16a34a); }
+  }
+}
+.course-grid-card:hover .course-grid-quick,
+.course-grid-quick:focus-within { opacity: 1; transform: none; }
+@media (hover: none) { .course-grid-quick { opacity: 1; transform: none; } }
+
+// Hover-only popups make no sense on touch screens (a tap opens the course instead).
+@media (hover: none) { .course-hover-popup { display: none !important; } }
+@media (max-width: 991.98px) {
+  .course-row-detail { margin: 2px 8px 12px 12px; }
+  .crd-main, .crd-aside { padding: 16px; }
+}
+@media (max-width: 575.98px) {
+  .course-group .course-group-header { padding: 12px; }
+  .course-group-blurb { display: none; }
+  .course-row { gap: 10px !important; padding-left: 8px !important; padding-right: 8px !important; }
+  .course-row .course-status-pill { padding: 5px; font-size: 0 !important; gap: 0; }
+  .course-row-cover { width: 64px; }
+  .course-row-actions { padding-left: 0; border-left: 0; }
+  .course-row-chevron { display: none; }
+  .course-row-meta { gap: 2px 10px; }
+  .course-row-detail { margin: 2px 4px 10px; border-radius: 12px; }
+  .crd-main, .crd-aside { padding: 14px; }
+  .crd-item { gap: 10px; padding: 9px 10px; }
+  .crd-h-row { flex-wrap: wrap; row-gap: 0; }
+}
+// Tenant extras: owner chip on the cover, "no modules" warning, disabled quick actions.
+.course-grid-card .course-grid-owner {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  max-width: 70%;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  color: var(--shell-primary);
+  background: color-mix(in srgb, var(--shell-surface) 95%, transparent);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+.course-grid-warn,
+.chp-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--tone-b91c1c);
+  svg { flex-shrink: 0; margin-top: 1px; }
+}
+.chp-warn { margin: 0; font-size: 12.5px; }
+.chp-owner { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--shell-primary); }
+.course-row-detail .crd-note { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: var(--shell-primary);
+  &.is-warn { color: var(--tone-b91c1c); } }
+
+.course-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+  }
+  &.is-active {
+    color: var(--tone-15803d);
+    background: var(--tone-e8f8ee);
+    .dot {
+      background: var(--tone-22c55e);
+    }
+  }
+  &.is-inactive {
+    color: var(--tone-475569);
+    background: var(--tone-f1f5f9);
+    .dot {
+      background: var(--tone-94a3b8);
+    }
+  }
+}
+// Marking pill in list rows (next to the code): created by the tenant.
+.course-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  border-radius: 999px;
+  white-space: nowrap;
+  &.is-owner {
+    color: var(--shell-primary);
+    background: var(--shell-tint-200);
+  }
+}
+.course-grid-category {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  color: var(--shell-primary);
+  background: color-mix(in srgb, var(--shell-primary) 12%, transparent);
+}
+.tenant-action {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-200);
+  border-radius: 10px;
+  color: var(--shell-text-600);
+  cursor: pointer;
+  transition:
+    background 140ms ease,
+    box-shadow 140ms ease;
+  &:hover:not(:disabled) {
+    background: var(--shell-tint-200);
+    border-color: var(--shell-primary-soft);
+    color: var(--shell-primary-dark);
+    box-shadow: 0 3px 10px color-mix(in srgb, var(--shell-side) 18%, transparent);
+  }
+  &:active:not(:disabled) {
+    background: var(--shell-tint-300);
+    border-color: var(--shell-primary-dark);
+    box-shadow: none;
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  svg {
+    width: 17px;
+    height: 17px;
+  }
+  &.is-blue { color: var(--tone-2563eb); }
+  &.is-amber { color: var(--tone-d97706); }
+  &.is-green { color: var(--tone-16a34a); }
+  &.is-red { color: var(--tone-dc2626); }
+  &.is-slate { color: var(--tone-475569); }
+  &.is-purple { color: var(--shell-primary); }
+}
+.content-preview-card {
+  border: 1px solid var(--shell-line-100);
+  border-radius: 14px;
+  padding: 20px;
+  min-height: 320px;
+}
+.content-preview-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--shell-primary);
+}
+
+// ---- Create batch: learner dropdown (search bar on top, visible scrollbar) ----
+.learner-dropdown {
+  .learner-dropdown-search {
+    padding: 8px 8px 4px;
+  }
+  .ant-select-item-option-content {
+    white-space: normal;
+  }
+  // virtual={false}: antd renders a plain scroll box (max-height = listHeight), so a scrollbar shows once the list overflows.
+  div[style*='overflow-y'] {
+    overflow-y: auto !important;
+    scrollbar-width: thin;
+    scrollbar-color: var(--shell-line-300) transparent;
+    &::-webkit-scrollbar {
+      width: 8px;
+    }
+    &::-webkit-scrollbar-thumb {
+      background: var(--shell-tint-300);
+      border-radius: 999px;
+    }
+  }
+}
+
+// ---- LMS Admin: tab band, list cards, pills, settings ----
+// Tabs sit in a full-width white band under the top bar; the negative margins cancel .lms-content's padding.
+.admin-tabs.ant-tabs {
+  > .ant-tabs-nav {
+    margin: -20px -24px 20px;
+    padding: 0 24px;
+    background: var(--shell-surface);
+    border-bottom: 1px solid var(--shell-line-100);
+    &::before {
+      display: none;
+    }
+  }
+  .ant-tabs-tab {
+    padding: 16px 6px;
+  }
+}
+@media (max-width: 991px) {
+  .admin-tabs.ant-tabs > .ant-tabs-nav {
+    margin: -14px -14px 16px;
+    padding: 0 20px;
+  }
+}
+@media (max-width: 575px) {
+  .admin-tabs.ant-tabs > .ant-tabs-nav {
+    margin: -10px -10px 12px;
+    padding: 0 12px;
+  }
+}
+
+.admin-row-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.admin-seg {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-seg-count {
+  min-width: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--shell-tint-200);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+  color: var(--tone-6b6f82);
+}
+.ant-segmented-item-selected .admin-seg-count {
+  background: var(--shell-tint-300);
+  color: var(--shell-primary);
+}
+
+// Cells
+.admin-schedule {
+  line-height: 1.35;
+}
+.admin-schedule-days {
+  font-size: 13px;
+  color: var(--shell-text-400);
+}
+.admin-completion {
+  width: 100%;
+}
+.admin-completion-head {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  font-size: 13px;
+  span {
+    color: var(--shell-text-500);
+  }
+}
+.admin-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  strong {
+    min-width: 42px;
+    text-align: right;
+  }
+}
+.admin-foot-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 12px;
+  font-size: 13px;
+  &::before {
+    content: '\00b7';
+    margin-right: 6px;
+  }
+}
+.admin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  &.is-green {
+    background: var(--tone-e8f8ee);
+    color: var(--tone-15803d);
+  }
+  &.is-blue {
+    background: var(--tone-e8f0fe);
+    color: var(--tone-1d4ed8);
+  }
+  &.is-amber {
+    background: var(--tone-fef3e2);
+    color: var(--tone-b45309);
+  }
+  &.is-red {
+    background: var(--tone-fdecec);
+    color: var(--tone-b91c1c);
+  }
+  &.is-grey {
+    background: var(--shell-tint-200);
+    color: var(--shell-text-600);
+  }
+}
+
+// The Approvals strip that points to Settings: same box as a stat card (46px icon chip, 16px/24px padding, 12px corners),
+// so it is exactly as tall as the stat cards on the other tabs.
+.admin-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 80px;
+  margin-bottom: 16px;
+  padding: 16px 24px;
+  background: var(--shell-tint-200);
+  border: 1px solid var(--shell-line-200);
+  border-radius: 12px;
+}
+.admin-banner-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: var(--shell-surface);
+  color: var(--shell-primary);
+}
+.admin-banner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  strong {
+    font-size: 16px;
+    line-height: 1.3;
+    color: var(--shell-primary-dark);
+  }
+  span {
+    overflow: hidden;
+    font-size: 14px;
+    line-height: 1.35;
+    color: var(--shell-text-700);
+    white-space: nowrap;
+    text-overflow: ellipsis; // one line always, so the strip stays as tall as a stat card
+  }
+}
+.admin-banner .ant-btn {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  color: var(--shell-primary);
+  font-weight: 600;
+}
+@media (max-width: 767px) {
+  .admin-banner {
+    flex-wrap: wrap;
+  }
+}
+
+// Settings tab
+.admin-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 991px) {
+  .admin-settings {
+    grid-template-columns: 1fr;
+  }
+}
+.admin-card {
+  overflow: hidden;
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-100);
+  border-radius: 14px;
+}
+.admin-settings-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--shell-line-100);
+  h2 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--shell-text-900);
+  }
+  p {
+    margin: 0;
+    font-size: 14px;
+    color: var(--shell-text-500);
+  }
+}
+.admin-settings-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: var(--shell-tint-200);
+  color: var(--shell-primary);
+}
+.admin-settings-body {
+  padding: 22px 24px;
+}
+.admin-settings-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+  h3 {
+    margin: 0 0 6px;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--shell-text-900);
+  }
+  p {
+    margin: 0 0 12px;
+    font-size: 15px;
+    color: var(--shell-text-700);
+  }
+}
+.admin-settings-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--shell-tint-200);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--shell-text-600);
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+  &.is-on {
+    background: var(--tone-e8f8ee);
+    color: var(--tone-15803d);
+  }
+}
+.admin-settings-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 24px;
+  background: var(--shell-tint-50);
+  border-top: 1px solid var(--shell-line-100);
+}
+.admin-save-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--shell-text-700);
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    background: var(--tone-15803d);
+  }
+  &.is-dirty .dot {
+    background: var(--tone-d97706);
+  }
+}
+.admin-flow-title {
+  margin: 0;
+  padding: 18px 24px 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--shell-text-900);
+}
+.admin-flow {
+  position: relative;
+  margin: 0;
+  padding: 12px 24px 20px;
+  list-style: none;
+  li {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding-bottom: 16px;
+    &:last-child {
+      padding-bottom: 0;
+    }
+    &:not(:last-child)::before {
+      content: '';
+      position: absolute;
+      top: 34px;
+      bottom: 0;
+      left: 15px;
+      width: 2px;
+      background: var(--shell-tint-300);
+    }
+    div {
+      display: flex;
+      flex-direction: column;
+    }
+    strong {
+      font-size: 16px;
+      color: var(--shell-text-900);
+      em {
+        font-size: 13px;
+        font-style: normal;
+        font-weight: 500;
+      }
+    }
+    span {
+      font-size: 14px;
+      color: var(--shell-text-500);
+    }
+    &.is-skipped strong,
+    &.is-skipped span {
+      color: var(--shell-text-300);
+    }
+  }
+}
+.admin-flow-dot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff !important;
+  &.is-on {
+    background: var(--shell-primary);
+    color: var(--shell-on-primary) !important;
+  }
+  &.is-done {
+    background: var(--tone-15803d);
+  }
+  &.is-off {
+    background: var(--shell-surface);
+    border: 2px dashed var(--shell-line-300);
+    color: var(--shell-text-300) !important;
+  }
+}
+
+// ---- Loading skeletons: grey shimmer blocks shaped like the data that is on its way ----
+.sk {
+  position: relative;
+  overflow: hidden;
+  background: var(--shell-tint-200);
+  border-radius: 8px;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.75), transparent);
+    animation: sk-shimmer 1.5s ease-in-out infinite;
+  }
+}
+@keyframes sk-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk::after {
+    animation-duration: 3s;
+  }
+}
+.sk-pill {
+  border-radius: 999px;
+}
+// LMS Admin cards: the first column, the card title and the footer text all start on one line (28px in), and the last
+// column and the controls end on one line, as in the reference design.
+.admin-fixed-table {
+  // !important: antd's "middle" table size sets the cell padding with a longer selector
+  .ant-table-thead > tr > th:first-child,
+  .ant-table-tbody > tr > td:first-child {
+    padding-inline-start: 28px !important;
+  }
+  .ant-table-thead > tr > th:last-child,
+  .ant-table-tbody > tr > td:last-child {
+    padding-inline-end: 28px !important;
+  }
+  &.ant-table-wrapper .ant-pagination {
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+// LMS Admin tables: every column keeps the width it was given, values wrap inside it, and a narrow window scrolls the
+// table sideways instead of squeezing the columns.
+.admin-fixed-table {
+  .ant-table-content {
+    overflow-x: auto;
+  }
+  table {
+    min-width: 960px;
+  }
+  .ant-table-thead > tr > th,
+  .ant-table-tbody > tr > td {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    vertical-align: middle;
+  }
+  .admin-pill {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.35;
+  }
+  .ant-btn {
+    max-width: 100%;
+  }
+}
+
+
+// Row action buttons in the LMS Admin tables: the admin app's hover, a lavender fill that also lifts the button a pixel.
+.admin-fixed-table .tenant-action {
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+  &:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  &:active:not(:disabled) {
+    color: var(--shell-primary-dark);
+    transform: none;
+  }
+}
+
+// Tooltips in LMS Admin: the admin app's solid purple bubble with big rounded corners and a soft shadow.
+.admin-tip {
+  --antd-arrow-background-color: var(--shell-side);
+  .ant-tooltip-inner,
+  .ant-tooltip-container {
+    min-height: 0;
+    padding: 8px 14px;
+    background: var(--shell-side);
+    border-radius: 14px;
+    box-shadow: 0 12px 28px color-mix(in srgb, var(--shell-side-dark) 35%, transparent);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--shell-on-side);
+  }
+  .ant-tooltip-arrow::before {
+    background: var(--shell-side);
+  }
+}
+
+// Approval Status cell: the pill, and for a rejected batch the reason underneath (two lines at most)
+.admin-status-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.admin-reason {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--shell-text-500);
+  cursor: default;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.admin-reason-label {
+  font-weight: 600;
+  color: var(--shell-text-600);
+}
+
+// Toasts (antd notification): a soft tinted card per type, with a matching border, icon and progress bar.
+.ant-notification .ant-notification-notice {
+  --toast-c: var(--shell-primary);
+  --toast-bg: var(--shell-tint-100);
+  --toast-bd: var(--shell-line-200);
+  padding: 14px 18px;
+  overflow: hidden;
+  background: var(--toast-bg);
+  border: 1px solid var(--toast-bd);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shell-shade) 12%, transparent);
+  &:has(.ant-notification-notice-icon-success) {
+    --toast-c: var(--tone-15803d);
+    --toast-bg: var(--tone-f0fdf4);
+    --toast-bd: var(--tone-bbf7d0);
+  }
+  &:has(.ant-notification-notice-icon-error) {
+    --toast-c: var(--tone-b91c1c);
+    --toast-bg: var(--tone-fef2f2);
+    --toast-bd: var(--tone-fecaca);
+  }
+  &:has(.ant-notification-notice-icon-warning) {
+    --toast-c: var(--tone-b45309);
+    --toast-bg: var(--tone-fffbeb);
+    --toast-bd: var(--tone-fde68a);
+  }
+  &:has(.ant-notification-notice-icon-info) {
+    --toast-c: var(--tone-1d4ed8);
+    --toast-bg: var(--tone-eff6ff);
+    --toast-bd: var(--tone-bfdbfe);
+  }
+  .ant-notification-notice-icon {
+    font-size: 22px;
+    color: var(--toast-c);
+  }
+  .ant-notification-notice-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--toast-c);
+  }
+  .ant-notification-notice-description {
+    font-size: 13.5px;
+    color: var(--shell-text-700);
+  }
+  .ant-notification-notice-close {
+    color: var(--toast-c);
+  }
+  .ant-notification-notice-progress {
+    height: 3px;
+    color: var(--toast-c);
+    accent-color: var(--toast-c);
+  }
+  .ant-notification-notice-progress::-webkit-progress-bar {
+    background: transparent;
+  }
+  .ant-notification-notice-progress::-webkit-progress-value {
+    background: var(--toast-c);
+  }
+  .ant-notification-notice-progress::-moz-progress-bar {
+    background: var(--toast-c);
+  }
+}
+
+// ===== Content tables (Modules tab): the platform's list table (.tenant-table), copied as-is =====
+// Tenants table.
+.list-card .tenant-table {
+  .ant-table-thead > tr > th {
+    background: var(--shell-tint-50);
+    color: var(--tone-727587);
+    font-size: 13px;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+    padding: 10px 16px;
+    text-align: left;
+  }
+  .ant-table-tbody > tr > td {
+    padding: 14px 16px;
+    font-size: 14px;
+    color: var(--tone-202333);
+    border-bottom: 1px solid var(--shell-line-150);
+    text-align: left;
+  }
+  .ant-table-tbody > tr:hover > td { background: var(--shell-tint-50); }
+  .tenant-name { font-weight: 600; color: var(--shell-primary); }
+  .tenant-muted { color: var(--tone-727587); }
+  .tenant-usage { min-width: 160px; font-size: 14px; }
+  .tenant-usage strong { font-weight: 500; color: var(--tone-202333); }
+  .tenant-usage .is-hot, .tenant-usage .is-hot strong { color: var(--tone-d33b48); }
+  .tenant-usage-pct { font-size: 12.5px; color: var(--tone-727587); }
+  .tenant-usage-pct.is-hot { color: var(--tone-d33b48); }
+  .tenant-bar { height: 5px; margin-top: 4px; border-radius: 999px; background: var(--shell-tint-200); overflow: hidden; }
+  .tenant-bar-fill { height: 100%; border-radius: 999px; background: var(--shell-primary); }
+  .tenant-bar-fill.is-hot { background: var(--tone-d33b48); }
+}
+.tenant-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 999px;
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  &.is-active { color: var(--tone-16804a); background: var(--tone-edf8f1); }
+  &.is-suspended { color: var(--tone-a96a09); background: var(--tone-fff6e5); }
+  &.is-expired, &.is-red { color: var(--tone-d33b48); background: var(--tone-fdeff0); }
+  &.is-green { color: var(--tone-16804a); background: var(--tone-edf8f1); }
+  &.is-amber { color: var(--tone-a96a09); background: var(--tone-fff6e5); }
+  &.is-slate { color: var(--tone-475569); background: var(--tone-f1f5f9); }
+}
+// Every row action icon (all tones) shares one look: white fill with a grey icon; hover turns the fill lavender
+// and lifts the button; pressed deepens it. IconButton's `tone` prop is kept for callers but no longer changes colours.
+.tenant-action {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-200);
+  border-radius: 10px;
+  color: var(--shell-text-600);
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+  &:hover:not(:disabled) { background: var(--shell-tint-200); border-color: var(--shell-primary-soft); color: var(--shell-primary-dark); box-shadow: 0 3px 10px color-mix(in srgb, var(--shell-side) 18%, transparent); transform: translateY(-1px); }
+  &:active:not(:disabled) { background: var(--shell-tint-300); border-color: var(--shell-primary-dark); color: var(--shell-primary-dark); box-shadow: none; transform: none; }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  // One icon size everywhere, whatever size the caller passed.
+  svg { width: 17px; height: 17px; }
+}
+.tenant-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 20px;
+  border-top: 1px solid var(--shell-line-150);
+  .tenant-muted { color: var(--tone-727587); font-size: 14px; }
+}
+.tenant-page-btn {
+  min-width: 32px;
+  height: 32px;
+  padding: 0 14px;
+  font-size: 14px;
+  color: var(--tone-727587);
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-150);
+  border-radius: 10px;
+  &:hover:not(:disabled) { border-color: var(--shell-line-300); color: var(--shell-primary); }
+  &:disabled { opacity: 0.5; cursor: not-allowed; }
+  &.is-num { padding: 0; font-weight: 600; }
+  &.is-active { color: var(--shell-primary); background: var(--shell-tint-200); border-color: var(--shell-line-100); }
+}
+
+// Tenants table empty state: centered message. Selector is deliberately specific so it beats the generic
+// row/cell rules above in every state (normal and hover).
+.list-card .tenant-table .ant-table-tbody > tr.ant-table-placeholder > td,
+.list-card .tenant-table .ant-table-tbody > tr.ant-table-placeholder:hover > td {
+  text-align: center !important;
+  padding: 40px 16px !important;
+  color: var(--tone-727587);
+  background: var(--shell-surface) !important;
+}
+.ant-table-wrapper.tenant-table .ant-table-placeholder .ant-empty-description { color: var(--tone-727587); }
+
+// Tenant details popup.
+.td-table {
+  border: 1px solid var(--shell-line-150);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.td-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid var(--shell-line-150);
+  &:last-child { border-bottom: 0; }
+}
+.td-label {
+  flex: 0 0 200px;
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--tone-727587);
+  background: var(--shell-tint-50);
+  border-right: 1px solid var(--shell-line-150);
+}
+.td-value {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  color: var(--tone-202333);
+  > div { width: 100%; }
+}
+.td-heading { font-size: 16px; font-weight: 700; color: var(--tone-202333); margin: 20px 0 10px; }
+.td-groups { display: flex; flex-direction: column; border: 1px solid var(--shell-line-100); border-radius: 12px; overflow: hidden; }
+.td-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--tone-202333);
+  background: var(--shell-tint-50);
+  border-bottom: 1px solid var(--shell-line-100);
+  &:last-child { border-bottom: 0; }
+}
+.td-count {
+  min-width: 30px;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--tone-727587);
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-150);
+  border-radius: 999px;
+}
+.td-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin: 24px -24px -24px;
+  padding: 16px 24px;
+  background: var(--shell-tint-50);
+  border-top: 1px solid var(--shell-line-150);
+}
+@media (max-width: 575px) { .td-label { flex-basis: 130px; } }
+
+// Toasts (antd notification): soft tinted card per type, matching border + icon + progress bar.
+.ant-notification .ant-notification-notice {
+  --toast-c: var(--shell-primary); --toast-bg: var(--shell-tint-100); --toast-bd: var(--shell-line-200);
+  padding: 14px 18px;
+  border-radius: 14px;
+  border: 1px solid var(--toast-bd);
+  background: var(--toast-bg);
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shell-shade) 12%, transparent);
+  overflow: hidden;
+  &:has(.ant-notification-notice-icon-success) { --toast-c: var(--tone-15803d); --toast-bg: var(--tone-f0fdf4); --toast-bd: var(--tone-bbf7d0); }
+  &:has(.ant-notification-notice-icon-error) { --toast-c: var(--tone-b91c1c); --toast-bg: var(--tone-fef2f2); --toast-bd: var(--tone-fecaca); }
+  &:has(.ant-notification-notice-icon-warning) { --toast-c: var(--tone-b45309); --toast-bg: var(--tone-fffbeb); --toast-bd: var(--tone-fde68a); }
+  &:has(.ant-notification-notice-icon-info) { --toast-c: var(--tone-1d4ed8); --toast-bg: var(--tone-eff6ff); --toast-bd: var(--tone-bfdbfe); }
+  .ant-notification-notice-icon { font-size: 22px; color: var(--toast-c); }
+  .ant-notification-notice-title { font-weight: 700; font-size: 15px; color: var(--toast-c); }
+  .ant-notification-notice-description { font-size: 13.5px; color: var(--shell-text-700); }
+  .ant-notification-notice-close { color: var(--toast-c); }
+  .ant-notification-notice-progress { height: 3px; accent-color: var(--toast-c); color: var(--toast-c); }
+  .ant-notification-notice-progress::-webkit-progress-bar { background: transparent; }
+  .ant-notification-notice-progress::-webkit-progress-value { background: var(--toast-c); }
+  .ant-notification-notice-progress::-moz-progress-bar { background: var(--toast-c); }
+}
+
+// Shared table pager: "Showing 1-10 of 57 items" on the left, rounded page buttons on the right.
+// Buttons share the row-action icon palette (white / grey border; grey fill on hover); the current page is a
+// solid Kanvas-purple pill with a soft glow.
+.ant-table-wrapper.tenant-table .ant-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 10px;
+  margin: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--shell-line-150);
+  background: var(--tone-fdfcfe);
+  border-radius: 0 0 16px 16px;
+  .ant-pagination-total-text { margin-inline-end: auto; color: var(--tone-727587); font-size: 14px; }
+  .ant-pagination-item, .ant-pagination-prev, .ant-pagination-next, .ant-pagination-jump-prev, .ant-pagination-jump-next {
+    min-width: 34px; height: 34px; line-height: 32px; margin: 0 0 0 6px;
+    border: 1px solid var(--shell-line-200); border-radius: 10px; background: var(--shell-surface);
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
+    a, button { color: var(--shell-text-600); font-size: 14px; }
+    &:hover { background: var(--shell-text-300); border-color: var(--shell-text-400); a, button { color: var(--shell-primary-dark); } }
+  }
+  .ant-pagination-item a { font-weight: 600; }
+  .ant-pagination-item-active,
+  .ant-pagination-item-active:hover {
+    background: var(--shell-primary); border-color: var(--shell-primary); box-shadow: none;
+    a { color: var(--shell-on-primary); }
+  }
+  .ant-pagination-jump-prev, .ant-pagination-jump-next { border-color: transparent; background: transparent; &:hover { background: var(--shell-tint-200); border-color: var(--shell-line-300); } }
+  .ant-pagination-prev .ant-pagination-item-link, .ant-pagination-next .ant-pagination-item-link { border: 0; background: transparent; }
+  .ant-pagination-disabled { background: var(--shell-tint-50); border-color: var(--shell-line-100); opacity: 0.6; &:hover { background: var(--shell-tint-50); border-color: var(--shell-line-100); } }
+  @media (max-width: 575px) { .ant-pagination-total-text { flex-basis: 100%; } }
+}
+
+// Header and cells always share one alignment (left), whatever a column's `align` says, so headers sit
+// directly above their content in every table.
+.ant-table-wrapper.tenant-table {
+  .ant-table-thead > tr > th,
+  .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td { text-align: left !important; vertical-align: middle; }
+  .ant-table-thead > tr > th { white-space: nowrap; }
+  .ant-table-thead > tr > th::before { display: none; }
+}
+
+// Roomier spacing for every table (matches the Tenants design): 24px side gutters shared by the toolbar,
+// header, cells and pager so everything lines up; taller rows; slightly larger type.
+.ant-table-wrapper.tenant-table {
+  .ant-table-thead > tr > th { padding: 12px 24px !important; font-size: 13px; }
+  .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td { padding: 12px 24px !important; font-size: 14px; }
+  .tenant-name { font-size: 14px; font-weight: 600; color: var(--shell-primary); text-decoration: none; }
+  .tenant-name:hover { text-decoration: underline; cursor: pointer; }
+  .tenant-muted { font-size: 14px; }
+  .tenant-usage { font-size: 14px; }
+  .tenant-status { font-size: 13px; padding: 3px 11px; }
+  .tenant-action { width: 32px; height: 32px; }
+  .ant-pagination { padding: 16px 24px; }
+  .ant-pagination .ant-pagination-total-text { font-size: 14px; }
+}
+
+// Actions column: header and buttons centered.
+.ant-table-wrapper.tenant-table {
+  .ant-table-thead > tr > th.col-center,
+  .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td.col-center { text-align: center !important; }
+  td.col-center > .d-flex { justify-content: center; }
+}
+
+// antd's hidden column-measuring row must not pick up the cell padding above (it showed as a blank gap
+// between the header and the first row).
+.ant-table-wrapper.tenant-table .ant-table-tbody > tr.ant-table-measure-row > td { padding: 0 !important; border: 0; height: 0; }
+
+// Confirmation popups (see ui/confirmOptions.ts).
+.kv-confirm {
+  .ant-modal-container, .ant-modal-content { padding: 24px 32px 32px; border-radius: 20px; box-shadow: 0 20px 50px color-mix(in srgb, var(--shell-shade) 18%, transparent); }
+  .ant-modal-confirm-title, .ant-modal-title { font-size: 24px; font-weight: 700; color: var(--shell-text-900); line-height: 1.3; }
+  .ant-modal-confirm-content { margin-top: 20px; font-size: 16px; color: var(--tone-727587); }
+  .ant-modal-confirm-body-wrapper .ant-modal-confirm-body { display: block; }
+  .ant-modal-confirm-btns { margin-top: 24px; display: flex; justify-content: flex-end; gap: 10px; }
+  .ant-modal-confirm-btns .ant-btn { height: 40px; padding: 0 20px; font-size: 14px; font-weight: 600; border-radius: 10px; margin: 0; }
+  .ant-modal-confirm-btns .ant-btn-default { color: var(--shell-text-900); border-color: var(--shell-line-150); background: var(--shell-surface); box-shadow: none; }
+  .ant-modal-confirm-btns .ant-btn-dangerous.ant-btn-primary { background: var(--tone-d9374a); border-color: var(--tone-d9374a); box-shadow: none; }
+  .ant-modal-close { top: 28px; inset-inline-end: 28px; width: 32px; height: 32px; color: var(--shell-text-700); }
+}
+
+// No visible bottom (horizontal) scrollbar on tables; they can still be scrolled sideways by trackpad/shift+wheel.
+.ant-table-wrapper.tenant-table .ant-table-content,
+.ant-table-wrapper.tenant-table .ant-table-body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  &::-webkit-scrollbar { display: none; height: 0; }
+}
+
+// Lock confirmation-popup typography so every one reads identically, whichever page or API opened it
+// (Modal.confirm, App modal.confirm, long titles, rich content).
+.kv-confirm {
+  .ant-modal-confirm-title { font-size: 24px !important; font-weight: 700 !important; line-height: 1.3 !important; color: var(--shell-text-900) !important; }
+  .ant-modal-confirm-content, .ant-modal-confirm-content * { font-size: 16px !important; font-weight: 400 !important; line-height: 1.5 !important; color: var(--tone-727587) !important; }
+  .ant-modal-confirm-btns .ant-btn, .ant-modal-confirm-btns .ant-btn > span { font-size: 14px !important; font-weight: 600 !important; }
+}
+
+// One font size for table text: 14px for cell content (names, dates, codes, notes), 13px for status pills and
+// tags, 13px for headers - whatever inline sizes individual pages set.
+.ant-table-wrapper.tenant-table {
+  .ant-table-tbody > tr > td,
+  .ant-table-tbody > tr > td :where(span, div, p, a, code, strong, small) { font-size: 14px !important; }
+  .ant-table-tbody > tr > td .tenant-status,
+  .ant-table-tbody > tr > td .tenant-status *,
+  .ant-table-tbody > tr > td .ant-tag { font-size: 13px !important; }
+  .ant-table-tbody > tr > td .tenant-usage-pct { font-size: 13px !important; }
+  .ant-table-thead > tr > th { font-size: 13px !important; }
+  .ant-pagination, .ant-pagination * { font-size: 14px; }
+}
+
+// Refined table look: small-caps header on a near-white band, quieter dividers, compact pills/buttons.
+// Placed last so it wins over the roomier defaults above.
+.ant-table-wrapper.tenant-table {
+  .ant-table-thead > tr > th {
+    padding: 11px 20px !important;
+    background: var(--shell-tint-50) !important;
+    color: var(--shell-text-600) !important;
+    font-size: 11.5px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--shell-line-100) !important;
+  }
+  .ant-table-tbody > tr:not(.ant-table-placeholder):not(.ant-table-measure-row) > td {
+    padding: 12px 20px !important;
+    border-bottom: 1px solid var(--shell-line-100) !important;
+  }
+  .ant-table-tbody > tr:last-child > td { border-bottom: 0 !important; }
+  .ant-table-tbody > tr > td,
+  .ant-table-tbody > tr > td :where(span, div, p, a, code, strong, small) { font-size: 13.5px !important; }
+  .ant-table-tbody > tr > td .tenant-name { font-weight: 600 !important; color: var(--shell-text-900); }
+  .ant-table-tbody > tr > td .tenant-name:hover { color: var(--shell-primary); }
+  .ant-table-tbody > tr > td .tenant-muted { color: var(--shell-text-500); }
+  .ant-table-tbody > tr > td .tenant-status,
+  .ant-table-tbody > tr > td .tenant-status *,
+  .ant-table-tbody > tr > td .ant-tag { font-size: 12px !important; }
+  .tenant-status { padding: 2px 10px; gap: 6px; min-width: 100px; justify-content: center; }
+  .tenant-status .dot { width: 6px; height: 6px; }
+  .ant-table-tbody > tr > td .tenant-usage-pct { font-size: 12px !important; font-weight: 600; }
+  .tenant-bar { height: 4px; }
+  .tenant-usage { min-width: 0; max-width: 220px; }
+  .tenant-action { width: 30px; height: 30px; border-radius: 9px; }
+  .tenant-action svg { width: 15px; height: 15px; }
+  .ant-pagination { padding: 12px 20px; }
+  .ant-pagination .ant-pagination-total-text,
+  .ant-pagination, .ant-pagination * { font-size: 13px; }
+  .ant-pagination .ant-pagination-item,
+  .ant-pagination .ant-pagination-prev,
+  .ant-pagination .ant-pagination-next { min-width: 30px; height: 30px; line-height: 28px; border-radius: 9px; }
+}
+.list-card.fill-height { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.list-card.fill-height .ant-table-wrapper { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.list-card.fill-height .ant-table-wrapper > .ant-spin, .list-card.fill-height .ant-table-wrapper > .ant-spin-nested-loading { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.list-card.fill-height .ant-table-wrapper .ant-spin-container { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.list-card.fill-height .ant-table-wrapper .ant-pagination { margin-top: auto !important; padding: 12px 24px; }
+.ant-table-wrapper.tenant-table td .tenant-muted { white-space: nowrap; }
+
+// App-wide scrollbars (page, popups, sidebar, dropdowns) - the platform app's rule, word for word: a slim brand-purple
+// thumb on a pale lavender track. Chrome/Edge/Firefox use the standard properties; Safari uses the -webkit ones.
+// (It also makes every scrolling popup body exactly as wide as the platform's, so its fields line up to the pixel.)
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--shell-primary-soft) var(--shell-line-100);
+}
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: var(--shell-tint-100);
+}
+::-webkit-scrollbar-thumb {
+  background-color: var(--shell-primary-soft);
+  border-radius: 9999px;
+  &:hover { background-color: var(--shell-primary-light); }
+}

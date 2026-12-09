@@ -1,0 +1,347 @@
+/* Admin Panel > Bulk Upload (BulkUploadTab.tsx): the upload card on the left, what the file must hold on the right;
+   stacked on narrower screens. Light cards in the brand colours (var(--shell-*)). */
+
+.bu-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 18px;
+  align-items: stretch;
+}
+@media (max-width: 1199.98px) {
+  .bu-grid {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+}
+.bu-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 22px 24px;
+  border: 1px solid var(--shell-line-150);
+  border-radius: 14px;
+  background: var(--shell-surface);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--shell-shade) 5%, transparent);
+}
+
+/* ---- the upload ---- */
+.bu-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  margin-bottom: 18px;
+}
+.bu-head-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--shell-tint-200);
+  color: var(--shell-primary);
+}
+.bu-title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--shell-text-900);
+}
+
+/* the drop zone (antd Upload.Dragger): it takes the card's spare height, so the card has no empty block under it */
+.bu .bu-drop.ant-upload-wrapper {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 220px;
+}
+.bu .bu-drop.has-file.ant-upload-wrapper {
+  flex: 0 0 auto;
+  min-height: 0;
+}
+.bu .bu-drop.ant-upload-wrapper .ant-upload-drag {
+  flex: 1 1 auto;
+  height: auto;
+  border: 1.5px dashed var(--shell-line-300);
+  border-radius: 12px;
+  background: var(--shell-tint-50);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+.bu .bu-drop.ant-upload-wrapper .ant-upload-drag:not(.ant-upload-disabled):hover,
+.bu .bu-drop.ant-upload-wrapper .ant-upload-drag.ant-upload-drag-hover {
+  border-color: var(--shell-primary);
+  background: var(--shell-tint-100);
+}
+.bu .bu-drop.has-file .ant-upload-drag {
+  border-style: solid;
+  border-color: var(--shell-line-200);
+  background: var(--shell-surface);
+  cursor: default;
+}
+.bu .bu-drop .ant-upload-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  padding: 0;
+}
+.bu-drop-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 32px 16px;
+}
+.bu-drop-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--shell-surface);
+  color: var(--shell-primary);
+  box-shadow: 0 0 0 1px var(--shell-line-150), 0 0 0 7px var(--shell-tint-100);
+}
+.bu-drop-empty {
+  font-size: 13px;
+  color: var(--shell-text-500);
+}
+.bu-drop-hint {
+  font-size: 12px;
+  color: var(--shell-text-400);
+}
+.bu-drop-busy {
+  color: var(--shell-primary);
+  overflow-wrap: anywhere;
+}
+/* the chosen file */
+.bu-file {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  text-align: left;
+}
+.bu-file-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--shell-primary);
+}
+.bu-file-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.bu-file-text strong {
+  font-weight: 600;
+  color: var(--shell-text-900);
+  overflow-wrap: anywhere;
+}
+.bu-file-text span {
+  font-size: 12.5px;
+  color: var(--shell-text-500);
+}
+.bu-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+/* ---- what the file must hold ---- */
+.bu-lead {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--shell-text-900);
+}
+/* the column headers, in template order, with their Excel column letters */
+.bu-headers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+  counter-reset: bu-col;
+}
+.bu-headers li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 10px 5px 5px;
+  border: 1px solid var(--shell-line-150);
+  border-radius: 9px;
+  background: var(--shell-surface);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--shell-text-700);
+  counter-increment: bu-col;
+}
+.bu-headers li::before {
+  content: counter(bu-col, upper-alpha);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--shell-tint-200);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--shell-primary);
+}
+.bu-subhead {
+  margin: 18px 0 10px;
+  padding-top: 16px;
+  border-top: 1px solid var(--shell-line-100);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--shell-text-900);
+}
+.bu-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--shell-text-600);
+}
+.bu-list li {
+  position: relative;
+  padding-left: 14px;
+}
+.bu-list li::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--shell-line-300);
+}
+.bu-col {
+  font-weight: 600;
+  color: var(--shell-text-900);
+}
+/* the optional columns: the name on the left, what it accepts beside it */
+.bu-list.bu-defs {
+  gap: 10px;
+  margin-bottom: 20px;
+}
+.bu-defs li {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  column-gap: 12px;
+  padding-left: 0;
+}
+.bu-defs li::before {
+  display: none;
+}
+.bu-defs .bu-col::after {
+  content: ':';
+}
+@media (max-width: 575.98px) {
+  .bu-defs li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bu-value {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--shell-tint-100);
+  font-size: 12px;
+  color: var(--shell-text-700);
+}
+.bu-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: auto 0 0; /* sits at the bottom of the card */
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--shell-tint-50);
+  list-style: none;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--shell-text-600);
+}
+.bu-notes li {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.bu-notes svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--shell-primary);
+}
+
+/* ---- the success popup's counts (ImportSuccessModal; the popup renders outside the tab) ---- */
+.bu-result {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bu-result li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px 16px;
+  border: 1px solid var(--shell-line-150);
+  border-radius: 12px;
+  background: var(--shell-surface);
+  border-top: 3px solid var(--tone);
+}
+.bu-result li.is-created {
+  --tone: var(--tone-16a34a);
+}
+.bu-result li.is-updated {
+  --tone: var(--shell-primary);
+}
+.bu-result li.is-skipped {
+  --tone: var(--shell-line-300);
+}
+/* (more specific than the brand popup's 14px text rule) */
+.ant-modal.brand-modal .ant-modal-body .bu-result .bu-result-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--shell-text-500);
+}
+.ant-modal.brand-modal .ant-modal-body .bu-result .bu-result-n {
+  font-size: 28px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: var(--shell-text-900);
+}
+@media (max-width: 480px) {
+  .bu-result {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* the drop zone's place while a file is being imported */
+.bu-drop-static {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  border: 1.5px dashed var(--shell-line-300);
+  border-radius: 12px;
+  background: var(--shell-tint-50);
+}

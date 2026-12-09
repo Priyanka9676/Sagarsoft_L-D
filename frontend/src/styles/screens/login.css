@@ -1,0 +1,1022 @@
+/* Screen: Sign in (src/features/auth/LoginPage.tsx). */
+
+/* ---- Sign-in (split screen) ---- */
+.auth-shell {
+  display: flex;
+  min-height: 100vh;
+  overflow-wrap: anywhere; /* a long word (a name, an address) breaks onto the next line instead of running off */
+}
+.auth-left {
+  flex: 1 1 50%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 56px 64px;
+  background: var(--shell-primary);
+}
+.auth-left::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='111' viewBox='0 0 64 111'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.14)' stroke-width='1'%3E%3Cpath d='M32 0L64 18.5V55.5L32 74L0 55.5V18.5Z'/%3E%3Cpath d='M32 37L64 55.5V92.5L32 111L0 92.5V55.5Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 111px;
+}
+/* The brand's sign-in picture fills the whole panel; a wash of the brand colour over it keeps the white text readable. */
+.auth-left-picture {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  /* the whole picture at the panel's width in its own shape, centered, its top and bottom edges fading into the
+     brand colour (a wide banner is never cut or stretched; a picture taller than the panel fills it) */
+  object-fit: cover;
+  transform: translateY(-50%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+.auth-left.has-picture::before {
+  z-index: 1;
+  opacity: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 70%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 30%, transparent) 100%);
+}
+.auth-left-logo {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+}
+/* The logo, the same in both layouts: the brand's own as it is (transparent where its file is), or the Sagarsoft one.
+   A brand logo is uploaded at 600 x 160 and shown fitted into 240 x 64 (the same 15:4 shape). */
+.auth-brand-logo {
+  display: block;
+  width: auto;
+  max-width: min(240px, 100%);
+  height: 64px;
+  object-fit: contain;
+  object-position: left center;
+}
+.auth-default-logo {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: 72px;
+}
+.auth-hero-wrap {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+/* Headline, paragraph and feature points stay together in the middle of the panel, with only a small gap under the headline. */
+.auth-hero h2 {
+  color: #fff;
+  font-size: 2.4rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0 0 10px;
+}
+.auth-hero p {
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 1.05rem;
+  line-height: 1.5;
+  margin: 0;
+}
+/* The brand's small capitals above the headline (loginPage.eyebrow). */
+.auth-eyebrow {
+  margin-bottom: 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+}
+/* The brand's own logo sits on a white plate: it may be in any colour, the panel is the brand colour. */
+/* The brand's hero picture fills the whole left panel as its background; a brand-coloured scrim keeps the text readable. */
+.auth-hero-img {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.auth-left.has-hero-image::before {
+  display: none;
+}
+.auth-left.has-hero-image::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--shell-primary) 75%, transparent) 0%,
+    color-mix(in srgb, var(--shell-primary) 45%, transparent) 45%,
+    color-mix(in srgb, var(--shell-primary) 80%, transparent) 100%
+  );
+}
+/* Feature points: the bottom of the left panel (logo on top, headline and paragraph in the middle). */
+.auth-points {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 24px 0 8px;
+  list-style: none;
+}
+.auth-points li {
+  padding-left: 14px;
+  border-left: 3px solid color-mix(in srgb, var(--shell-on-primary) 60%, transparent);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.auth-points strong {
+  display: block;
+  color: #fff;
+  font-weight: 700;
+}
+.auth-badge {
+  position: relative;
+  z-index: 1;
+  width: fit-content;
+  max-width: 100%;
+  padding: 16px 32px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.auth-right {
+  flex: 1 1 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--shell-tint-200) 50%, var(--shell-page));
+  padding: 40px 24px;
+}
+.auth-right-inner {
+  width: 100%;
+  max-width: 380px;
+  text-align: center;
+}
+.auth-heading {
+  margin: 0 0 16px;
+  font-size: 20px;
+  line-height: 1.2;
+}
+.auth-subheading {
+  margin: -8px 0 16px;
+  font-size: 14px;
+  color: var(--shell-text-500);
+}
+.auth-card {
+  background: #fff;
+  border-radius: 20px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shell-text-900) 8%, transparent);
+  padding: 28px 26px;
+  border: 1px solid var(--shell-line-150);
+  text-align: left;
+}
+.auth-card .ant-form-item-label > label {
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--shell-text-900);
+}
+.btn-signin.ant-btn {
+  height: auto;
+  padding: 13px 14px;
+  margin-top: 6px;
+  border: none;
+  border-radius: 12px;
+  color: var(--shell-on-accent);
+  font-weight: 700;
+  font-size: 0.95rem;
+  background: var(--shell-accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--shell-accent) 35%, transparent);
+}
+/* The global primary-button rule (.ant-btn-primary:not(:disabled)...) is more specific than .btn-signin.ant-btn,
+   so the sign-in button repeats those selectors to take the brand colours instead of the default purple. */
+.btn-signin.ant-btn.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous),
+.btn-signin.ant-btn.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover {
+  background: var(--shell-accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--shell-accent) 35%, transparent);
+  color: var(--shell-on-accent);
+}
+.btn-signin.ant-btn.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover {
+  background: var(--shell-accent-hover);
+  color: var(--shell-on-accent-hover);
+}
+/* Inputs: the focus ring and hover border follow the brand too (antd's own token is the default purple). */
+.auth-card .ant-input:hover,
+.auth-card .ant-input-affix-wrapper:hover,
+.authb-card .ant-input:hover,
+.authb-card .ant-input-affix-wrapper:hover {
+  border-color: var(--shell-primary);
+}
+.auth-card .ant-input:focus,
+.auth-card .ant-input-focused,
+.auth-card .ant-input-affix-wrapper:focus,
+.auth-card .ant-input-affix-wrapper-focused,
+.authb-card .ant-input:focus,
+.authb-card .ant-input-focused,
+.authb-card .ant-input-affix-wrapper:focus,
+.authb-card .ant-input-affix-wrapper-focused {
+  border-color: var(--shell-primary);
+  box-shadow: 0 0 0 3px var(--shell-soft);
+}
+.auth-card .ant-input-password-icon:hover,
+.authb-card .ant-input-password-icon:hover {
+  color: var(--shell-primary);
+}
+.auth-help {
+  margin: 16px 0 0;
+  font-size: 0.85rem;
+  color: var(--shell-text-500);
+}
+.auth-help a {
+  color: var(--shell-primary);
+  font-weight: 600;
+}
+.auth-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--shell-text-500);
+}
+
+/* ---- Sign-in, bold layout (loginPage.template "bold") ----
+   A big condensed headline on the accent colour, numbered points and a cut-corner card. The Branding page's preview
+   (kavas_frontend BrandPreview.css, .bpb-*) draws the same page at a 1280px screen: keep the two in step. */
+.authb-shell {
+  --authb-ink: var(--shell-on-accent);
+  --authb-line: color-mix(in srgb, var(--shell-on-accent) 22%, transparent);
+  --authb-display: 'Barlow Condensed', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  --authb-pad: clamp(32px, 5.6vw, 72px);
+  display: flex;
+  min-height: 100vh;
+  font-family: 'Barlow', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.authb-panel {
+  position: relative;
+  display: flex;
+  flex: 0 0 52%;
+  flex-direction: column;
+  min-width: 0;
+  padding: 56px var(--authb-pad) 0;
+  overflow: hidden;
+  background: var(--shell-accent);
+  color: var(--authb-ink);
+}
+/* The sign-in picture fills the panel too, under the brand colour's wash with white text, as on the classic page. */
+.authb-picture {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: auto;
+  max-height: 100%;
+  /* the whole picture at the panel's width in its own shape, centered, its top and bottom edges fading into the
+     brand colour (a wide banner is never cut or stretched; a picture taller than the panel fills it) */
+  object-fit: cover;
+  transform: translateY(-50%);
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0%, #000 18%, #000 82%, transparent 100%);
+}
+.authb-panel.has-picture {
+  --authb-ink: #fff;
+  --authb-line: rgba(255, 255, 255, 0.24);
+}
+.authb-panel.has-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 70%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 30%, transparent) 100%);
+}
+.authb-panel.has-picture > :not(.authb-picture) {
+  position: relative;
+  z-index: 2;
+}
+.authb-logo {
+  align-self: flex-start;
+}
+.authb-body {
+  flex: 1 1 auto;
+  padding: 48px 0 40px;
+}
+.authb-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 30px;
+  font-family: var(--authb-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.authb-eyebrow::before {
+  content: '';
+  flex: 0 0 40px;
+  height: 3px;
+  background: currentColor;
+}
+.authb-headline {
+  max-width: 640px;
+  margin: 0 0 30px;
+  font-family: var(--authb-display);
+  font-size: clamp(48px, 5.6vw, 72px);
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+  color: inherit;
+}
+.authb-tagline {
+  max-width: 380px;
+  margin: 0 0 44px;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.authb-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  max-width: 680px;
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--authb-ink);
+  list-style: none;
+}
+.authb-points li {
+  display: flex;
+  gap: 18px;
+  padding: 18px 0 16px;
+  border-bottom: 1px solid var(--authb-line);
+}
+.authb-num {
+  flex-shrink: 0;
+  white-space: nowrap; /* "01" stays whole */
+  font-family: var(--authb-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+}
+.authb-points strong {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--authb-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.authb-points span span {
+  display: block;
+  font-size: 15px;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+.authb-ruler {
+  flex-shrink: 0;
+  height: 26px;
+  margin: 0 calc(-1 * var(--authb-pad));
+  background:
+    repeating-linear-gradient(90deg, var(--authb-ink) 0 2px, transparent 2px 80px) left bottom / 100% 24px no-repeat,
+    repeating-linear-gradient(90deg, var(--authb-ink) 0 1px, transparent 1px 16px) left bottom / 100% 11px no-repeat;
+  background-position-x: 2px;
+}
+.authb-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 0 26px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.authb-foot span {
+  max-width: 300px;
+}
+.authb-foot img {
+  flex-shrink: 0;
+  height: 32px;
+  padding-left: 16px;
+  border-left: 1px solid var(--authb-line);
+}
+.authb-side {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 40px 24px;
+  background: var(--shell-secondary, var(--shell-page));
+}
+/* The card's 1px border is the outer layer showing round the inner one: clip-path cuts both corners the same. */
+.authb-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 1px;
+  background: #d9d5cd;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+}
+.authb-card-inner {
+  position: relative;
+  padding: 44px 40px 34px;
+  background: #fff;
+  clip-path: polygon(0 0, calc(100% - 27.6px) 0, 100% 27.6px, 100% 100%, 0 100%);
+}
+.authb-card-inner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 5px;
+  background: var(--shell-accent);
+}
+.authb-title {
+  margin: 0 0 24px;
+  font-family: var(--authb-display);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--shell-text-900);
+}
+.authb-title:has(+ .authb-sub) {
+  margin-bottom: 8px;
+}
+.authb-sub {
+  margin: 0 0 28px;
+  font-size: 16px;
+  color: var(--shell-text-600);
+}
+.authb-card .ant-form-item-label > label {
+  font-family: var(--authb-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--shell-text-900);
+}
+.authb-card .ant-input,
+.authb-card .ant-input-affix-wrapper {
+  height: 52px;
+  padding: 0 14px;
+  border-color: #c9c4bb;
+  border-radius: 2px;
+  font-size: 16px;
+}
+.authb-card .ant-input-affix-wrapper > input.ant-input {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.authb-card .btn-signin.ant-btn {
+  gap: 12px;
+  height: 56px;
+  padding: 0 14px;
+  margin-top: 4px;
+  border-radius: 2px;
+  font-family: var(--authb-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.authb-card .btn-signin.ant-btn.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous),
+.authb-card .btn-signin.ant-btn.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover {
+  box-shadow: none;
+}
+.authb-help {
+  margin: 26px 0 0;
+  padding-top: 26px;
+  border-top: 1px solid #e6e2da;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--shell-text-500);
+}
+.authb-help a {
+  color: var(--shell-primary);
+  font-weight: 600;
+}
+.authb-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--shell-text-500);
+}
+.authb-legal img {
+  height: 14px;
+}
+.authb-legal span {
+  opacity: 0.5;
+}
+
+/* ---- Where the picture, the logo and the card go: the same in both layouts (loginPage pictureFill, logoPosition,
+   cardPosition). The Branding page's preview (kavas_frontend BrandPreview.css) draws them the same way. ---- */
+.auth-shell,
+.authb-shell {
+  position: relative;
+}
+/* the picture behind the whole page */
+.auth-page-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* the card on the left: the brand panel moves to the right */
+.auth-shell.is-card-left,
+.authb-shell.is-card-left {
+  flex-direction: row-reverse;
+}
+/* the logo at the left, middle or right of the top of the brand panel */
+.is-logo-center > .auth-left > .auth-left-logo,
+.is-logo-center > .authb-panel > .authb-logo {
+  align-self: center;
+}
+.is-logo-right > .auth-left > .auth-left-logo,
+.is-logo-right > .authb-panel > .authb-logo {
+  align-self: flex-end;
+}
+/* the picture behind the whole page: the panel keeps its brand-colour wash, the card side a light see-through tint */
+.is-picture-page > .auth-left,
+.is-picture-page > .authb-panel {
+  z-index: 1;
+  background: transparent;
+}
+.is-picture-page > .auth-right {
+  z-index: 1;
+  background: color-mix(in srgb, color-mix(in srgb, var(--shell-tint-200) 50%, var(--shell-page)) 74%, transparent);
+}
+.is-picture-page > .authb-side {
+  position: relative;
+  z-index: 1;
+  background: color-mix(in srgb, var(--shell-secondary, var(--shell-page)) 74%, transparent);
+}
+
+/* ---- Sign-in on a full-page background (.authc): shared by the glass layout (template "centered") and the classic
+   layout's centred card. The logo on top, then the headline, the paragraph and the card or panel in the middle. The
+   Branding page's preview (kavas_frontend BrandPreview.css, .bpc-*) draws the same pages: keep the two in step. ---- */
+.authc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  color: #fff;
+  background:
+    radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, var(--shell-accent) 32%, transparent) 0%, transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, rgba(0, 0, 0, 0.32) 0%, transparent 60%),
+    var(--shell-primary);
+}
+/* the brand colour's hexagon pattern, or the wash over the picture */
+.authc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='111' viewBox='0 0 64 111'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.14)' stroke-width='1'%3E%3Cpath d='M32 0L64 18.5V55.5L32 74L0 55.5V18.5Z'/%3E%3Cpath d='M32 37L64 55.5V92.5L32 111L0 92.5V55.5Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 111px;
+}
+.authc.has-picture::before {
+  opacity: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 72%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 40%, transparent) 100%);
+}
+.authc-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* the page's content sits above the picture and its wash; the sign-in splash keeps its own fixed, full-window place */
+.authc > :not(.authc-picture, .splash) {
+  position: relative;
+  z-index: 2;
+}
+.authc-top {
+  display: flex;
+  flex-shrink: 0;
+  padding: 36px clamp(24px, 4.4vw, 56px) 0;
+}
+.authc.is-logo-center .authc-top {
+  justify-content: center;
+}
+.authc.is-logo-right .authc-top {
+  justify-content: flex-end;
+}
+.authc-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 24px 28px;
+  text-align: center;
+}
+.authc-eyebrow {
+  display: inline-flex;
+  margin-bottom: 16px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.authc-headline {
+  max-width: 720px;
+  margin: 0 0 12px;
+  font-size: clamp(1.75rem, 3vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.authc-tagline {
+  max-width: 620px;
+  margin: 0 0 26px;
+  font-size: 0.97rem;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.86);
+}
+.authc-title {
+  margin: 0 0 18px;
+  font-size: 20px;
+  line-height: 1.25;
+  text-align: center;
+}
+.authc-title:has(+ .authc-sub) {
+  margin-bottom: 4px;
+}
+.authc-sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--shell-text-500);
+}
+.authc-help {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--shell-line-150);
+  font-size: 0.85rem;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--shell-text-500);
+}
+.authc-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 720px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.authc-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.authc-support {
+  margin: 16px 0 0;
+  font-size: 0.85rem;
+  color: rgba(255, 255, 255, 0.82);
+}
+.authc-support a {
+  font-weight: 700;
+  color: #fff;
+}
+.authc-footer {
+  flex-shrink: 0;
+  padding: 0 0 18px;
+  font-size: 0.75rem;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+/* ---- Glass layout (template "centered"): the headline and the form together on see-through dark glass (preview: .bpc-glass) ---- */
+.authc-glass {
+  width: 100%;
+  max-width: 460px;
+  padding: 32px 32px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%), rgba(14, 10, 24, 0.5);
+  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.authc-glass .authc-headline {
+  font-size: clamp(1.5rem, 2.4vw, 1.75rem);
+}
+.authc-glass .authc-tagline {
+  margin-bottom: 22px;
+  font-size: 0.85rem;
+}
+.authc-glass-form {
+  text-align: left;
+}
+.authc-glass .ant-form-item-label > label {
+  color: rgba(255, 255, 255, 0.86);
+}
+.authc-glass .ant-input,
+.authc-glass .ant-input-affix-wrapper {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.authc-glass .ant-input-affix-wrapper > input.ant-input {
+  background: transparent;
+}
+.authc-glass .ant-input::placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+.authc-glass .ant-input:hover,
+.authc-glass .ant-input-affix-wrapper:hover,
+.authc-glass .ant-input:focus,
+.authc-glass .ant-input-focused,
+.authc-glass .ant-input-affix-wrapper-focused {
+  border-color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+}
+.authc-glass .ant-input-password-icon,
+.authc-glass .ant-input-password-icon:hover {
+  color: rgba(255, 255, 255, 0.85);
+}
+.authc-glass .authc-help {
+  border-top-color: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* the glass panel's own small title over the form */
+.authc-glass-form {
+  padding-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.authc-glass .authc-title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  color: #fff;
+}
+.authc-glass .authc-title:has(+ .authc-sub) {
+  margin-bottom: 4px;
+}
+.authc-glass .authc-sub {
+  margin-bottom: 14px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* the glass panel, its chips and its support line sit together in the middle */
+.authc-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 460px;
+}
+@media (max-width: 860px) {
+  .authc .authc-main {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .authc-glass {
+    padding: 28px 22px 22px;
+  }
+}
+
+/* ---- Classic layout, card in the centre (.authc page): the white login card ---- */
+.auth-card.authc-card {
+  width: 100%;
+  max-width: 420px;
+  border: 0;
+  box-shadow: 0 30px 60px -22px rgba(0, 0, 0, 0.5);
+  color: var(--shell-text-900);
+}
+
+/* ---- Bold layout, card in the centre: the logo on top, the condensed headline and the paragraph, the cut-corner card,
+   the numbered points in a row under it, on the accent colour (or the picture under the brand colour). The Branding
+   page's preview (kavas_frontend BrandPreview.css, .bpbc-*) draws the same page. ---- */
+.authbc {
+  --authb-ink: var(--shell-on-accent);
+  --authb-line: color-mix(in srgb, var(--shell-on-accent) 22%, transparent);
+  --authb-display: 'Barlow Condensed', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-family: 'Barlow', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  color: var(--authb-ink);
+  background: var(--shell-accent);
+}
+.authbc.has-picture {
+  --authb-ink: #fff;
+  --authb-line: rgba(255, 255, 255, 0.24);
+}
+.authbc-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.authbc.has-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 72%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 40%, transparent) 100%);
+}
+.authbc > :not(.authbc-picture, .splash) {
+  position: relative;
+  z-index: 2;
+}
+.authbc-top {
+  display: flex;
+  flex-shrink: 0;
+  padding: 36px clamp(24px, 5vw, 64px) 0;
+}
+.authbc.is-logo-center .authbc-top {
+  justify-content: center;
+}
+.authbc.is-logo-right .authbc-top {
+  justify-content: flex-end;
+}
+.authbc-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 24px 24px;
+  text-align: center;
+}
+.authbc-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-family: var(--authb-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.authbc-eyebrow::before,
+.authbc-eyebrow::after {
+  content: '';
+  flex: 0 0 34px;
+  height: 3px;
+  background: currentColor;
+}
+.authbc-headline {
+  max-width: 900px;
+  margin: 0 0 14px;
+  font-family: var(--authb-display);
+  font-size: clamp(2.4rem, 4.4vw, 3.5rem);
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: inherit;
+}
+.authbc-tagline {
+  max-width: 680px;
+  margin: 0 0 24px;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.authbc .authb-card {
+  text-align: left;
+}
+.authbc .authb-card-inner {
+  padding: 32px 32px 26px;
+}
+.authbc-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 36px;
+  max-width: 900px;
+  margin: 24px 0 0;
+  padding: 16px 0 0;
+  border-top: 2px solid var(--authb-ink);
+  list-style: none;
+  text-align: left;
+}
+.authbc-points li {
+  display: flex;
+  gap: 10px;
+  max-width: 200px;
+}
+.authbc-points strong {
+  display: block;
+  font-family: var(--authb-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.authbc-points span span {
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+.authbc .authbc-ruler {
+  margin: 0;
+}
+.authbc-foot {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 22px;
+  padding: 14px 24px 18px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.authbc-legal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.8;
+}
+.authbc-legal img {
+  height: 14px;
+}
+.authbc-legal span {
+  opacity: 0.5;
+}
+
+@media (max-width: 1100px) {
+  .authb-points {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  .auth-left,
+  .authb-panel {
+    display: none;
+  }
+  .auth-right {
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .authb-card-inner {
+    padding: 32px 24px 28px;
+  }
+}

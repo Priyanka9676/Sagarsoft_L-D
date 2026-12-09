@@ -1,0 +1,78 @@
+/* Dropdown panels: select lists, menus and popovers, everywhere in the app. */
+
+/* Dropdown panels (select lists, menus, popovers): 14px radius, lilac border, purple-tinted shadow. */
+.ant-select-dropdown,
+.ant-dropdown-menu {
+  border: 1px solid var(--shell-line-100);
+  border-radius: 14px;
+  box-shadow: 0 14px 32px color-mix(in srgb, var(--shell-side-dark) 16%, transparent);
+}
+.ant-select-dropdown {
+  padding: 6px;
+}
+.ant-select-item {
+  display: flex;
+  align-items: center;
+  margin: 1px 0;
+  padding: 8px 12px;
+  min-height: 38px;
+  border-radius: 9px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--shell-text-900);
+}
+.ant-select-item-option-state {
+  color: var(--shell-primary);
+}
+/* the open field keeps showing its value in normal text (antd greys it out) */
+.ant-select-open .ant-select-selection-item,
+.ant-select-open .ant-select-content,
+.ant-select-open .ant-select-content-value,
+.ant-select-open .ant-select-selection-placeholder {
+  color: var(--shell-text-900) !important;
+  opacity: 1 !important;
+}
+/* menu-style dropdowns (profile menu, ...) share the row height and corners */
+.ant-dropdown .ant-dropdown-menu {
+  padding: 6px;
+}
+.ant-dropdown .ant-dropdown-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 9px;
+  font-size: 14px;
+}
+.ant-dropdown .ant-dropdown-menu-item:hover {
+  background: var(--shell-tint-100);
+}
+.ant-dropdown .ant-dropdown-menu-item-selected {
+  background: var(--shell-tint-200);
+  color: var(--shell-primary);
+  font-weight: 600;
+}
+.ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background: var(--shell-tint-100);
+}
+.ant-select-item-option-selected:not(.ant-select-item-option-disabled) {
+  background: var(--shell-tint-200);
+  color: var(--shell-primary);
+  font-weight: 600;
+}
+/* antd paints the chosen row (and the chosen row under the cursor) with its own colours; !important keeps ours */
+.ant-select-dropdown .ant-select-item-option-selected:not(.ant-select-item-option-disabled),
+.ant-select-dropdown .ant-select-item-option-selected.ant-select-item-option-active:not(.ant-select-item-option-disabled) {
+  background: var(--shell-tint-200) !important;
+  color: var(--shell-primary) !important;
+  font-weight: 600 !important;
+}
+.ant-select-dropdown .ant-select-item-option-active:not(.ant-select-item-option-selected):not(.ant-select-item-option-disabled) {
+  background: var(--shell-tint-100) !important;
+}
+.ant-popover .ant-popover-inner {
+  border-radius: 14px;
+  border: 1px solid var(--shell-line-100);
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--shell-shade) 18%, transparent);
+}

@@ -1,0 +1,160 @@
+/* Screen: Dashboard - "Quick access" cards and the pending-items card. Scoped to .lms-dashboard. */
+
+/* Dashboard: the source LMS's welcome page - "Quick access" cards and the pending-items card.
+   Scoped to .lms-dashboard. */
+
+.lms-dashboard .rp-card {
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-150, var(--card-border));
+  border-radius: 14px;
+  padding: 18px;
+  box-shadow: var(--card-elevation);
+}
+.lms-dashboard .section-title-mini {
+  color: var(--shell-primary, var(--brand-primary));
+  font-weight: 700;
+  font-size: 0.95rem;
+  margin: 4px 0 12px;
+}
+.lms-dashboard .qa-link {
+  display: block;
+  height: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+.lms-dashboard .qa-card {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  text-align: center;
+  padding: 20px 14px;
+  transition:
+    box-shadow 0.15s,
+    transform 0.15s;
+}
+.lms-dashboard .qa-link:hover .qa-card,
+.lms-dashboard .qa-link:focus-visible .qa-card {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px var(--shell-soft);
+}
+.lms-dashboard .qa-card .qa-title {
+  font-weight: 700;
+  font-size: 0.85rem;
+  color: var(--tb-title);
+}
+.lms-dashboard .qa-card .qa-sub {
+  color: var(--tb-sub);
+  font-size: 0.85rem;
+}
+.lms-dashboard .qa-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--shell-soft);
+  color: var(--shell-primary, var(--brand-primary));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0 0 10px;
+}
+.lms-dashboard .pending-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 8px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--card-border);
+}
+.lms-dashboard .pending-head h6 {
+  margin: 0;
+  color: var(--shell-primary, var(--brand-primary));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lms-dashboard .pending-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--card-border);
+}
+.lms-dashboard .pending-row:last-child {
+  border-bottom: 0;
+}
+.lms-dashboard .btn-brand {
+  background: var(--shell-accent);
+  border-color: transparent;
+  color: var(--shell-on-accent);
+  font-weight: 600;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px var(--shell-glow);
+}
+.lms-dashboard .btn-brand:hover,
+.lms-dashboard .btn-brand:focus {
+  background: var(--shell-accent-hover);
+  border-color: transparent;
+  color: var(--shell-on-accent-hover);
+}
+
+.lms-dashboard .badge-mandatory {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(245, 158, 11, 0.12);
+  color: var(--tone-b45309);
+  border-radius: 999px;
+  padding: 3px 10px 3px 8px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.lms-dashboard .badge-mandatory::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone-f59e0b);
+  flex-shrink: 0;
+}
+
+/* Polish: the platform's card, type sizes and button (the same sizes as its stat cards and popups). */
+.lms-dashboard .rp-card { padding: 16px 20px; border: 1px solid var(--shell-line-150); border-radius: 12px; box-shadow: 0 1px 3px color-mix(in srgb, var(--shell-shade) 5%, transparent); }
+.lms-dashboard .section-title-mini { margin: 0 0 12px; color: var(--shell-text-900); font-size: 15px; font-weight: 700; letter-spacing: -0.005em; }
+.lms-dashboard .qa-card { padding: 20px 14px; transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
+.lms-dashboard .qa-link:hover .qa-card, .lms-dashboard .qa-link:focus-visible .qa-card { transform: translateY(-3px); border-color: var(--shell-line-300); box-shadow: 0 14px 28px -12px var(--shell-glow); }
+.lms-dashboard .qa-icon { width: 46px; height: 46px; margin-bottom: 12px; background: var(--shell-soft); transition: background 180ms ease, color 180ms ease; }
+.lms-dashboard .qa-link:hover .qa-icon { background: var(--shell-primary); color: var(--shell-on-primary); }
+.lms-dashboard .qa-card .qa-title { margin-bottom: 2px; color: var(--shell-text-900); font-size: 14px; font-weight: 600; line-height: 20px; }
+.lms-dashboard .qa-card .qa-sub { color: var(--shell-text-400); font-size: 12px; line-height: 17px; }
+.lms-dashboard .pending-head { padding-bottom: 12px; margin-bottom: 4px; border-bottom-color: var(--shell-line-150); }
+.lms-dashboard .pending-head h6 { gap: 10px; color: var(--shell-text-900); font-size: 15px; font-weight: 700; line-height: 22px; }
+.lms-dashboard .pending-icon { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; color: var(--shell-primary); background: var(--shell-soft); }
+.lms-dashboard .pending-row { padding: 12px 0; border-bottom-color: var(--shell-line-150); }
+.lms-dashboard .pending-name { color: var(--shell-text-900); font-size: 14px; font-weight: 600; line-height: 20px; }
+.lms-dashboard .pending-sub { margin-top: 2px; color: var(--shell-text-500); font-size: 12px; line-height: 17px; }
+.lms-dashboard .btn-brand, .lms-dashboard .btn-brand:hover, .lms-dashboard .btn-brand:focus { display: inline-flex; align-items: center; height: 32px; padding: 0 14px; font-size: 13px; font-weight: 600; white-space: nowrap; border-radius: 8px; background: var(--shell-accent); color: var(--shell-on-accent); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--shell-accent) 35%, transparent); }
+.lms-dashboard .btn-brand:hover, .lms-dashboard .btn-brand:focus { background: var(--shell-accent-hover); color: var(--shell-on-accent-hover); }
+.lms-dashboard .badge-mandatory { gap: 6px; padding: 3px 10px; color: var(--tone-a96a09); background: var(--tone-fff6e5); font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.lms-dashboard .badge-mandatory::before { background: currentColor; }
+
+/* The quick access card: a stat card's layout (icon beside the text), each area in its own tone. */
+.lms-dashboard .qa-card { flex-direction: row; align-items: center; gap: 14px; padding: 18px 20px; text-align: left; }
+.lms-dashboard .qa-icon { flex-shrink: 0; margin: 0; }
+.lms-dashboard .qa-text { flex: 1 1 auto; min-width: 0; }
+.lms-dashboard .qa-arrow { flex-shrink: 0; color: var(--shell-text-300); transition: transform 180ms ease, color 180ms ease; }
+.lms-dashboard .qa-link:hover .qa-arrow, .lms-dashboard .qa-link:focus-visible .qa-arrow { color: var(--shell-primary); transform: translateX(3px); }
+.lms-dashboard .qa-card.is-purple .qa-icon { color: var(--shell-primary); background: var(--shell-soft); }
+.lms-dashboard .qa-card.is-blue .qa-icon { color: var(--tone-2563eb); background: rgba(37, 99, 235, 0.082); }
+.lms-dashboard .qa-card.is-green .qa-icon { color: var(--tone-16a34a); background: rgba(22, 163, 74, 0.082); }
+.lms-dashboard .qa-card.is-amber .qa-icon { color: var(--tone-d97706); background: rgba(217, 119, 6, 0.082); }
+.lms-dashboard .qa-card.is-pink .qa-icon { color: var(--tone-c026d3); background: rgba(192, 38, 211, 0.082); }
+.lms-dashboard .qa-card.is-slate .qa-icon { color: var(--tone-6b7280); background: rgba(107, 114, 128, 0.082); }
+.lms-dashboard .qa-link:hover .qa-card .qa-icon { color: var(--shell-on-primary); background: var(--shell-primary); }
+.lms-dashboard .pending-row { gap: 16px; }
+.lms-dashboard .pending-row .course-row-cover { width: 72px; }

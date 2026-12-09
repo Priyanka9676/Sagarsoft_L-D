@@ -1,0 +1,24 @@
+/* Buttons: the primary (brand colour) and default/danger button look, everywhere in the app. */
+
+/* Primary buttons: the solid accent colour (the brand colour when the brand has no accent), flat. */
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous) {
+  background: var(--shell-accent);
+  color: var(--shell-on-accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+.ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover {
+  background: var(--shell-accent-hover);
+  color: var(--shell-on-accent-hover);
+}
+/* antd keeps a solid primary button's hover text colour equal to its normal one; with its own accent the brand's
+   differs (yellow on black for NTE), so its button variables are set here too. */
+.ant-btn.ant-btn-color-primary.ant-btn-variant-solid {
+  --ant-btn-text-color: var(--shell-on-accent);
+  --ant-btn-text-color-hover: var(--shell-on-accent-hover);
+  --ant-btn-text-color-active: var(--shell-on-accent-hover);
+}
+.ant-btn-default,
+.ant-btn-dangerous {
+  font-weight: 600;
+}

@@ -1,0 +1,50 @@
+/* Confirmation popups (ConfirmModal / confirmDialog / .kv-confirm). */
+
+/* Confirmations (ConfirmModal): compact, rounder, danger red from the reference. */
+.ant-modal.lms-confirm .ant-modal-container,
+.ant-modal.lms-confirm .ant-modal-content {
+  border-radius: 20px;
+}
+.ant-modal.lms-confirm .ant-modal-header {
+  border-bottom: 0;
+  padding: 24px 32px 0;
+}
+.ant-modal.lms-confirm .ant-modal-title {
+  font-size: 20px;
+}
+.ant-modal.lms-confirm .ant-modal-body {
+  padding: 12px 32px 20px;
+  color: var(--tone-727587);
+}
+.ant-modal.lms-confirm .ant-modal-footer {
+  background: var(--shell-surface);
+  border-top: 0;
+  padding: 0 32px 28px;
+}
+.ant-modal.lms-confirm .ant-btn-dangerous.ant-btn-primary {
+  background: var(--tone-d9374a);
+  border-color: var(--tone-d9374a);
+  box-shadow: none;
+}
+@media (max-width: 575px) {
+  .ant-modal {
+    margin: 8px auto;
+    max-width: calc(100vw - 16px);
+  }
+}
+
+/* ---- Confirmation popups (confirmDialog / .kv-confirm): the platform's look. Declared here, after the generic
+   `.ant-modal ...` popup rules above, so those can't reset its padding, body or close button. ---- */
+.ant-modal.kv-confirm .ant-modal-container, .ant-modal.kv-confirm .ant-modal-content { padding: 24px 32px 32px; border-radius: 20px; box-shadow: 0 20px 50px color-mix(in srgb, var(--shell-shade) 18%, transparent); overflow: visible; }
+.ant-modal.kv-confirm .ant-modal-body { padding: 0; max-height: none; overflow: visible; }
+.ant-modal.kv-confirm .ant-modal-confirm-title { font-size: 24px !important; font-weight: 700 !important; line-height: 1.3 !important; color: var(--shell-text-900) !important; }
+.ant-modal.kv-confirm .ant-modal-confirm-content, .ant-modal.kv-confirm .ant-modal-confirm-content * { margin-top: 0; font-size: 16px !important; font-weight: 400 !important; line-height: 1.5 !important; color: var(--tone-727587) !important; }
+.ant-modal.kv-confirm .ant-modal-confirm-content { margin-top: 20px; }
+.ant-modal.kv-confirm .ant-modal-confirm-body-wrapper .ant-modal-confirm-body { display: block; }
+.ant-modal.kv-confirm .ant-modal-confirm-btns { margin-top: 24px; display: flex; justify-content: flex-end; gap: 10px; }
+.ant-modal.kv-confirm .ant-modal-confirm-btns .ant-btn { height: 40px; padding: 0 20px; font-size: 14px; font-weight: 600; border-radius: 10px; margin: 0; }
+.ant-modal.kv-confirm .ant-modal-confirm-btns .ant-btn-default { color: var(--shell-text-900); border-color: var(--shell-line-150); background: var(--shell-surface); box-shadow: none; }
+.ant-modal.kv-confirm .ant-modal-confirm-btns .ant-btn-dangerous.ant-btn-primary { background: var(--tone-d9374a); border-color: var(--tone-d9374a); box-shadow: none; }
+.ant-modal.kv-confirm .ant-modal-close { top: 28px; inset-inline-end: 28px; width: 32px; height: 32px; color: var(--shell-text-700); border-radius: 6px; }
+
+.ant-modal.kv-confirm .ant-modal-confirm-btns .ant-btn + .ant-btn { margin-inline-start: 8px; }

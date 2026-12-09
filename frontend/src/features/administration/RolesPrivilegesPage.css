@@ -1,0 +1,155 @@
+/* Roles & Privileges matrix: the card fills the screen and scrolls inside, so the role names, the section name, the
+   privilege name and the buttons all stay in view on a long list. Kept quiet on purpose: what repeats on every row has
+   no fill, icon or divider of its own, so the one solid colour on the card is a Save that is ready. */
+
+.rp-matrix {
+  --rp-head-h: 48px;
+  --rp-name-w: 320px;
+  --rp-role-w: 170px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 96px);
+  min-height: 320px;
+  background: var(--shell-surface);
+  border: 1px solid var(--shell-line-100);
+  border-radius: 14px;
+  overflow: hidden;
+}
+.rp-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; }
+
+.rp-table {
+  width: 100%;
+  min-width: calc(var(--rp-name-w) + var(--rp-roles) * var(--rp-role-w));
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13.5px;
+  color: var(--shell-text-700);
+}
+.rp-table th, .rp-table td { padding: 0; }
+.rp-col-name { width: var(--rp-name-w); }
+
+/* Role names */
+.rp-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--rp-head-h);
+  padding: 0 12px;
+  background: var(--shell-surface);
+  border-bottom: 1px solid var(--shell-line-100);
+  color: var(--shell-text-900);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+.rp-table thead th.rp-name { z-index: 4; padding-inline: 20px; text-align: left; }
+.rp-role { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; }
+.rp-role-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rp-role .ant-tag { flex-shrink: 0; margin: 0; padding-inline: 6px; font-size: 10.5px; line-height: 16px; }
+
+/* Module sections: separated by the space above them, not by a band */
+.rp-table tbody th.rp-section {
+  position: sticky;
+  top: var(--rp-head-h);
+  z-index: 2;
+  height: 44px;
+  padding: 0 0 7px;
+  background: var(--shell-surface);
+  border-bottom: 1px solid var(--shell-line-100);
+  color: var(--shell-text-500);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  text-align: left;
+  text-transform: uppercase;
+  vertical-align: bottom;
+}
+.rp-section-label {
+  position: sticky;
+  left: 20px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-inline: 20px;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: color 120ms ease;
+}
+.rp-section-label:hover { color: var(--shell-primary); }
+.rp-section-label:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: 2px; }
+.rp-chevron { color: var(--shell-text-300); transition: transform 160ms ease, color 120ms ease; }
+.rp-section-label:hover .rp-chevron { color: var(--shell-primary); }
+.rp-chevron.is-closed { transform: rotate(-90deg); }
+
+/* Privilege rows */
+.rp-table tbody td {
+  height: 42px;
+  background: var(--shell-surface);
+  border-bottom: 1px solid var(--shell-line-100);
+  transition: background 120ms ease;
+}
+.rp-table tbody tr:hover > td { background: var(--shell-tint-50); }
+.rp-table tbody td.rp-name { padding: 7px 20px; line-height: 20px; overflow-wrap: anywhere; }
+.rp-table .rp-name { position: sticky; left: 0; z-index: 1; }
+.rp-table td.rp-check { text-align: center; }
+
+/* Checkboxes: a soft tile with a purple tick instead of a solid block, since most of the grid is ticked. The padding
+   gives the pointer more to hit; an unsaved change shows as a small amber patch behind just that box. */
+.rp-cell { position: relative; display: inline-flex; align-items: center; border-radius: 10px; transition: background 120ms ease; }
+.rp-check.is-changed .rp-cell { background: var(--tone-ffefd1); }
+.rp-cell .ant-checkbox-wrapper { margin: 0; padding: 7px; }
+.rp-cell .ant-checkbox {
+  width: 18px;
+  height: 18px;
+  border: 1.5px solid var(--shell-line-300);
+  border-radius: 5px;
+  background: var(--shell-surface);
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.rp-cell .ant-checkbox::after { top: 7px; inset-inline-start: 4px; width: 6px; height: 10px; }
+.rp-cell .ant-checkbox-wrapper:hover .ant-checkbox:not(.ant-checkbox-disabled) { border-color: var(--shell-primary-light); }
+.rp-cell .ant-checkbox.ant-checkbox-checked,
+.rp-cell .ant-checkbox-wrapper:hover .ant-checkbox-checked:not(.ant-checkbox-disabled) {
+  background: var(--shell-tint-200);
+  border-color: var(--shell-line-100);
+}
+.rp-cell .ant-checkbox-wrapper:hover .ant-checkbox-checked:not(.ant-checkbox-disabled) { background: var(--shell-tint-300); border-color: var(--shell-line-200); }
+.rp-cell .ant-checkbox.ant-checkbox-checked::after { border-color: var(--shell-primary); }
+.rp-cell .ant-checkbox:has(.ant-checkbox-input:focus-visible) { outline: 2px solid var(--shell-primary-soft); outline-offset: 2px; }
+/* Locked for the admin role: on, but grey rather than purple, with a lock saying why it will not move */
+.rp-cell .ant-checkbox.ant-checkbox-disabled { background: var(--shell-tint-100); border-color: var(--shell-line-100); }
+.rp-cell .ant-checkbox.ant-checkbox-disabled::after { border-color: var(--shell-text-400); }
+.rp-lock { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); color: var(--shell-text-300); }
+
+/* Save / Reset row */
+.rp-table tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  padding: 8px;
+  background: var(--shell-surface);
+  border-top: 1px solid var(--shell-line-100);
+}
+.rp-table tfoot td.rp-name { z-index: 4; }
+.rp-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px; min-height: 30px; }
+.rp-actions .ant-btn { height: 30px; padding-inline: 10px; font-size: 12.5px; font-weight: 500; border-radius: 8px; box-shadow: none; }
+.rp-actions .ant-btn-primary { font-weight: 600; background: var(--shell-accent); color: var(--shell-on-accent); border-color: transparent; }
+.rp-actions .ant-btn-primary:hover { background: var(--shell-accent-hover); color: var(--shell-on-accent-hover); }
+.rp-actions .ant-btn-text { color: var(--shell-text-500); }
+.rp-actions .ant-btn-text:hover { color: var(--shell-primary) !important; background: var(--shell-tint-100) !important; }
+
+@media (max-width: 767.98px) {
+  .rp-matrix { --rp-name-w: 170px; --rp-role-w: 130px; max-height: calc(100vh - 84px); }
+  .rp-table thead th.rp-name, .rp-table tbody td.rp-name { padding-inline: 12px; }
+  .rp-section-label { left: 12px; margin-inline: 12px; }
+  .rp-actions .ant-btn { padding-inline: 8px; font-size: 12px; }
+}
+@media (prefers-reduced-motion: reduce) { .rp-table tbody td, .rp-chevron, .rp-section-label, .rp-cell, .rp-cell .ant-checkbox { transition: none; } }

@@ -1,0 +1,223 @@
+/* Deactivate / Re-Activate course popup (CourseStatusModal). */
+
+/* Deactivate / Re-Activate course modal (CourseStatusModal): an impact rail on the left, details on the right.
+   Kanvas palette: purple #5c2d91, lilac borders #ede8f5, text #1a1228 / #7b6b94 / #9b87b5. Every rule is scoped under
+   .ant-modal .ant-modal-body so the generic popup type scale (".ant-modal:not(.kv-confirm) .ant-modal-body span
+   { font-size: 14px }") doesn't flatten it. `.is-off` = deactivating (red accents), `.is-on` = re-activating (green). */
+.ant-modal .ant-modal-body .csm {
+  --csm-accent: var(--tone-dc2626); --csm-accent-soft: rgba(220, 38, 38, .08);
+  display: grid; grid-template-columns: 272px minmax(0, 1fr);
+  margin: -24px; color: var(--shell-text-900);
+}
+.ant-modal .ant-modal-body .csm.is-on { --csm-accent: var(--tone-16a34a); --csm-accent-soft: rgba(22, 163, 74, .09); }
+
+/* ---- rail ---- */
+.ant-modal .ant-modal-body .csm .csm-rail {
+  display: flex; flex-direction: column; gap: 14px; padding: 20px;
+  background: var(--shell-tint-50);
+  border-right: 1px solid var(--shell-line-100);
+}
+.ant-modal .ant-modal-body .csm .csm-cover {
+  width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; background: var(--shell-tint-200);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--shell-side) 16%, transparent);
+}
+.ant-modal .ant-modal-body .csm .csm-course-name {
+  font-size: 15px; font-weight: 700; line-height: 1.35; color: var(--shell-text-900); margin-bottom: -6px;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.ant-modal .ant-modal-body .csm .csm-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ant-modal .ant-modal-body .csm .csm-code {
+  padding: 1px 8px; border-radius: 6px; background: color-mix(in srgb, var(--shell-primary) 10%, transparent); color: var(--shell-primary);
+  font: 600 12px/20px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.ant-modal .ant-modal-body .csm .csm-cat { font-size: 12px; color: var(--shell-text-500); }
+
+.ant-modal .ant-modal-body .csm .csm-transition {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+  border-radius: 10px; background: var(--shell-surface); border: 1px solid var(--shell-line-100);
+}
+.ant-modal .ant-modal-body .csm .csm-arrow { color: var(--shell-text-400); flex-shrink: 0; }
+.ant-modal .ant-modal-body .csm .csm-state {
+  display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
+}
+.ant-modal .ant-modal-body .csm .csm-state i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ant-modal .ant-modal-body .csm .csm-state.is-active { background: rgba(22, 163, 74, .1); color: var(--tone-16a34a); }
+.ant-modal .ant-modal-body .csm .csm-state.is-inactive { background: rgba(220, 38, 38, .09); color: var(--tone-dc2626); }
+
+.ant-modal .ant-modal-body .csm .csm-hero { display: flex; align-items: center; gap: 12px; padding-top: 4px; }
+.ant-modal .ant-modal-body .csm .csm-hero-num {
+  font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -.02em; color: var(--csm-accent); font-variant-numeric: tabular-nums;
+}
+.ant-modal .ant-modal-body .csm .csm-hero-text { display: flex; flex-direction: column; min-width: 0; }
+.ant-modal .ant-modal-body .csm .csm-hero-text b { font-size: 14px; font-weight: 700; color: var(--shell-text-900); line-height: 1.3; }
+.ant-modal .ant-modal-body .csm .csm-hero-text span { font-size: 12.5px; color: var(--shell-text-500); }
+
+.ant-modal .ant-modal-body .csm .csm-enrol { display: flex; flex-direction: column; gap: 8px; }
+.ant-modal .ant-modal-body .csm .csm-enrol-head { display: flex; justify-content: space-between; align-items: baseline; }
+.ant-modal .ant-modal-body .csm .csm-enrol-head span { font-size: 12px; font-weight: 600; color: var(--shell-text-500); }
+.ant-modal .ant-modal-body .csm .csm-enrol-head b { font-size: 13px; color: var(--shell-text-900); }
+.ant-modal .ant-modal-body .csm .csm-enrol-bar {
+  display: flex; gap: 3px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--shell-tint-200);
+}
+.ant-modal .ant-modal-body .csm .csm-enrol-bar span { display: block; min-width: 6px; border-radius: 999px; }
+.ant-modal .ant-modal-body .csm .is-done { background: var(--tone-16a34a); }
+.ant-modal .ant-modal-body .csm .is-mid { background: var(--tone-d97706); }
+.ant-modal .ant-modal-body .csm .is-new { background: var(--shell-primary-soft); }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend { display: flex; flex-direction: column; gap: 4px; }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend span { display: flex; align-items: center; gap: 7px; font-size: 12px; color: var(--shell-text-500); }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend b { margin-left: auto; color: var(--shell-text-900); font-weight: 600; font-size: 12px; }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend i { width: 8px; height: 8px; border-radius: 3px; flex-shrink: 0; }
+
+.ant-modal .ant-modal-body .csm .csm-kept {
+  margin-top: auto; padding: 12px; border-radius: 12px; background: var(--shell-surface); border: 1px dashed rgba(22, 163, 74, .35);
+}
+.ant-modal .ant-modal-body .csm .csm-kept-title {
+  display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--tone-16a34a);
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.ant-modal .ant-modal-body .csm .csm-kept-row { display: flex; align-items: center; gap: 7px; font-size: 12.5px; color: var(--shell-text-700); line-height: 1.7; }
+.ant-modal .ant-modal-body .csm .csm-kept-row svg { color: var(--tone-16a34a); flex-shrink: 0; }
+
+/* ---- details ---- */
+.ant-modal .ant-modal-body .csm .csm-main { display: flex; flex-direction: column; gap: 22px; padding: 22px 24px; min-width: 0; }
+.ant-modal .ant-modal-body .csm .csm-main .ant-alert { margin-bottom: 0 !important; }
+.ant-modal .ant-modal-body .csm .csm-section-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.ant-modal .ant-modal-body .csm .csm-section-head span:first-child {
+  font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--shell-text-400);
+}
+.ant-modal .ant-modal-body .csm .csm-section-count {
+  padding: 0 8px; border-radius: 999px; background: color-mix(in srgb, var(--shell-primary) 10%, transparent); color: var(--shell-primary); font-size: 11px; font-weight: 700; line-height: 18px;
+}
+
+.ant-modal .ant-modal-body .csm .csm-tenants {
+  list-style: none; margin: 0; padding: 0; max-height: 208px; overflow-y: auto;
+  border: 1.5px solid var(--shell-line-100); border-radius: 12px;
+}
+.ant-modal .ant-modal-body .csm .csm-tenants li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; }
+.ant-modal .ant-modal-body .csm .csm-tenants li + li { border-top: 1px solid var(--shell-line-100); }
+.ant-modal .ant-modal-body .csm .csm-avatar {
+  flex-shrink: 0; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 10px;
+  background: var(--shell-primary); color: var(--shell-on-primary); font-size: 11px; font-weight: 700;
+}
+.ant-modal .ant-modal-body .csm .csm-tenant { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ant-modal .ant-modal-body .csm .csm-tenant-top { display: flex; align-items: center; gap: 10px; }
+.ant-modal .ant-modal-body .csm .csm-tenant-name {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--shell-text-900);
+}
+.ant-modal .ant-modal-body .csm .csm-muted { color: var(--shell-text-400); font-weight: 400; }
+.ant-modal .ant-modal-body .csm .csm-tenant-count { flex-shrink: 0; font-size: 12.5px; font-weight: 700; color: var(--csm-accent); font-variant-numeric: tabular-nums; }
+.ant-modal .ant-modal-body .csm .csm-tenant-count.is-zero { color: var(--shell-text-400); font-weight: 500; }
+.ant-modal .ant-modal-body .csm .csm-tenant-track { height: 4px; border-radius: 999px; background: var(--shell-tint-200); overflow: hidden; }
+.ant-modal .ant-modal-body .csm .csm-tenant-track span { display: block; height: 100%; border-radius: 999px; background: var(--csm-accent); opacity: .75; }
+
+.ant-modal .ant-modal-body .csm .csm-empty {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px dashed var(--shell-line-200); border-radius: 12px; color: var(--shell-text-400);
+}
+.ant-modal .ant-modal-body .csm .csm-empty > div { display: flex; flex-direction: column; }
+.ant-modal .ant-modal-body .csm .csm-empty b { color: var(--shell-text-900); }
+.ant-modal .ant-modal-body .csm .csm-empty span { font-size: 13px; color: var(--shell-text-500); }
+
+.ant-modal .ant-modal-body .csm .csm-changes ul {
+  list-style: none; margin: 0; padding: 12px 14px; border-radius: 12px;
+  background: var(--csm-accent-soft); display: flex; flex-direction: column; gap: 8px;
+}
+.ant-modal .ant-modal-body .csm .csm-changes li { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; color: var(--shell-text-700); line-height: 1.45; }
+.ant-modal .ant-modal-body .csm .csm-x {
+  flex-shrink: 0; display: grid; place-items: center; width: 18px; height: 18px; margin-top: 1px; border-radius: 50%;
+  background: var(--csm-accent); color: #fff;
+}
+
+.ant-modal .ant-modal-body .csm .csm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.ant-modal .ant-modal-body .csm .csm-chip {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 12px; border-radius: 999px; border: 1px solid var(--shell-line-200); background: var(--shell-surface); color: var(--shell-primary-dark);
+  font-size: 12.5px; line-height: 18px; cursor: pointer; transition: background .15s, border-color .15s, color .15s;
+}
+.ant-modal .ant-modal-body .csm .csm-chip:hover { border-color: var(--shell-line-300); background: var(--shell-tint-50); color: var(--shell-primary); }
+.ant-modal .ant-modal-body .csm .csm-chip.is-on { border-color: var(--shell-primary); background: var(--shell-primary); color: var(--shell-on-primary); font-weight: 600; }
+.ant-modal .ant-modal-body .csm .csm-chip:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: 1px; }
+/* assigned to tenants: can't be deactivated - amber notice, purple accents instead of the red "losing access" */
+.ant-modal .ant-modal-body .csm.is-blocked { --csm-accent: var(--shell-primary); --csm-accent-soft: color-mix(in srgb, var(--shell-primary) 8%, transparent); }
+.ant-modal .ant-modal-body .csm .csm-transition.is-blocked { opacity: .55; }
+.ant-modal .ant-modal-body .csm .csm-blocked {
+  display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 12px;
+  background: rgba(217, 119, 6, .08); border: 1px solid rgba(217, 119, 6, .28); color: var(--tone-b45309);
+}
+.ant-modal .ant-modal-body .csm .csm-blocked svg { flex-shrink: 0; margin-top: 1px; }
+.ant-modal .ant-modal-body .csm .csm-blocked > div { display: flex; flex-direction: column; gap: 4px; }
+.ant-modal .ant-modal-body .csm .csm-blocked b { font-size: 14px; color: var(--shell-text-900); }
+.ant-modal .ant-modal-body .csm .csm-blocked span { font-size: 13px; color: var(--shell-text-700); line-height: 1.5; }
+/* loading: the brand loader centred in the details pane */
+.ant-modal .ant-modal-body .csm .csm-checking {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-height: 280px; text-align: center;
+}
+.ant-modal .ant-modal-body .csm .csm-checking svg { margin-bottom: 8px; }
+.ant-modal .ant-modal-body .csm .csm-checking b { font-size: 15px; font-weight: 700; color: var(--shell-text-900); }
+.ant-modal .ant-modal-body .csm .csm-checking span { font-size: 13px; color: var(--shell-text-400); }
+.ant-modal .ant-modal-body .csm .csm-count { margin-top: 6px; text-align: right; font-size: 12px; color: var(--shell-text-400); font-variant-numeric: tabular-nums; }
+.ant-modal .ant-modal-body .csm .csm-load-error {
+  display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(217, 119, 6, .08); color: var(--tone-92400e); border: 1px solid rgba(217, 119, 6, .25);
+}
+.ant-modal .ant-modal-footer .csm-audit { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--shell-text-400); }
+
+/* tablet / phone: the rail becomes a header strip above the details */
+@media (max-width: 767.98px) {
+  .ant-modal .ant-modal-body .csm { grid-template-columns: 1fr; }
+  .ant-modal .ant-modal-body .csm .csm-rail { border-right: 0; border-bottom: 1px solid var(--shell-line-100); }
+  .ant-modal .ant-modal-body .csm .csm-cover { max-height: 140px; }
+  .ant-modal .ant-modal-body .csm .csm-kept { margin-top: 0; }
+  .ant-modal .ant-modal-footer .csm-audit { display: none; }
+}
+@media (max-width: 540px) {
+  .ant-modal .ant-modal-body .csm .csm-main { padding: 18px 16px; }
+  .ant-modal .ant-modal-body .csm .csm-rail { padding: 16px; }
+}
+
+/* ---- course status modal: polish (overrides the base rules above) ---- */
+.ant-modal .ant-modal-body .csm .csm-rail { gap: 12px; }
+.ant-modal .ant-modal-body .csm .csm-cover-wrap { position: relative; }
+.ant-modal .ant-modal-body .csm .csm-cover { display: block; box-shadow: 0 8px 22px color-mix(in srgb, var(--shell-side) 18%, transparent); }
+.ant-modal .ant-modal-body .csm .csm-cover-code {
+  position: absolute; left: 10px; bottom: 10px; padding: 2px 8px; border-radius: 6px;
+  background: color-mix(in srgb, var(--shell-surface) 92%, transparent); color: var(--shell-primary); backdrop-filter: blur(4px);
+  font: 700 11.5px/18px ui-monospace, SFMono-Regular, Menlo, monospace; box-shadow: 0 2px 6px color-mix(in srgb, var(--shell-shade) 15%, transparent);
+}
+.ant-modal .ant-modal-body .csm .csm-course-name { margin-top: 4px; margin-bottom: -4px; }
+.ant-modal .ant-modal-body .csm .csm-transition { justify-content: center; }
+.ant-modal .ant-modal-body .csm .csm-hero {
+  padding: 12px 14px; border-radius: 12px; background: var(--shell-surface); border: 1px solid var(--shell-line-100);
+}
+.ant-modal .ant-modal-body .csm .csm-hero-num { font-size: 38px; }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend { flex-direction: row; justify-content: space-between; gap: 6px; }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend span { flex-direction: column; align-items: flex-start; gap: 2px; font-size: 11px; }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend span i { display: none; }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend b { margin-left: 0; font-size: 15px; font-weight: 700; }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend span:nth-child(1) b { color: var(--tone-16a34a); }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend span:nth-child(2) b { color: var(--tone-d97706); }
+.ant-modal .ant-modal-body .csm .csm-enrol-legend span:nth-child(3) b { color: var(--shell-primary-light); }
+.ant-modal .ant-modal-body .csm .csm-kept { border: 0; background: rgba(22, 163, 74, .07); }
+
+.ant-modal .ant-modal-body .csm .csm-loaded { display: flex; flex-direction: column; gap: 22px; animation: csm-in .28s ease-out both; }
+@keyframes csm-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ant-modal .ant-modal-body .csm .csm-loaded { animation: none; } }
+
+.ant-modal .ant-modal-body .csm .csm-tenants { box-shadow: 0 1px 2px color-mix(in srgb, var(--shell-shade) 4%, transparent); }
+.ant-modal .ant-modal-body .csm .csm-tenants li { transition: background .15s; }
+.ant-modal .ant-modal-body .csm .csm-tenants li:hover { background: var(--shell-tint-50); }
+
+.ant-modal .ant-modal-body .csm .csm-blocked {
+  align-items: center; padding: 14px 16px; background: rgba(217, 119, 6, .07);
+  border: 1px solid rgba(217, 119, 6, .3);
+}
+.ant-modal .ant-modal-body .csm .csm-blocked-icon {
+  flex-shrink: 0; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px;
+  background: var(--shell-surface); color: var(--tone-d97706); box-shadow: 0 1px 3px rgba(217, 119, 6, .25);
+}
+.ant-modal .ant-modal-body .csm .csm-blocked-icon svg { margin: 0; }
+
+.ant-modal .ant-modal-body .csm textarea.ant-input { border: 1.5px solid var(--shell-line-200) !important; border-radius: 12px !important; padding: 10px 12px; box-shadow: none; }
+.ant-modal .ant-modal-body .csm textarea.ant-input:hover { border-color: var(--shell-line-300) !important; }
+.ant-modal .ant-modal-body .csm textarea.ant-input:focus { border-color: var(--shell-primary) !important; box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-side) 12%, transparent) !important; }
+.ant-modal .ant-modal-body .csm textarea.ant-input.ant-input-status-error { border-color: var(--tone-dc2626) !important; box-shadow: 0 0 0 3px rgba(220, 38, 38, .1) !important; }

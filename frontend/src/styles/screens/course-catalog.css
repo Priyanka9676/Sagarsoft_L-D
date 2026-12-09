@@ -1,0 +1,71 @@
+/* Screen: Course Catalog - search bar, filter row, result cards (the course grid cards of Course Content / My Learning). */
+
+.course-catalog .catalog-toolbar { flex-wrap: wrap; gap: 10px; }
+.course-catalog .catalog-search { width: min(520px, 100%); }
+.course-catalog .catalog-sort { width: 170px; }
+.course-catalog .catalog-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px 14px;
+  border-top: 1px solid var(--shell-line-100);
+}
+.course-catalog .catalog-filter { min-width: 150px; max-width: 240px; }
+.catalog-muted { color: var(--shell-text-500); }
+.catalog-summary { min-height: 22px; margin: 0 2px 12px; font-size: 13px; color: var(--shell-text-700, var(--shell-text-900)); }
+
+/* the card: badges on the cover; code and level; name; category; a short description; facts; tags; rating and reach */
+.catalog-card .course-grid-cover { cursor: default; }
+.catalog-badges { position: absolute; top: 10px; right: 10px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.catalog-badges .course-status-pill { box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+.catalog-card .course-grid-body { padding: 14px 16px 16px; }
+.catalog-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.catalog-level { font-size: 11.5px; font-weight: 700; color: var(--shell-primary); }
+.catalog-card .course-grid-name { min-height: 0; margin-bottom: 2px; }
+.catalog-category { margin-bottom: 8px; font-size: 12px; color: var(--shell-text-500); }
+.catalog-desc {
+  margin: 0 0 4px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--shell-text-500);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.catalog-facts { margin-bottom: 8px; }
+.catalog-facts .catalog-instructor { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.catalog-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
+.catalog-tags-label { margin-right: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--shell-text-400); }
+.catalog-tag { padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--shell-primary); background: var(--shell-tint-100); }
+.catalog-keywords { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 6px; font-size: 11.5px; color: var(--shell-text-400); }
+.catalog-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--shell-line-100);
+  font-size: 12px;
+  color: var(--shell-text-500);
+}
+.catalog-stat, .catalog-rating { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.catalog-stat svg { color: var(--shell-primary-light); }
+.catalog-rating strong { font-weight: 700; color: var(--shell-text-900); }
+.catalog-rating.is-none { font-style: italic; }
+.catalog-star { color: var(--tone-f59e0b); fill: var(--tone-f59e0b); }
+.catalog-open {
+  display: block;
+  margin-top: 12px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  color: var(--shell-on-accent);
+  background: var(--shell-accent);
+  text-decoration: none;
+}
+.catalog-open:hover, .catalog-open:focus-visible { color: var(--shell-on-accent-hover); background: var(--shell-accent-hover); }

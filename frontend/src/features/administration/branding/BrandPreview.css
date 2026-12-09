@@ -1,0 +1,1361 @@
+/* Copied from kavas_frontend src/components/branding/BrandPreview.css: keep the two in step. */
+/* Branding live preview (BrandPreview.tsx). The screens copy the tenant app's own rules (styles/screens/login.css,
+   shell/sidebar.css, shell/topbar.css) under a bp- prefix; the --shell-* colours are set on .bp-root from the brand. */
+
+/* ---- frames ---- */
+.bp-browser {
+  overflow: hidden;
+  border: 1px solid var(--shell-line-300);
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 18px 40px -24px color-mix(in srgb, var(--shell-text-900) 35%, transparent);
+}
+.bp-browser-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  height: 38px;
+  padding: 0 14px;
+  background: var(--shell-tint-100);
+}
+.bp-traffic {
+  display: inline-flex;
+  gap: 6px;
+  align-self: center;
+}
+.bp-traffic i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--shell-line-300);
+}
+/* the window's tabs: one per page (login page, workspace); the open one is white and joins the address bar */
+.bp-tabs {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+.bp-tab {
+  display: inline-flex;
+  flex: 0 1 230px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 10px 10px 0 0;
+  background: transparent;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--shell-text-500);
+  transition: background 140ms ease, color 140ms ease;
+}
+button.bp-tab {
+  cursor: pointer;
+}
+button.bp-tab:not(.is-open):hover {
+  background: rgba(255, 255, 255, 0.6);
+  color: var(--shell-text-700);
+}
+button.bp-tab:focus-visible {
+  outline: 2px solid var(--shell-primary-light);
+  outline-offset: -2px;
+}
+.bp-tab.is-open {
+  background: #fff;
+  color: var(--shell-text-700);
+}
+.bp-tab-text {
+  display: flex;
+  gap: 5px;
+  min-width: 0;
+}
+.bp-tab-page {
+  flex-shrink: 0;
+  font-weight: 600;
+}
+.bp-tab-sep {
+  flex-shrink: 0;
+  color: var(--shell-text-300);
+}
+.bp-tab img {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+.bp-browser-url {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 12px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--shell-tint-50);
+  font-size: 12px;
+  color: var(--shell-text-600);
+}
+.bp-browser-url svg {
+  flex-shrink: 0;
+  color: #16a34a;
+}
+
+.bp-scaler {
+  position: relative;
+  overflow: hidden;
+}
+/* LoginFitProbe: the sign-in page at full size, out of sight, only to measure its height */
+.bp-probe {
+  position: fixed;
+  top: 0;
+  left: -20000px;
+  width: 1280px;
+  visibility: hidden;
+  pointer-events: none;
+  contain: layout paint;
+}
+.bp-screen.is-grow {
+  display: flex;
+}
+.bp-screen.is-grow > .bp-root {
+  display: flex;
+  flex: 1 1 auto;
+  height: auto;
+}
+.bp-screen.is-grow > .bp-root > * {
+  flex: 1 1 auto;
+  height: auto;
+}
+.bp-screen {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ---- a screen ---- */
+.bp-root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-size: 14px;
+  color: var(--shell-text-900);
+  text-align: left;
+  /* a word too long for its line (a name, an address, "4444…") breaks onto the next one instead of running off the panel */
+  overflow-wrap: anywhere;
+}
+.bp-root img {
+  max-width: 100%;
+}
+.bp-link {
+  color: var(--shell-primary);
+  font-weight: 600;
+}
+
+/* ---- sign-in page ---- */
+.bp-auth {
+  display: flex;
+  height: 100%;
+}
+.bp-auth-left {
+  flex: 1 1 50%;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 56px 64px;
+  background: var(--shell-primary);
+}
+.bp-auth-left::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='111' viewBox='0 0 64 111'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.14)' stroke-width='1'%3E%3Cpath d='M32 0L64 18.5V55.5L32 74L0 55.5V18.5Z'/%3E%3Cpath d='M32 37L64 55.5V92.5L32 111L0 92.5V55.5Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 111px;
+}
+/* the sign-in picture fills the whole panel, under a wash of the brand colour (as on the tenant's page) */
+.bp-auth-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill; /* stretched to the whole panel, width and height: never cropped, no gaps */
+}
+.bp-auth-left.has-picture::before {
+  z-index: 1;
+  opacity: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 70%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 30%, transparent) 100%);
+}
+.bp-auth-logo {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+}
+.bp-default-logo {
+  display: block;
+  width: auto;
+  height: 72px;
+}
+/* the brand's logo as it is (no plate), the same size in both layouts, as on the tenant's login page */
+.bp-brand-logo {
+  display: block;
+  width: auto;
+  max-width: 240px; /* a 600 x 160 logo, fitted into 240 x 64 */
+  height: 64px;
+  object-fit: contain;
+  object-position: left center;
+}
+.bp-hero-wrap {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+}
+.bp-hero {
+  min-width: 0;
+}
+.bp-hero h2 {
+  margin: 0 0 18px;
+  color: #fff;
+  font-size: 38px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+.bp-hero p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.bp-points {
+  display: grid;
+  gap: 14px;
+  margin: 28px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bp-points li {
+  padding-left: 14px;
+  border-left: 3px solid color-mix(in srgb, var(--shell-on-primary) 60%, transparent);
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 15px;
+  line-height: 1.45;
+}
+.bp-points strong {
+  display: block;
+  color: #fff;
+  font-weight: 700;
+}
+.bp-auth-right {
+  flex: 1 1 50%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background: color-mix(in srgb, var(--shell-tint-200) 50%, var(--shell-page));
+}
+.bp-auth-inner {
+  width: 100%;
+  max-width: 380px;
+  text-align: center;
+}
+.bp-auth-heading {
+  margin: 0 0 16px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--shell-text-900);
+}
+.bp-auth-card {
+  padding: 28px 26px;
+  border: 1px solid var(--shell-line-150);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shell-text-900) 8%, transparent);
+  text-align: left;
+}
+.bp-label {
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--shell-text-900);
+}
+.bp-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 36px;
+  margin-bottom: 22px;
+  padding: 0 11px;
+  border: 1px solid #d9d9d9;
+  border-radius: 8px;
+  background: #fff;
+}
+.bp-input.is-focused {
+  border-color: var(--shell-primary);
+  box-shadow: 0 0 0 3px var(--shell-soft);
+}
+.bp-placeholder {
+  color: #bfbfbf;
+}
+.bp-dots-text {
+  letter-spacing: 2px;
+  color: var(--shell-text-700);
+}
+.bp-input-icon {
+  color: #8c8c8c;
+}
+.bp-signin {
+  margin-top: 6px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  background: var(--shell-accent);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--shell-accent) 35%, transparent);
+  color: var(--shell-on-accent);
+  font-size: 15px;
+  font-weight: 700;
+  text-align: center;
+}
+.bp-auth-help {
+  margin: 16px 0 0;
+  font-size: 13.5px;
+  color: var(--shell-text-500);
+}
+.bp-auth-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 16px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--shell-text-500);
+}
+
+.bp-eyebrow {
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+}
+.bp-auth-subheading {
+  margin: -8px 0 16px;
+  font-size: 14px;
+  color: var(--shell-text-500);
+}
+
+/* ---- sign-in page, bold layout (the tenant app's bold sign-in at a 1280px screen) ---- */
+.bpb {
+  --bpb-ink: var(--shell-on-accent);
+  --bpb-line: color-mix(in srgb, var(--shell-on-accent) 22%, transparent);
+  --bpb-display: 'Barlow Condensed', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  display: flex;
+  height: 100%;
+  font-family: 'Barlow', 'Inter', ui-sans-serif, system-ui, sans-serif;
+}
+.bpb-panel {
+  display: flex;
+  flex: 0 0 52%;
+  flex-direction: column;
+  min-width: 0;
+  padding: 56px 72px 0;
+  overflow: hidden;
+  background: var(--shell-accent);
+  color: var(--bpb-ink);
+}
+.bpb-logo {
+  align-self: flex-start;
+}
+/* with a login picture: the photo fills the panel under the brand colour, as on the classic page, and the ink turns white */
+.bpb-panel.has-picture {
+  position: relative;
+  --bpb-ink: #fff;
+  --bpb-line: rgba(255, 255, 255, 0.24);
+}
+.bpb-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill; /* stretched to the whole panel, width and height: never cropped, no gaps */
+}
+.bpb-panel.has-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.35) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 70%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 30%, transparent) 100%);
+}
+.bpb-panel.has-picture > :not(.bpb-picture) {
+  position: relative;
+  z-index: 2;
+}
+.bpb-body {
+  flex: 1 1 auto;
+  padding: 48px 0 40px;
+}
+.bpb-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 30px;
+  font-family: var(--bpb-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+.bpb-eyebrow::before {
+  content: '';
+  flex: 0 0 40px;
+  height: 3px;
+  background: currentColor;
+}
+.bpb-headline {
+  max-width: 640px;
+  margin: 0 0 30px;
+  font-family: var(--bpb-display);
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 0.92;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
+  color: inherit;
+}
+.bpb-tagline {
+  max-width: 380px;
+  margin: 0 0 44px;
+  font-size: 19px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.bpb-points {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 32px;
+  max-width: 680px;
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--bpb-ink);
+  list-style: none;
+}
+.bpb-points li {
+  display: flex;
+  gap: 18px;
+  padding: 18px 0 16px;
+  border-bottom: 1px solid var(--bpb-line);
+}
+.bpb-num {
+  flex-shrink: 0;
+  font-family: var(--bpb-display);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap; /* "01" stays whole: the text beside it may break anywhere, the number may not */
+}
+.bpb-points strong {
+  display: block;
+  margin-bottom: 2px;
+  font-family: var(--bpb-display);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.bpb-points span span {
+  display: block;
+  font-size: 15px;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+.bpb-ruler {
+  flex-shrink: 0;
+  height: 26px;
+  margin: 0 -72px;
+  background:
+    repeating-linear-gradient(90deg, var(--bpb-ink) 0 2px, transparent 2px 80px) left bottom / 100% 24px no-repeat,
+    repeating-linear-gradient(90deg, var(--bpb-ink) 0 1px, transparent 1px 16px) left bottom / 100% 11px no-repeat;
+  background-position-x: 2px;
+}
+.bpb-foot {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 16px;
+  padding: 22px 0 26px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.bpb-foot span {
+  max-width: 300px;
+}
+.bpb-foot img {
+  flex-shrink: 0;
+  height: 32px;
+  padding-left: 16px;
+  border-left: 1px solid var(--bpb-line);
+}
+.bpb-side {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  padding: 40px 24px;
+  background: var(--shell-secondary, var(--shell-page));
+}
+.bpb-card {
+  width: 100%;
+  max-width: 440px;
+  padding: 1px;
+  background: #d9d5cd;
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 0 100%);
+}
+.bpb-card-inner {
+  position: relative;
+  padding: 44px 40px 34px;
+  background: #fff;
+  clip-path: polygon(0 0, calc(100% - 27.6px) 0, 100% 27.6px, 100% 100%, 0 100%);
+}
+.bpb-card-inner::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 64px;
+  height: 5px;
+  background: var(--shell-accent);
+}
+.bpb-title {
+  margin: 0 0 8px;
+  font-family: var(--bpb-display);
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--shell-text-900);
+}
+.bpb-sub {
+  margin: 0 0 28px;
+  font-size: 16px;
+  color: var(--shell-text-600);
+}
+.bpb-title + .bpb-label {
+  margin-top: 24px;
+}
+.bpb-label {
+  margin-bottom: 8px;
+  font-family: var(--bpb-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--shell-text-900);
+}
+.bpb-input {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 52px;
+  margin-bottom: 22px;
+  padding: 0 14px;
+  border: 1px solid #c9c4bb;
+  border-radius: 2px;
+  font-size: 16px;
+}
+.bpb-input.is-focused {
+  border-color: var(--shell-primary);
+  box-shadow: 0 0 0 3px var(--shell-soft);
+}
+.bpb-signin {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 56px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--shell-accent);
+  font-family: var(--bpb-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--shell-on-accent);
+}
+.bpb-help {
+  margin: 26px 0 0;
+  padding-top: 26px;
+  border-top: 1px solid #e6e2da;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--shell-text-500);
+}
+.bpb-legal {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--shell-text-500);
+}
+.bpb-legal img {
+  height: 14px;
+}
+.bpb-legal span {
+  opacity: 0.5;
+}
+
+/* ---- workspace ---- */
+.bp-app {
+  display: flex;
+  height: 100%;
+  background: var(--shell-page);
+}
+.bp-side {
+  position: relative;
+  width: 280px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--shell-primary);
+}
+/* as the app's sidebar: the logo block on the darker shade of the primary */
+.bp-side-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 16px;
+  border-bottom: 1px solid color-mix(in srgb, var(--shell-on-side) 18%, transparent);
+  background: var(--shell-primary-dark);
+}
+.bp-side-brand img {
+  display: block;
+  flex-shrink: 0;
+  width: 40px;
+  height: 32px;
+  padding: 4px;
+  border-radius: 8px;
+  background: #fff;
+  object-fit: contain;
+}
+.bp-side-brand.has-logo {
+  height: 64px;
+  padding: 8px 14px;
+}
+.bp-side-brand.has-logo img {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  object-fit: cover;
+}
+.bp-side-names {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bp-side-names strong {
+  overflow: hidden;
+  color: var(--shell-on-side);
+  font-size: 17px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bp-side-name {
+  max-width: 100%;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--shell-on-side) 85%, transparent);
+}
+.bp-side-nav {
+  padding: 12px;
+}
+.bp-nav-label {
+  padding: 18px 10px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--shell-on-side-muted);
+}
+.bp-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-height: 36px;
+  margin: 1px 0;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  color: var(--shell-on-side);
+}
+.bp-nav-link.is-active {
+  background: var(--shell-side-active);
+  font-weight: 600;
+}
+.bp-nav-link.is-active::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--shell-on-primary);
+}
+.bp-nav-icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--shell-on-side-muted);
+}
+.bp-nav-link.is-active .bp-nav-icon {
+  color: var(--shell-on-primary);
+}
+.bp-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bp-top {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 72px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--shell-line-200);
+  background: #fff;
+}
+.bp-top-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--shell-text-900);
+}
+.bp-top-sub {
+  margin-top: 2px;
+  font-size: 12.5px;
+  color: var(--shell-text-600);
+}
+.bp-top-icon {
+  color: var(--shell-text-700);
+}
+.bp-company {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding-right: 14px;
+  border-right: 1px solid var(--shell-line-300);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--shell-text-700);
+}
+.bp-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--shell-primary);
+  color: var(--shell-on-side);
+  box-shadow: 0 0 0 2px var(--shell-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.bp-page {
+  padding: 24px;
+}
+.bp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.bp-stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid var(--shell-line-150);
+  border-radius: 14px;
+  background: #fff;
+}
+.bp-stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: var(--shell-tint-200);
+  color: var(--shell-primary);
+}
+.bp-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--shell-text-900);
+}
+.bp-stat-label {
+  font-size: 12.5px;
+  color: var(--shell-text-500);
+}
+.bp-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 26px 0 12px;
+}
+.bp-section-head h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--shell-text-900);
+}
+.bp-courses {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+.bp-course {
+  overflow: hidden;
+  border: 1px solid var(--shell-line-150);
+  border-radius: 14px;
+  background: #fff;
+}
+.bp-course-cover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 110px;
+  background: var(--shell-tint-200);
+  color: var(--shell-primary);
+}
+.bp-course-body {
+  padding: 14px 16px 16px;
+}
+.bp-course-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--shell-text-900);
+}
+.bp-course-meta {
+  font-size: 12px;
+  color: var(--shell-text-500);
+}
+.bp-progress {
+  height: 6px;
+  margin: 12px 0 10px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--shell-line-100);
+}
+.bp-progress span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--shell-accent);
+}
+.bp-btn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  background: var(--shell-accent);
+  color: var(--shell-on-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* ---- list card thumbnail ---- */
+.bp-thumb {
+  overflow: hidden;
+  border-bottom: 1px solid var(--shell-line-150);
+}
+
+/* ---- where the picture, the logo and the card go: the same in both layouts (BrandLoginPage positions) ---- */
+.bp-auth,
+.bpb {
+  position: relative;
+}
+/* the picture behind the whole page */
+.bp-page-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* the card on the left: the brand panel moves to the right */
+.bp-auth.is-card-left,
+.bpb.is-card-left {
+  flex-direction: row-reverse;
+}
+/* the logo at the left, middle or right of the top of the brand panel */
+.is-logo-center > .bp-auth-left > .bp-auth-logo,
+.is-logo-center > .bpb-panel > .bpb-logo {
+  align-self: center;
+}
+.is-logo-right > .bp-auth-left > .bp-auth-logo,
+.is-logo-right > .bpb-panel > .bpb-logo {
+  align-self: flex-end;
+}
+/* the picture behind the whole page: the panel keeps its brand-colour wash, the card side a light see-through tint
+   (a tint, not a blur: a backdrop blur inside the scaled preview mirrors the picture) */
+.is-picture-page > .bp-auth-left,
+.is-picture-page > .bpb-panel {
+  z-index: 1;
+  background: transparent;
+}
+.is-picture-page > .bp-auth-right {
+  z-index: 1;
+  background: color-mix(in srgb, color-mix(in srgb, var(--shell-tint-200) 50%, var(--shell-page)) 74%, transparent);
+}
+.is-picture-page > .bpb-side {
+  position: relative;
+  z-index: 1;
+  background: color-mix(in srgb, var(--shell-secondary, var(--shell-page)) 74%, transparent);
+}
+/* ---- the setting just changed in the editor: where it shows lights up for a moment (BrandPreview flash);
+   an unsaved change keeps a dashed outline there (the rule is written by BrandPreview) ---- */
+[data-hl] {
+  outline-offset: 6px;
+}
+:is(.bp-auth, .bpb, .bpc, .bpbc, .bpbc-picture, .bpc-glass, .bp-auth-left, .bp-auth-right, .bpb-panel, .bpb-side, .bp-page-picture, .bp-auth-picture, .bpb-picture, .bpc-picture)[data-hl] {
+  outline-offset: -6px;
+}
+.bp-browser-bar [data-hl] {
+  outline-width: 2px !important;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+.bp-flash {
+  outline: 4px solid transparent; /* about 2px once the screen is scaled down */
+  outline-offset: 6px;
+  animation: bp-flash 1.6s ease-out;
+}
+/* whole areas light up just inside their edge, where nothing clips the light */
+.bp-flash:is(.bp-auth, .bpb, .bp-auth-left, .bp-auth-right, .bpb-panel, .bpb-side, .bp-page-picture, .bp-auth-picture, .bpb-picture) {
+  outline-offset: -6px;
+}
+.bp-browser-bar .bp-flash {
+  outline-width: 2px;
+  outline-offset: 2px;
+  border-radius: 3px;
+}
+@keyframes bp-flash {
+  0%,
+  55% {
+    outline-color: #f59e0b;
+    box-shadow: 0 0 0 10px rgba(245, 158, 11, 0.22);
+  }
+  100% {
+    outline-color: rgba(245, 158, 11, 0);
+    box-shadow: 0 0 0 10px rgba(245, 158, 11, 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bp-flash {
+    animation-duration: 0.01s;
+    outline-color: #f59e0b;
+  }
+}
+
+/* ---- sign-in page, centered layout (the tenant app's centered sign-in at a 1280px screen): the logo on top, the
+   headline, the paragraph and the card in the middle of a full-page background ---- */
+.bpc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  color: #fff;
+  background:
+    radial-gradient(120% 90% at 85% 0%, color-mix(in srgb, var(--shell-accent) 32%, transparent) 0%, transparent 55%),
+    radial-gradient(90% 80% at 0% 100%, rgba(0, 0, 0, 0.32) 0%, transparent 60%),
+    var(--shell-primary);
+}
+/* the brand color's hexagon pattern, or the wash over the picture */
+.bpc::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='111' viewBox='0 0 64 111'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.14)' stroke-width='1'%3E%3Cpath d='M32 0L64 18.5V55.5L32 74L0 55.5V18.5Z'/%3E%3Cpath d='M32 37L64 55.5V92.5L32 111L0 92.5V55.5Z'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 64px 111px;
+}
+.bpc.has-picture::before {
+  opacity: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 72%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 40%, transparent) 100%);
+}
+.bpc-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bpc > :not(.bpc-picture) {
+  position: relative;
+  z-index: 2;
+}
+.bpc-top {
+  display: flex;
+  flex-shrink: 0;
+  padding: 36px 56px 0;
+}
+.bpc.is-logo-center .bpc-top {
+  justify-content: center;
+}
+.bpc.is-logo-right .bpc-top {
+  justify-content: flex-end;
+}
+.bpc-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px 32px 24px;
+  text-align: center;
+}
+.bpc-eyebrow {
+  display: inline-flex;
+  margin-bottom: 16px;
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.bpc-headline {
+  max-width: 720px;
+  margin: 0 0 12px;
+  font-size: 38px;
+  font-weight: 800;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  color: #fff;
+}
+.bpc-tagline {
+  max-width: 620px;
+  margin: 0 0 26px;
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: rgba(255, 255, 255, 0.86);
+}
+.bpc-title {
+  margin-bottom: 18px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+}
+.bpc-title:has(+ .bpc-sub) {
+  margin-bottom: 4px;
+}
+.bpc-sub {
+  margin: 0 0 18px;
+  font-size: 14px;
+  text-align: center;
+  color: var(--shell-text-500);
+}
+.bpc-help {
+  margin: 16px 0 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--shell-line-150);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--shell-text-500);
+}
+.bpc-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  max-width: 720px;
+  margin: 22px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.bpc-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 13px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 13px;
+  font-weight: 600;
+}
+.bpc-support {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.82);
+}
+.bpc-support span {
+  font-weight: 700;
+  color: #fff;
+}
+.bpc-footer {
+  flex-shrink: 0;
+  padding: 0 0 18px;
+  font-size: 12px;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.66);
+}
+
+/* ---- centered layout: the glass panel (the headline and the form together on see-through dark glass) ---- */
+.bpc-glass {
+  width: 100%;
+  max-width: 460px;
+  padding: 32px 32px 26px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 24px;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.06) 100%), rgba(14, 10, 24, 0.5);
+  box-shadow: 0 30px 70px -24px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.bpc-glass .bpc-headline {
+  font-size: 28px;
+}
+.bpc-glass .bpc-tagline {
+  margin-bottom: 22px;
+  font-size: 13.5px;
+}
+.bpc-glass-form {
+  text-align: left;
+}
+.bpc-glass .bp-label {
+  color: rgba(255, 255, 255, 0.86);
+}
+.bpc-glass .bp-input {
+  border-color: rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.1);
+}
+.bpc-glass .bp-input.is-focused {
+  border-color: rgba(255, 255, 255, 0.7);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14);
+}
+.bpc-glass .bp-placeholder {
+  color: rgba(255, 255, 255, 0.5);
+}
+.bpc-glass .bp-dots-text,
+.bpc-glass .bp-input-icon {
+  color: rgba(255, 255, 255, 0.85);
+}
+.bpc-glass .bpc-help {
+  border-top-color: rgba(255, 255, 255, 0.16);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+/* the glass panel, its chips and its support line sit together in the middle */
+.bpc-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 460px;
+}
+
+/* ---- classic layout, card in the center (.bpc page): the white login card ---- */
+.bpc-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 28px 28px 24px;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 30px 60px -22px rgba(0, 0, 0, 0.5);
+  color: var(--shell-text-900);
+  text-align: left;
+}
+
+/* ---- bold layout, card in the center: the logo on top, the condensed headline and the paragraph, the cut-corner card,
+   the numbered points in a row under it, on the accent color (or the picture under the brand color) ---- */
+.bpbc {
+  --bpb-ink: var(--shell-on-accent);
+  --bpb-line: color-mix(in srgb, var(--shell-on-accent) 22%, transparent);
+  --bpb-display: 'Barlow Condensed', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Barlow', 'Inter', ui-sans-serif, system-ui, sans-serif;
+  color: var(--bpb-ink);
+  background: var(--shell-accent);
+}
+.bpbc.has-picture {
+  --bpb-ink: #fff;
+  --bpb-line: rgba(255, 255, 255, 0.24);
+}
+.bpbc-picture {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bpbc.has-picture::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, rgba(0, 0, 0, 0.5) 100%),
+    linear-gradient(160deg, color-mix(in srgb, var(--shell-primary) 72%, transparent) 0%, color-mix(in srgb, var(--shell-primary) 40%, transparent) 100%);
+}
+.bpbc > :not(.bpbc-picture) {
+  position: relative;
+  z-index: 2;
+}
+.bpbc-top {
+  display: flex;
+  flex-shrink: 0;
+  padding: 36px 64px 0;
+}
+.bpbc.is-logo-center .bpbc-top {
+  justify-content: center;
+}
+.bpbc.is-logo-right .bpbc-top {
+  justify-content: flex-end;
+}
+.bpbc-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 48px 24px;
+  text-align: center;
+}
+.bpbc-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  font-family: var(--bpb-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.bpbc-eyebrow::before,
+.bpbc-eyebrow::after {
+  content: '';
+  flex: 0 0 34px;
+  height: 3px;
+  background: currentColor;
+}
+.bpbc-headline {
+  max-width: 900px;
+  margin: 0 0 14px;
+  font-family: var(--bpb-display);
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 0.95;
+  text-transform: uppercase;
+  color: inherit;
+}
+.bpbc-tagline {
+  max-width: 680px;
+  margin: 0 0 24px;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.55;
+}
+.bpbc .bpb-card {
+  text-align: left;
+}
+.bpbc .bpb-card-inner {
+  padding: 32px 32px 26px;
+}
+.bpbc-points {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px 36px;
+  max-width: 900px;
+  margin: 24px 0 0;
+  padding: 16px 0 0;
+  border-top: 2px solid var(--bpb-ink);
+  list-style: none;
+  text-align: left;
+}
+.bpbc-points li {
+  display: flex;
+  gap: 10px;
+  max-width: 200px;
+}
+.bpbc-points strong {
+  display: block;
+  font-family: var(--bpb-display);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.bpbc-points span span {
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0.85;
+}
+.bpbc .bpbc-ruler {
+  margin: 0;
+}
+.bpbc-foot {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 22px;
+  padding: 14px 40px 18px;
+  font-size: 13px;
+  font-weight: 500;
+}
+.bpbc-legal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.8;
+}
+.bpbc-legal img {
+  height: 14px;
+}
+.bpbc-legal span {
+  opacity: 0.5;
+}

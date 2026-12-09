@@ -1,0 +1,22 @@
+/* No fade-in: this takes over from the same-looking splash in index.html, and a fade would flash the page behind it. */
+.splash {
+  position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.5px) 0 0 / 26px 26px, var(--shell-side); /* flat brand colour with a faint dot grid */
+  color: #fff;
+}
+.splash-center { display: flex; flex-direction: column; align-items: center; }
+/* The logo sits on a white disc, so its orange reads on any brand colour; the ring is white. As .boot-mark in index.html. */
+.splash-mark {
+  width: 132px; height: 132px; margin-bottom: 24px;
+  --lotus-plate: #fff; --lotus-track: rgba(255, 255, 255, 0.16); --lotus-arc: #fff;
+}
+.splash-name { margin-bottom: 8px; font: 700 22px/28px 'Inter', ui-sans-serif, system-ui, sans-serif; } /* as .boot-name in index.html */
+.splash-logo-plate { display: inline-flex; margin-bottom: 12px; padding: 8px 14px; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
+.splash-logo-plate img { display: block; height: 32px; max-width: 220px; object-fit: contain; }
+.splash-label { margin: 0 0 18px; font-size: 14px; color: rgba(255, 255, 255, 0.72); }
+.splash-bar { position: relative; width: 176px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.splash-bar i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 3px; background: #fff; animation: splash-slide 1.4s ease-in-out infinite; }
+.splash-foot { position: absolute; bottom: 28px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.splash-foot strong { color: #fff; }
+@keyframes splash-slide { 0% { left: -40%; } 100% { left: 100%; } }
+@media (prefers-reduced-motion: reduce) { .splash-bar i { animation-duration: 3s; } }

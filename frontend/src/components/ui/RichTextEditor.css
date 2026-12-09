@@ -1,0 +1,222 @@
+.rte-wrap {
+  border: 1px solid var(--tone-ced4da);
+  border-radius: 0.375rem;
+  overflow: hidden;
+}
+
+.rte-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--shell-page);
+  border-bottom: 1px solid var(--shell-line-100);
+}
+
+.rte-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--shell-primary-dark);
+  font:
+    700 12px system-ui,
+    Arial,
+    sans-serif;
+}
+.rte-btn:hover:not(:disabled) {
+  background: var(--shell-tint-200);
+}
+.rte-btn.active {
+  background: var(--shell-primary);
+  color: var(--shell-on-primary);
+}
+.rte-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.rte-sep {
+  width: 1px;
+  height: 20px;
+  background: var(--shell-tint-200);
+  margin: 0 4px;
+}
+
+.rte-content {
+  min-height: 140px;
+  max-height: 340px;
+  overflow-y: auto;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: var(--shell-text-900);
+}
+.rte-content:focus-within {
+  outline: none;
+}
+.rte-content .ProseMirror {
+  outline: none;
+  min-height: 120px;
+}
+.rte-content p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  color: var(--shell-text-400);
+  pointer-events: none;
+  height: 0;
+}
+.rte-content table {
+  border-collapse: collapse;
+  margin: 8px 0;
+  width: 100%;
+}
+.rte-content th,
+.rte-content td {
+  border: 1px solid var(--shell-line-100);
+  padding: 6px 8px;
+}
+.rte-content th {
+  background: var(--shell-page);
+  font-weight: 600;
+}
+.rte-content blockquote {
+  border-left: 3px solid var(--shell-line-100);
+  margin: 8px 0;
+  padding-left: 12px;
+  color: var(--shell-text-500);
+}
+
+.rte-previewing .rte-preview {
+  background: var(--shell-tint-50);
+}
+
+/* "Insert Image" / "Insert Video" buttons on their own row of the toolbar */
+.rte-break { flex-basis: 100%; height: 0; }
+.rte-media-btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; margin-top: 4px;
+  font-size: 12.5px; font-weight: 600; color: var(--shell-primary-dark); background: var(--shell-surface);
+  border: 1px solid var(--shell-line-200); border-radius: 8px; cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+.rte-media-btn:hover:not(:disabled) { background: var(--shell-tint-200); border-color: var(--shell-line-300); }
+.rte-media-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.rte-content img, .rte-content video { max-width: 100%; height: auto; border-radius: 8px; margin: 6px 0; }
+
+/* More editor features: word count, table tools, colour swatches, code, dividers, embeds */
+.rte-count { font-size: 12px; color: var(--shell-text-400); }
+.rte-table-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px;
+  background: var(--shell-tint-50); border-bottom: 1px solid var(--shell-line-100); font-size: 12px;
+}
+.rte-table-label { font-weight: 700; color: var(--shell-primary); margin-right: 4px; }
+.rte-table-tools button {
+  display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 9px; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--shell-primary-dark); background: var(--shell-surface); border: 1px solid var(--shell-line-200); border-radius: 6px;
+}
+.rte-table-tools button:hover { background: var(--shell-tint-200); }
+.rte-table-tools button.is-danger { color: var(--tone-dc2626); border-color: var(--tone-fecaca); }
+.rte-table-tools button.is-danger:hover { background: var(--tone-fef2f2); }
+.rte-colors { display: flex; align-items: center; gap: 6px; }
+.rte-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--shell-surface); box-shadow: 0 0 0 1px var(--shell-line-200); cursor: pointer; padding: 0; }
+.rte-swatch:hover { transform: scale(1.12); }
+.rte-swatch-reset { border: 0; background: transparent; color: var(--shell-primary); font-size: 12px; font-weight: 600; cursor: pointer; padding: 0 4px; }
+.rte-content h2 { font-size: 1.3rem; margin: 12px 0 6px; }
+.rte-content code { background: var(--shell-tint-200); color: var(--shell-primary); padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+.rte-content pre { background: var(--shell-text-900); color: var(--shell-line-100); padding: 12px 14px; border-radius: 8px; overflow-x: auto; margin: 8px 0; }
+.rte-content pre code { background: transparent; color: inherit; padding: 0; }
+.rte-content hr { border: 0; border-top: 2px solid var(--shell-line-100); margin: 14px 0; }
+.rte-content a { color: var(--shell-primary); text-decoration: underline; }
+.rte-content mark { background: var(--tone-fff3a3); padding: 0 2px; border-radius: 3px; }
+.rte-content iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; margin: 6px 0; }
+
+/* ======== Editor UI: one rounded card - grouped toolbar, roomy writing area, status bar ======== */
+.rte-wrap {
+  border: 1px solid var(--shell-line-200); border-radius: 14px; overflow: hidden; background: var(--shell-surface);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.rte-wrap:focus-within { border-color: var(--shell-primary-light); box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-side) 12%, transparent); }
+
+.rte-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 10px;
+  background: var(--shell-tint-50); border-bottom: 1px solid var(--shell-line-100);
+}
+.rte-group { display: inline-flex; align-items: center; gap: 2px; padding: 2px; background: var(--shell-surface); border: 1px solid var(--shell-line-100); border-radius: 10px; }
+
+.rte-tb {
+  width: 30px; height: 30px; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 8px; background: transparent; color: var(--shell-text-700); cursor: pointer; padding: 0;
+  transition: background 120ms ease, color 120ms ease;
+}
+.rte-tb:hover:not(:disabled) { background: var(--shell-tint-200); color: var(--shell-primary); }
+.rte-tb.is-active { background: var(--shell-tint-200); color: var(--shell-primary); box-shadow: inset 0 0 0 1px var(--shell-line-300); }
+.rte-tb:disabled { opacity: 0.35; cursor: not-allowed; }
+
+.rte-select {
+  height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--shell-text-700); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.rte-select:hover { background: var(--shell-tint-200); color: var(--shell-primary); }
+.rte-select span { min-width: 74px; text-align: left; }
+.rte-select-icon { padding: 0 6px; gap: 3px; }
+.rte-select-icon span { min-width: 0; }
+.rte-menu-h2 { font-size: 16px; font-weight: 700; }
+.rte-menu-h3 { font-size: 14.5px; font-weight: 700; }
+.rte-menu-h4 { font-size: 13px; font-weight: 700; }
+
+.rte-insert {
+  height: 34px; display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; cursor: pointer;
+  font-size: 13px; font-weight: 700; color: var(--shell-on-accent); border: 0; border-radius: 10px;
+  background: var(--shell-accent); box-shadow: 0 3px 8px color-mix(in srgb, var(--shell-accent) 28%, transparent);
+}
+.rte-insert:hover:not(:disabled) { background: var(--shell-accent-hover); color: var(--shell-on-accent-hover); }
+.rte-insert:disabled { opacity: 0.7; cursor: progress; }
+
+.rte-mode { margin-left: auto; display: inline-flex; padding: 3px; background: var(--shell-tint-200); border-radius: 10px; }
+.rte-mode button {
+  display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 12px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--shell-text-500); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.rte-mode button.is-on { background: var(--shell-surface); color: var(--shell-primary); box-shadow: 0 1px 4px color-mix(in srgb, var(--shell-side) 18%, transparent); }
+
+.rte-content { padding: 16px 18px; min-height: 220px; max-height: 420px; font-size: 14.5px; line-height: 1.65; }
+.rte-content .ProseMirror, .ProseMirror.rte-content { min-height: 190px; }
+.rte-status {
+  display: flex; justify-content: space-between; align-items: center; padding: 6px 14px;
+  font-size: 12px; color: var(--shell-text-400); background: var(--shell-tint-50); border-top: 1px solid var(--shell-line-100);
+}
+.rte-status-busy { color: var(--shell-primary); font-weight: 600; }
+.rte-table-tools { border-radius: 0; }
+
+/* Image / video size panel */
+.rte-media-tools {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px;
+  background: var(--shell-tint-200); border-bottom: 1px solid var(--shell-line-200); font-size: 12px;
+}
+.rte-media-field { color: var(--shell-text-500); font-weight: 600; }
+.rte-media-slider { width: 150px; margin: 0 6px; }
+.rte-media-pct { min-width: 38px; font-weight: 700; color: var(--shell-primary); }
+.rte-media-tools button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 30px; height: 26px; padding: 0 9px; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--shell-primary-dark); background: var(--shell-surface); border: 1px solid var(--shell-line-200); border-radius: 7px;
+}
+.rte-media-tools button:hover { background: var(--shell-tint-200); }
+.rte-media-tools button.is-on { background: var(--shell-primary); color: var(--shell-on-primary); border-color: var(--shell-primary); }
+.rte-content img.ProseMirror-selectednode, .rte-content video.ProseMirror-selectednode { outline: 3px solid var(--shell-primary-light); outline-offset: 2px; }
+
+/* Dragging files over the editor */
+.rte-wrap { position: relative; }
+.rte-wrap.is-dropping { border-color: var(--shell-primary-light); box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-side) 18%, transparent); }
+.rte-drop-hint {
+  position: absolute; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center; pointer-events: none;
+  background: color-mix(in srgb, var(--shell-tint-100) 92%, transparent); border: 2px dashed var(--shell-primary-light); border-radius: 14px;
+  color: var(--shell-primary); font-size: 15px; font-weight: 700;
+}
+
+/* floated pictures (left / right aligned) must not spill out of the box that holds the content */
+.rte-content, .rte-preview { display: flow-root; }

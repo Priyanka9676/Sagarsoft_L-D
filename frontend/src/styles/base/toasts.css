@@ -1,0 +1,8 @@
+/* Toast messages (antd notifications), everywhere in the app. */
+
+/* Toast messages: rounded card, soft shadow. */
+.ant-message .ant-message-notice-content {
+  padding: 10px 16px;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--shell-shade) 12%, transparent);
+}

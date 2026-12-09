@@ -1,0 +1,83 @@
+/* Tables: the antd table look and pagination, everywhere in the app. */
+
+/* Table sits flush inside its rounded list card. */
+.list-card .ant-table-wrapper .ant-table {
+  background: transparent;
+}
+.ant-table-wrapper .ant-table-thead > tr > th {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--shell-text-900);
+  border-bottom: 1px solid var(--border-soft);
+}
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  color: var(--tone-202333);
+  border-bottom: 1px solid var(--border-soft);
+}
+.ant-table-wrapper .ant-table-tbody > tr:hover > td {
+  background-color: var(--shell-tint-50);
+}
+.ant-table-wrapper .ant-table-placeholder:hover > td {
+  background: var(--shell-surface);
+}
+
+/* Pagination: "Showing x-y of n" on the left, rounded grey-bordered buttons, solid brand page. */
+.ant-table-wrapper .ant-pagination {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  row-gap: 10px;
+  margin: 0;
+  padding: 10px 20px;
+  border-top: 1px solid var(--border-soft);
+  background: var(--tone-fdfcfe);
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-total-text {
+  margin-inline-end: auto;
+  color: var(--tone-727587);
+  font-size: 14px;
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-item,
+.ant-table-wrapper .ant-pagination .ant-pagination-prev,
+.ant-table-wrapper .ant-pagination .ant-pagination-next {
+  min-width: 34px;
+  height: 34px;
+  line-height: 32px;
+  margin: 0 0 0 6px;
+  border: 1px solid var(--shell-line-200);
+  border-radius: 10px;
+  background: var(--shell-surface);
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-item a,
+.ant-table-wrapper .ant-pagination .ant-pagination-item-link {
+  color: var(--shell-text-600);
+  font-weight: 600;
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-item:hover {
+  background: var(--shell-tint-200);
+  border-color: var(--shell-line-300);
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-prev .ant-pagination-item-link,
+.ant-table-wrapper .ant-pagination .ant-pagination-next .ant-pagination-item-link {
+  border: 0;
+  background: transparent;
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-item-active,
+.ant-table-wrapper .ant-pagination .ant-pagination-item-active:hover {
+  background: var(--shell-primary);
+  border-color: var(--shell-primary);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--shell-side) 32%, transparent);
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-item-active a {
+  color: #fff;
+}
+.ant-table-wrapper .ant-pagination .ant-pagination-disabled {
+  background: var(--shell-tint-50);
+  border-color: var(--shell-line-100);
+  opacity: 0.6;
+}
+@media (max-width: 575px) {
+  .ant-table-wrapper .ant-pagination .ant-pagination-total-text {
+    flex-basis: 100%;
+  }
+}

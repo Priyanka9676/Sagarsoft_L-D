@@ -1,0 +1,121 @@
+/* LMS Content page: the platform app's toolbar, status filter, list-card table header and brand-colour
+   button rules, copied as-is (in the platform's load order) and scoped to this page so every font size and
+   weight matches its Course Content screens. */
+.lms-content-page .list-card .ant-table-wrapper .ant-table {
+  background: transparent;
+}
+.lms-content-page .list-card .ant-table-thead > tr > th {
+  text-transform: uppercase;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+.lms-content-page .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous),
+.lms-content-page .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover,
+.lms-content-page .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):active,
+.lms-content-page .pill-toolbar .ant-btn-primary,
+.lms-content-page .pill-toolbar .ant-btn-primary:hover { background: var(--shell-accent) !important; color: var(--shell-on-accent) !important; border-color: transparent !important; box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--shell-accent) 55%, transparent); }
+.lms-content-page .ant-btn-primary:not(:disabled):not(.ant-btn-dangerous):hover { background: var(--shell-accent-hover) !important; color: var(--shell-on-accent-hover) !important; }
+.lms-content-page .ant-segmented .ant-segmented-thumb,
+.lms-content-page .ant-segmented-item-selected,
+.lms-content-page .pill-filters .ant-segmented-thumb,
+.lms-content-page .pill-filter-pill.active,
+.lms-content-page .pagination-btn.is-active,
+.lms-content-page .ant-pagination-item-active,
+.lms-content-page .ant-pagination-item-active:hover { background: var(--shell-primary) !important; border-color: transparent !important; }
+.lms-content-page .ant-segmented .ant-segmented-item-selected,
+.lms-content-page .ant-segmented .ant-segmented-item-selected .ant-segmented-item-label,
+.lms-content-page .pill-filters .ant-segmented-item-selected-text,
+.lms-content-page .pill-filter-pill.active,
+.lms-content-page .ant-pagination-item-active a { color: var(--shell-on-primary) !important; }
+.lms-content-page .tenant-page-btn.is-active { background: var(--shell-primary) !important; color: var(--shell-on-primary) !important; border-color: transparent !important; }
+.lms-content-page .pill-card {
+  border-radius: 14px;
+  border: 1.5px solid var(--shell-line-100);
+  overflow: hidden;
+}
+.lms-content-page .pill-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  padding: 16px 24px;
+  border-bottom: 1px solid var(--shell-line-150);
+  background: var(--shell-surface);
+}
+.lms-content-page .pill-filters.ant-segmented {
+  background: var(--shell-tint-50);
+  padding: 4px;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 12px;
+}
+.lms-content-page .pill-filters .ant-segmented-item {
+  border-radius: 8px;
+  color: var(--tone-6b6f82);
+  font-size: 14px;
+  font-weight: 400;
+}
+.lms-content-page .pill-filters .ant-segmented-item-label {
+  min-height: 34px;
+  line-height: 34px;
+  padding: 0 18px;
+}
+.lms-content-page .pill-filters .ant-segmented-item:hover:not(.ant-segmented-item-selected) {
+  color: var(--shell-primary);
+  background: transparent;
+}
+.lms-content-page .pill-filters .ant-segmented-thumb {
+  display: none !important;
+}
+.lms-content-page .pill-filters .ant-segmented-item-selected-text {
+  background: var(--shell-tint-200) !important;
+  color: var(--shell-primary) !important;
+  font-weight: 700;
+  box-shadow: none;
+}
+.lms-content-page .pill-filters .ant-segmented-item-selected-text .ant-segmented-item-label {
+  color: var(--shell-primary) !important;
+}
+.lms-content-page .pill-toolbar {
+  gap: 12px;
+  padding: 16px 24px;
+  background: var(--shell-surface);
+}
+.lms-content-page .pill-toolbar .ant-input-affix-wrapper {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--shell-line-150);
+  background: var(--shell-surface);
+  box-shadow: none;
+}
+.lms-content-page .pill-toolbar .ant-input-affix-wrapper input::placeholder { color: var(--tone-727587); }
+.lms-content-page .pill-toolbar .ant-btn-primary {
+  height: 36px;
+  padding: 0 16px;
+  font-weight: 600;
+  border-radius: 10px;
+  background: var(--shell-accent) !important;
+  box-shadow: 0 2px 6px color-mix(in srgb, var(--shell-accent) 25%, transparent);
+}
+.lms-content-page .pill-toolbar .ant-btn-primary:hover { background: var(--shell-accent-hover) !important; }
+.lms-content-page .pill-toolbar .ant-btn-default { height: 36px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--shell-line-150); font-weight: 600; color: var(--shell-text-900); box-shadow: none; }
+.lms-content-page .pill-toolbar .ant-btn-default:hover { border-color: var(--shell-primary-soft); color: var(--shell-primary); }
+.lms-content-page .pill-toolbar .ant-btn-default { height: 32px; padding: 0 12px; font-size: 13px; border-radius: 8px; }
+
+/* Row / card action icons: the platform shows every tone the same - grey icon on white, lavender + lift on hover. */
+.lms-content-page .tenant-action,
+.lms-content-page .tenant-action:is(.is-blue, .is-amber, .is-green, .is-red, .is-slate, .is-purple) { color: var(--shell-text-600); }
+.lms-content-page .tenant-action { transition: background 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease, transform 140ms ease; }
+.lms-content-page .tenant-action:hover:not(:disabled) { background: var(--shell-tint-200); border-color: var(--shell-primary-soft); color: var(--shell-primary-dark); box-shadow: 0 3px 10px color-mix(in srgb, var(--shell-side) 18%, transparent); transform: translateY(-1px); }
+.lms-content-page .tenant-action:active:not(:disabled) { background: var(--shell-tint-300); border-color: var(--shell-primary-dark); color: var(--shell-primary-dark); box-shadow: none; transform: none; }
+
+/* Course card quick actions: a course assigned from the platform shows the same two buttons, disabled (preview only). */
+.lms-content-page .course-grid-quick-slot { display: inline-flex; }
+/* Disabled = the platform's button exactly (white circle, purple icon, soft shadow), it just doesn't react: no hover
+   fill, no grow, a not-allowed cursor, and the wrapper's tooltip says why. */
+.lms-content-page .course-grid-quick button:disabled,
+.lms-content-page .course-grid-quick button:disabled:hover {
+  cursor: not-allowed; transform: none; opacity: 1;
+  color: var(--shell-primary); background: color-mix(in srgb, var(--shell-surface) 95%, transparent); box-shadow: 0 2px 8px color-mix(in srgb, var(--shell-shade) 25%, transparent);
+}
+.lms-content-page .course-grid-quick-slot:has(button:disabled) { cursor: not-allowed; }

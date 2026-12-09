@@ -1,0 +1,8 @@
+/* Cards (antd Card), everywhere in the app. */
+
+/* Cards: white on the grey page, a soft border, 12px radius, a hairline shadow. */
+.ant-card {
+  border: 1px solid var(--card-border);
+  box-shadow: var(--card-elevation);
+  border-radius: 12px;
+}

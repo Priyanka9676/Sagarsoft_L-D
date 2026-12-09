@@ -1,0 +1,95 @@
+/* Screens: General Policy Documents (lists, viewer, edit page, reports, dashboard), laid out as the previous LMS's
+   screens. Colours come from the tenant's brand variables; only status colours are fixed. */
+
+.policy-page .policy-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 12px; color: var(--shell-primary); font-size: 13px; font-weight: 600; text-decoration: none; }
+.policy-page .policy-title { margin-bottom: 4px; color: var(--shell-text-900); font-weight: 700; }
+.policy-page > .policy-title { margin-bottom: 14px; }
+.policy-card { padding: 18px 20px; background: var(--shell-surface); border: 1px solid var(--shell-line-150); border-radius: 14px; }
+.policy-sub { margin-bottom: 8px; color: var(--shell-text-500); font-size: 12.5px; }
+.policy-help { margin: 8px 0 0; color: var(--shell-text-400); font-size: 12px; }
+.policy-error { display: inline-flex; align-items: center; gap: 5px; color: var(--tone-dc2626); font-size: 12.5px; }
+
+/* List and card headers: icon, title and count on the left; search and buttons on the right */
+.policy-list-head { justify-content: space-between; }
+.policy-list-title, .policy-card-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; color: var(--shell-text-900); font-size: 14px; font-weight: 700; }
+.policy-card-title { margin-bottom: 16px; }
+.policy-list-icon { display: inline-flex; color: var(--shell-primary); }
+.policy-list-title .list-card-count, .policy-card-title .list-card-count { font-weight: 500; }
+.policy-list-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+
+/* The edit page's forms: the popups' 16px between rows (rows of fields, as the previous LMS's) */
+.policy-form { display: flex; flex-direction: column; gap: 16px; }
+.policy-form.ant-form-vertical .ant-form-item { margin-bottom: 0; }
+
+/* Mandatory as a boxed choice, as the Course Content popup's "Include an Assessment": the name, its meaning under it */
+.policy-option { padding: 12px 16px; border: 1px solid var(--shell-line-150); border-radius: 12px; background: var(--shell-tint-50); }
+.policy-option .ant-form-item { margin-bottom: 0; }
+.policy-option .ant-checkbox-wrapper { align-items: flex-start; }
+.policy-option .ant-checkbox { align-self: flex-start; margin-top: 3px; }
+.policy-option .policy-option-title { color: var(--shell-text-900); font-weight: 600; }
+/* (repeated under .brand-modal: the popups' 14px text rule is more specific than .policy-option alone) */
+.policy-option .policy-option-sub,
+.ant-modal.brand-modal .policy-option .policy-option-sub { display: block; color: var(--shell-text-500); font-size: 12px; font-weight: 400; }
+
+/* The document field: a dashed drop area (click or drag a file in), as the Course Content cover; the chosen file under it */
+.policy-drop .ant-upload-drag { border: 2px dashed var(--shell-line-300); border-radius: 12px; background: var(--shell-tint-50); transition: background 120ms, border-color 120ms; }
+.policy-drop .ant-upload-drag:not(.ant-upload-disabled):hover,
+.policy-drop .ant-upload-drag.ant-upload-drag-hover { border-color: var(--shell-primary); background: var(--shell-tint-100); }
+.policy-drop .ant-upload-drag .ant-upload-btn { padding: 20px 16px; }
+.policy-drop .policy-drop-inner { display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.policy-drop .policy-drop-icon { display: inline-flex; margin-bottom: 4px; color: var(--shell-text-400); }
+.policy-drop .policy-drop-title,
+.ant-modal.brand-modal .policy-drop .policy-drop-title { color: var(--shell-primary); font-size: 13px; font-weight: 600; }
+.policy-drop .policy-drop-sub,
+.ant-modal.brand-modal .policy-drop .policy-drop-sub { color: var(--shell-text-500); font-size: 12px; }
+.policy-drop .ant-upload-list-item { height: 36px; margin-top: 8px; padding: 0 10px; border: 1px solid var(--shell-line-150); border-radius: 10px; background: var(--shell-surface); }
+.policy-drop .ant-upload-list-item-name { color: var(--shell-text-900); }
+
+/* Versions: number, status and Live on the left, preview and download on the right, the next step under them */
+.policy-version { padding: 14px 0; border-top: 1px solid var(--shell-line-150); }
+.policy-version:first-child { padding-top: 0; border-top: 0; }
+.policy-version-number { color: var(--shell-text-900); font-size: 14px; }
+.policy-version .policy-sub { margin: 4px 0 0; }
+.policy-history { margin: 10px 0 0; padding-left: 16px; color: var(--shell-text-500); font-size: 12px; overflow-wrap: anywhere; }
+.ant-btn.policy-btn-approve:not(:disabled) { color: var(--tone-15803d); border-color: var(--tone-86c79d); }
+.ant-btn.policy-btn-approve:not(:disabled):hover { color: var(--tone-116b33) !important; border-color: var(--tone-15803d) !important; background: var(--tone-f0faf3) !important; }
+
+/* The viewer: the title over the document, then the acknowledgement card (status left, confirmation right) */
+.policy-viewer-title { margin: 0 0 2px; color: var(--shell-primary); font-size: 16px; font-weight: 700; }
+.policy-viewer-sub { margin: 0 0 14px; color: var(--shell-text-500); font-size: 13px; }
+.policy-document-card { padding: 12px; margin-bottom: 12px; }
+.policy-document .doc-pages { max-height: 70vh; }
+.policy-ack { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
+.policy-ack-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.policy-viewed { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; color: var(--tone-16804a); background: var(--tone-edf8f1); font-size: 12px; font-weight: 600; }
+.policy-acknowledged { display: inline-flex; align-items: center; gap: 6px; color: var(--tone-16804a); font-size: 13.5px; font-weight: 600; }
+
+/* The Policies and My Policies tables, laid out like the Learning Progress Report: its 14px side padding (the column
+   widths in policyParts COL count on it), tags on one line ending in "…"; they share their width out by percentage,
+   as the Course Schedule table does. (The dashboard's report tables keep the Course Content tables' look instead.) */
+.ant-table-wrapper.tenant-table tr.policy-removed td { opacity: 0.6; }
+.list-card.policy-table .tenant-table .tenant-status { white-space: nowrap; }
+.policy-name-cell { display: flex; flex-direction: column; min-width: 0; }
+.policy-name-note { color: var(--shell-text-400); font-size: 12px; line-height: 17px; }
+.list-card.policy-table .ant-table-wrapper.tenant-table .ant-table-thead > tr > th:not(:first-child),
+.list-card.policy-table .ant-table-wrapper.tenant-table .ant-table-tbody > tr:not(.ant-table-measure-row) > td:not(:first-child) { padding-inline: 14px !important; }
+.list-card.policy-table .tenant-table .ant-tag { max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: middle; }
+.list-card.policy-table .tenant-table .tenant-usage { max-width: 110px; }
+.list-card.policy-table .pager { border-top: 1px solid var(--shell-line-150); }
+.policy-mandatory { font-weight: 600; color: var(--shell-text-900); white-space: nowrap; }
+/* The status report's worded row buttons (Viewed / Pending / By Dept) */
+.policy-row-link { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border: 1px solid var(--shell-line-200); border-radius: 8px; color: var(--shell-text-700); font-size: 12.5px; font-weight: 600; white-space: nowrap; text-decoration: none; background: var(--shell-surface); }
+.policy-row-link:hover, .policy-row-link:focus-visible { border-color: var(--shell-primary-soft); color: var(--shell-primary); background: var(--shell-tint-50); }
+/* An employee's acknowledgement: a coloured dot and words, not a filled pill; the date sits under the state */
+.policy-ack-state { display: inline-flex; align-items: flex-start; gap: 8px; font-weight: 600; line-height: 1.4; text-align: left; }
+.policy-ack-state .dot { flex: none; width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: currentColor; }
+.policy-ack-state.is-green { color: var(--tone-16804a); }
+.policy-ack-state.is-amber { color: var(--tone-a96a09); }
+.policy-ack-state.is-slate { color: var(--shell-text-500); }
+.policy-ack-date { display: block; font-weight: 400; color: var(--shell-text-500); }
+
+/* ---- General Policy Dashboard ---- */
+/* Quick Access: icon on top and centred, five in a row on wide screens (the previous LMS's cards) */
+.lms-dashboard .qa-card.is-stacked { flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; padding: 20px 16px; text-align: center; }
+.lms-dashboard .qa-card.is-stacked .qa-icon { margin: 0 0 12px; }
+.lms-dashboard .qa-card.is-stacked .qa-title { margin-bottom: 4px; }

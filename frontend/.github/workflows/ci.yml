@@ -1,0 +1,71 @@
+name: CI
+
+# Every pull request and every push to develop/main runs lint, the tests and a production build.
+# A push to develop (or "Run workflow" on develop) also deploys to staging (https://<tenant>.staging.kanvaslearn.com) once the build passes.
+# Live is never deployed from this repository.
+
+on:
+  pull_request:
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+        env:
+          VITE_API_BASE_URL: http://localhost:8000
+
+  build:
+    name: Lint and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+        env:
+          VITE_API_BASE_URL: https://api.staging.kanvaslearn.com
+
+  deploy-staging:
+    name: Deploy to staging
+    needs: build
+    if: github.ref == 'refs/heads/develop' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    concurrency:
+      group: deploy-staging-kanvas-tenant-lms
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install -g @railway/cli@5.75.0
+      - name: Deploy kanvas-tenant-lms to staging
+        run: railway up --ci --service kanvas-tenant-lms
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_STAGING_TOKEN }}
+      - name: Health check
+        run: |
+          for _ in $(seq 1 30); do
+            curl -fsS https://kan.staging.kanvaslearn.com/healthz && exit 0
+            sleep 10
+          done
+          exit 1
