@@ -1,22 +1,118 @@
-/* No fade-in: this takes over from the same-looking splash in index.html, and a fade would flash the page behind it. */
+/* The launch splash. No fade-in: it takes over from the same-looking splash in index.html (the .boot-* rules there).
+   The background is the saved brand colour (var(--shell-side)), lit by a soft spotlight and darkened towards the edges, with a faint grid,
+   slow-rising dust and a little film grain (so the dark gradient does not band). The logo sits on a white disc: its orange reads on
+   any brand colour. Round it: a comet that chases the ring, waves that leave it, and a satellite that circles it.
+   Every moving part is a transform or an opacity, so it stays smooth while the app loads.
+   --phase is the time since the page opened, negated (set where the splash is drawn: the script in index.html, and SplashScreen.tsx),
+   so the splash in index.html and the one React draws in its place are at the same point of every cycle and nothing jumps when one
+   takes over from the other. The two files carry the same rules (prefix boot here, splash in the other): change both the same way. */
 .splash {
-  position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
-  background: radial-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1.5px) 0 0 / 26px 26px, var(--shell-side); /* flat brand colour with a faint dot grid */
-  color: #fff;
+  --bg: var(--shell-side);
+  --warm: 240, 128, 58; /* the logo's orange, as r, g, b */
+  --edge: color-mix(in srgb, var(--bg) 50%, #000);
+  --s: clamp(144px, 17vmin, 200px); /* the logo's size */
+  --t: calc(var(--s) * 0.035); /* the ring's thickness */
+  position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; overflow: hidden;
+  color: #fff; font-family: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  background: radial-gradient(ellipse 85% 75% at 50% 42%, color-mix(in oklch, var(--bg) 86%, #fff) 0%, var(--bg) 42%, var(--edge) 100%);
 }
-.splash-center { display: flex; flex-direction: column; align-items: center; }
-/* The logo sits on a white disc, so its orange reads on any brand colour; the ring is white. As .boot-mark in index.html. */
-.splash-mark {
-  width: 132px; height: 132px; margin-bottom: 24px;
-  --lotus-plate: #fff; --lotus-track: rgba(255, 255, 255, 0.16); --lotus-arc: #fff;
+.splash::before { /* the grid, there only around the logo */
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px) 50% 42% / 64px 64px,
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px) 50% 42% / 64px 64px;
+  -webkit-mask-image: radial-gradient(ellipse 50% 48% at 50% 42%, #000, transparent); mask-image: radial-gradient(ellipse 50% 48% at 50% 42%, #000, transparent);
 }
-.splash-name { margin-bottom: 8px; font: 700 22px/28px 'Inter', ui-sans-serif, system-ui, sans-serif; } /* as .boot-name in index.html */
-.splash-logo-plate { display: inline-flex; margin-bottom: 12px; padding: 8px 14px; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2); }
-.splash-logo-plate img { display: block; height: 32px; max-width: 220px; object-fit: contain; }
-.splash-label { margin: 0 0 18px; font-size: 14px; color: rgba(255, 255, 255, 0.72); }
-.splash-bar { position: relative; width: 176px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-.splash-bar i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 3px; background: #fff; animation: splash-slide 1.4s ease-in-out infinite; }
-.splash-foot { position: absolute; bottom: 28px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12px; color: rgba(255, 255, 255, 0.6); }
+.splash::after { /* film grain, under the content */
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0.22; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 -.2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+.splash-bg { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.splash-bg::after { /* the vignette, over the dust */
+  content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 78% 72% at 50% 42%, transparent 50%, var(--edge) 100%);
+}
+.splash-stars { /* two layers of dust (tiles that repeat, so the loop never shows a seam), rising at different speeds */
+  --tile: 640px; position: absolute; left: 0; right: 0; top: 0; height: calc(100% + var(--tile)); will-change: transform; opacity: 0.85;
+  background:
+    radial-gradient(circle at 8% 14%, rgba(255, 255, 255, 0.6) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 31% 63%, rgba(255, 255, 255, 0.38) 0 1.2px, transparent 2.6px),
+    radial-gradient(circle at 57% 27%, rgba(255, 196, 150, 0.55) 0 1.4px, transparent 3px),
+    radial-gradient(circle at 76% 82%, rgba(255, 255, 255, 0.42) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 93% 46%, rgba(255, 255, 255, 0.32) 0 1.6px, transparent 3px),
+    radial-gradient(circle at 44% 94%, rgba(255, 255, 255, 0.5) 0 1px, transparent 2.2px) 0 0 / var(--tile) var(--tile);
+  animation: splash-rise 70s linear infinite; animation-delay: var(--phase, 0s);
+}
+.splash-stars.b {
+  --tile: 900px; opacity: 0.6;
+  background:
+    radial-gradient(circle at 18% 36%, rgba(255, 255, 255, 0.55) 0 1.3px, transparent 2.8px),
+    radial-gradient(circle at 64% 12%, rgba(255, 196, 150, 0.5) 0 1.8px, transparent 3.4px),
+    radial-gradient(circle at 83% 58%, rgba(255, 255, 255, 0.4) 0 1.2px, transparent 2.6px),
+    radial-gradient(circle at 37% 86%, rgba(255, 255, 255, 0.5) 0 1.5px, transparent 3px),
+    radial-gradient(circle at 71% 33%, rgba(255, 255, 255, 0.09) 0 7px, transparent 15px),
+    radial-gradient(circle at 12% 71%, rgba(255, 190, 140, 0.1) 0 10px, transparent 20px) 0 0 / var(--tile) var(--tile);
+  animation-duration: 110s;
+}
+.splash-center { position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; }
+.splash-mark { position: relative; width: var(--s); height: var(--s); margin-bottom: 32px; --lotus-plate: #fff; }
+.splash-mark::before { /* a warm glow that breathes behind the disc */
+  content: ''; position: absolute; inset: -38%; border-radius: 50%; z-index: -1; pointer-events: none;
+  background: radial-gradient(circle closest-side, rgba(var(--warm), 0.62) 0%, rgba(var(--warm), 0.4) 50%, rgba(var(--warm), 0.12) 72%, transparent 100%);
+  animation: splash-halo 3.2s ease-in-out infinite; animation-delay: var(--phase, 0s);
+}
+.splash-wave { /* three rings leave the logo one after the other, widening and fading */
+  position: absolute; inset: 0; z-index: -1; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.5); opacity: 0; pointer-events: none;
+  animation: splash-wave 5.4s cubic-bezier(0.16, 0.6, 0.3, 1) infinite; animation-delay: var(--phase, 0s);
+}
+.splash-wave.w2 { animation-delay: calc(var(--phase, 0s) - 1.8s); }
+.splash-wave.w3 { animation-delay: calc(var(--phase, 0s) - 3.6s); }
+.splash-orbit { /* a faint dashed orbit, and a spark that circles it */
+  position: absolute; inset: -19%; border-radius: 50%; border: 1px dashed rgba(255, 255, 255, 0.26); pointer-events: none;
+  animation: splash-spin 16s linear infinite reverse; animation-delay: var(--phase, 0s);
+}
+.splash-orbit::after {
+  content: ''; position: absolute; top: -4px; left: calc(50% - 4px); width: 8px; height: 8px; border-radius: 50%;
+  background: #ffcfa8; box-shadow: 0 0 12px 3px rgba(var(--warm), 0.8);
+}
+.splash-track { position: absolute; inset: 2.25%; border-radius: 50%; box-shadow: inset 0 0 0 var(--t) rgba(255, 255, 255, 0.17); pointer-events: none; }
+.splash-spin { position: absolute; inset: 2.25%; border-radius: 50%; pointer-events: none; filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.55)); animation: splash-spin 1.7s linear infinite; animation-delay: var(--phase, 0s); }
+.splash-comet { /* the ring's bright arc: a head that leads and a tail that fades behind it */
+  position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 36%, rgba(255, 232, 210, 0.38) 62%, rgba(255, 244, 232, 0.92) 90%, #fff 100%);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - var(--t)), #000 calc(100% - var(--t) + 1px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - var(--t)), #000 calc(100% - var(--t) + 1px));
+}
+.splash-comet::after { content: ''; position: absolute; top: 0; left: calc(50% - var(--t) / 2); width: var(--t); height: var(--t); border-radius: 50%; background: #fff; }
+.splash-mark > svg { position: relative; display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.26)); }
+.splash-mark .lotus-track, .splash-mark .lotus-arc { display: none; } /* the ring is drawn by .splash-spin and .splash-track instead */
+.splash-name {
+  margin: 0 0 10px; font: 700 clamp(24px, 2.8vmin, 30px)/1.2 'Inter', ui-sans-serif, system-ui, sans-serif; letter-spacing: 0.02em; color: #fff;
+  background: linear-gradient(100deg, #fff 0 43%, #ffd9bd 50%, #fff 57% 100%) 100% 0 / 300% 100%;
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 2px 12px rgba(0, 0, 0, 0.28));
+  animation: splash-shimmer 2.8s ease-in-out infinite; animation-delay: var(--phase, 0s);
+}
+.splash-plate { display: inline-flex; margin-bottom: 12px; padding: 8px 14px; border-radius: 12px; background: #fff; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22); }
+.splash-plate img { display: block; height: 32px; max-width: 220px; object-fit: contain; }
+.splash-label { margin: 0 0 22px; font-size: 14px; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.78); animation: splash-label 2.4s ease-in-out infinite; animation-delay: var(--phase, 0s); }
+.splash-bar { position: relative; width: 220px; height: 3px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.splash-bar i {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 42%; border-radius: 3px; translate: -100% 0;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0), #fff 60%, #ffcfa8); box-shadow: 0 0 10px rgba(255, 255, 255, 0.5);
+  animation: splash-slide 1.5s ease-in-out infinite; animation-delay: var(--phase, 0s);
+}
+.splash-foot { position: absolute; z-index: 1; bottom: 28px; left: 0; right: 0; margin: 0; text-align: center; font-size: 12px; letter-spacing: 0.02em; color: rgba(255, 255, 255, 0.6); }
 .splash-foot strong { color: #fff; }
-@keyframes splash-slide { 0% { left: -40%; } 100% { left: 100%; } }
-@media (prefers-reduced-motion: reduce) { .splash-bar i { animation-duration: 3s; } }
+@keyframes splash-spin { to { rotate: 360deg; } }
+@keyframes splash-rise { to { transform: translate3d(0, calc(var(--tile) * -1), 0); } }
+@keyframes splash-halo { 0%, 100% { opacity: 0.55; scale: 0.9; } 50% { opacity: 1; scale: 1.06; } }
+@keyframes splash-wave { 0% { opacity: 0; scale: 0.9; } 9% { opacity: 0.34; } 65% { opacity: 0.07; } 100% { opacity: 0; scale: 8; } }
+@keyframes splash-shimmer { to { background-position: 0 0; } }
+@keyframes splash-label { 0%, 100% { opacity: 0.62; } 50% { opacity: 1; } }
+@keyframes splash-slide { to { translate: 238% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .splash-stars, .splash-orbit, .splash-mark::before, .splash-name, .splash-label { animation: none; }
+  .splash-wave { display: none; }
+  .splash-name { background-position: 0 0; }
+  .splash-spin { animation-duration: 4s; }
+  .splash-bar i { animation-duration: 3s; }
+}

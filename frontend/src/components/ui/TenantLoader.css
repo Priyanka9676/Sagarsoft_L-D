@@ -10,10 +10,11 @@
   fill: none; stroke: var(--lotus-arc); stroke-width: 3.5; stroke-linecap: round;
   transform-box: view-box; transform-origin: 50px 50px;
   animation: lotus-spin 2s linear infinite, lotus-dash 1.5s ease-in-out infinite;
+  animation-delay: var(--phase, 0s); /* --phase: set by the launch splash (SplashScreen.css) so it carries on where index.html's splash was; no loader sets it otherwise */
 }
 /* scale and translate, not transform: the logo sits inside a group whose transform attribute places it. */
-.lotus-logo { transform-box: view-box; transform-origin: 50px 50px; animation: lotus-breathe 2.4s ease-in-out infinite; }
-.lotus-sheen { animation: lotus-sheen 2.4s ease-in-out infinite; }
+.lotus-logo { transform-box: view-box; transform-origin: 50px 50px; animation: lotus-breathe 2.4s ease-in-out infinite; animation-delay: var(--phase, 0s); }
+.lotus-sheen { animation: lotus-sheen 2.4s ease-in-out infinite; animation-delay: var(--phase, 0s); }
 @keyframes lotus-spin { to { rotate: 360deg; } }
 @keyframes lotus-dash {
   0% { stroke-dasharray: 1 150; stroke-dashoffset: 0; }
