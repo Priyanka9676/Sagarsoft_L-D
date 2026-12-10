@@ -1,4 +1,4 @@
-"""Tenant course authoring (create, edit, deactivate - own courses only): every route needs `content.view`."""
+"""Course authoring (create, edit, deactivate): every route needs `content.view`."""
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Query, Request, UploadFile, status
 
 from ..schemas.courses import CourseIn, CourseModuleUpdate, CourseUpdate, QuizQuestionUpdate
@@ -41,10 +41,10 @@ def upload_scorm(request: Request, file: UploadFile = File(...), ctx: AuthContex
 
 @router.post("/courses", response_model=TenantCourseOut, status_code=status.HTTP_201_CREATED)
 def create_course(body: CourseIn, request: Request, ctx: AuthContext = Depends(require_privilege("content.view"))):
-    """Creates the course for the caller's tenant: a kan.courses row plus its kan.tenant_courses link. No approval.
+    """Creates a course. No approval.
     Same body as Kanvas' POST /api/courses. `code` is used when given (409 if taken) and generated when blank;
     price, type, status, lmsCourseId and scormPackage are ignored (the server sets them). The certificate template is
-    chosen by `certificateId` only (a tenant's own active template, or the default)."""
+    chosen by `certificateId` only (an active template, or the default)."""
     return service.course_out(ctx, service.create_course(ctx, request, body))
 
 
@@ -53,7 +53,7 @@ def create_module(
     course_id: int, body: TenantModuleIn, request: Request, background: BackgroundTasks,
     ctx: AuthContext = Depends(require_privilege("content.view")),
 ):
-    """Adds one module to a course the caller's tenant created. Media / SCORM come from the upload calls. Learners still
+    """Adds one module to a course. Media / SCORM come from the upload calls. Learners still
     taking the course get a Course Update notification (at most one a day per course)."""
     return service.create_module(ctx, request, course_id, body, background)
 
@@ -62,17 +62,17 @@ def create_module(
 def create_quiz_question(
     course_id: int, body: TenantQuizQuestionIn, request: Request, ctx: AuthContext = Depends(require_privilege("content.view"))
 ):
-    """Adds one quiz question (needs at least one module first) to a course the caller's tenant created."""
+    """Adds one quiz question (needs at least one module first) to a course."""
     return service.create_quiz_question(ctx, request, course_id, body)
 
 
-# Edits are PUT with a partial body (omitted fields stay as they are). Platform courses and other tenants' courses are 404.
+# Edits are PUT with a partial body (omitted fields stay as they are). An unknown course is 404.
 @router.put("/courses/{course_id}", response_model=TenantCourseOut)
 def update_course(
     course_id: int, body: CourseUpdate, request: Request, background: BackgroundTasks,
     ctx: AuthContext = Depends(require_privilege("content.view")),
 ):
-    """Edits a course the caller's tenant created. Same body as Kanvas' PATCH /api/courses/{id}. `status`
+    """Edits a course. Same body as Kanvas' PATCH /api/courses/{id}. `status`
     ("Active"/"Inactive") deactivates or reactivates it; deactivating needs a `reason` of 3+ characters."""
     return service.course_out(ctx, service.update_course(ctx, request, course_id, body, background))
 
@@ -82,7 +82,7 @@ def update_module(
     course_id: int, module_id: int, body: CourseModuleUpdate, request: Request, background: BackgroundTasks,
     ctx: AuthContext = Depends(require_privilege("content.view")),
 ):
-    """Edits a module of a course the caller's tenant created (including `status`, to hide or show it)."""
+    """Edits a module of a course (including `status`, to hide or show it)."""
     return service.update_module(ctx, request, course_id, module_id, body, background)
 
 
@@ -91,7 +91,7 @@ def update_quiz_question(
     course_id: int, question_id: int, body: QuizQuestionUpdate, request: Request,
     ctx: AuthContext = Depends(require_privilege("content.view")),
 ):
-    """Edits a quiz question of a course the caller's tenant created."""
+    """Edits a quiz question of a course."""
     return service.update_quiz_question(ctx, request, course_id, question_id, body)
 
 
@@ -99,5 +99,5 @@ def update_quiz_question(
 def delete_quiz_question(
     course_id: int, question_id: int, request: Request, ctx: AuthContext = Depends(require_privilege("content.view"))
 ):
-    """Deletes a quiz question of a course the caller's tenant created."""
+    """Deletes a quiz question of a course."""
     service.delete_quiz_question(ctx, request, course_id, question_id)

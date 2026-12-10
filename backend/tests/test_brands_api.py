@@ -1,4 +1,4 @@
-"""GET /api/brands/by-host?host=...: the public branding of the domain the visitor is on."""
+"""GET /api/brands/by-host?host=...: the public branding the login page of any host shows (the application has one brand)."""
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,12 +7,9 @@ from app.core.database import get_read_db
 from app.main import app
 
 
-def seed_tenant(db, id_, host, *, brand=True, status="Active", **brand_kw):
-    """A tenant served from `host` and (unless brand=False) with its own brand, linked through tenants.brand_id."""
-    if brand:
-        fields = {"display_name": f"{host} LMS", "short_name": host, "primary_color": "#112233", "secondary_color": "#ffffff", **brand_kw}
-        db.add(m.Brand(id=id_, **fields))
-    db.add(m.Tenant(id=id_, name=f"Tenant {id_}", code=f"t{id_}", status=status, domain=host, brand_id=id_ if brand else None))
+def seed_brand(db, id_, name, **brand_kw):
+    fields = {"display_name": f"{name} LMS", "short_name": name, "primary_color": "#112233", "secondary_color": "#ffffff", **brand_kw}
+    db.add(m.Brand(id=id_, **fields))
 
 
 @pytest.fixture()
@@ -25,10 +22,8 @@ def client(Session):
             s.close()
 
     with Session() as db:
-        seed_tenant(db, 1, "acme.localhost", accent_color="#ff0000", login_headline="Welcome", login_feature_points=["Fast", "Safe"])
-        seed_tenant(db, 2, "beta.localhost:5713")
-        seed_tenant(db, 6, "suspended.localhost", status="Inactive")
-        seed_tenant(db, 7, "nobrand.localhost", brand=False)
+        seed_brand(db, 1, "acme.localhost", accent_color="#ff0000", login_headline="Welcome", login_feature_points=["Fast", "Safe"])
+        seed_brand(db, 2, "beta.localhost:5713")
         db.commit()
     app.dependency_overrides[get_read_db] = _db
     yield TestClient(app)
@@ -47,21 +42,23 @@ def test_returns_the_brand_in_camel_case_without_internal_fields(client):
     assert body["brandId"] == 1
     assert body["host"] == "acme.localhost"
     assert body["displayName"] == "acme.localhost LMS"
-    assert body["tenantName"] == "Tenant 1"  # the tenant's own name, apart from the brand's display name
+    assert body["tenantName"] == "acme.localhost LMS"  # the organisation's name: the brand's display name
     assert body["primaryColor"] == "#112233"
     assert body["accentColor"] == "#ff0000"
     assert body["loginHeadline"] == "Welcome"
     assert body["loginFeaturePoints"] == ["Fast", "Safe"]
     assert body["logoUrl"] is None
-    assert body["loginPage"] is None  # never saved: the tenant app's default layout
+    assert body["loginPage"] is None  # never saved: the web app's default layout
     for internal in ("id", "tenantId", "isActive", "createdAt", "updatedAt", "createdBy", "modifiedBy"):
         assert internal not in body
     assert r.headers["cache-control"] == "no-store"
 
 
-@pytest.mark.parametrize("host", ["acme.localhost", "ACME.localhost", "  acme.localhost ", "beta.localhost:5713"])
-def test_matches_the_stored_host_ignoring_case_and_surrounding_spaces(client, host):
-    assert get(client, host).json()["isUserDomainActive"] is True
+@pytest.mark.parametrize("host", ["acme.localhost", "ACME.localhost", "  acme.localhost ", "beta.localhost:5713", "any.example.com"])
+def test_every_host_gets_the_one_brand(client, host):
+    body = get(client, host).json()
+    assert body["isUserDomainActive"] is True and body["brandId"] == 1
+    assert body["host"] == host.strip().lower()
 
 
 def test_host_is_required(client):

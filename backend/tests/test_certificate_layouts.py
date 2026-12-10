@@ -14,7 +14,7 @@ from app.services import certificates as service
 COLORS = ["#5c2d91", "#f5b800", "#ffffff"]
 CERT = SimpleNamespace(
     number="LMS-0001", learner_name="Ann Learner", course_name="Safety at Work", score=90, issued_at=datetime(2026, 10, 1), valid_until=None,
-    tenant_id=1, certificate_templates_id=1,
+    certificate_templates_id=1,
 )
 
 
@@ -93,15 +93,15 @@ def test_the_default_template_draws_the_tenants_branding_logo_and_never_a_tenant
     t = template(db, "classic")
     t.is_default, t.tenant_logo = True, "d" * 32 + ".png"  # a tenant logo left on the default row is ignored
     db.commit()
-    monkeypatch.setattr(branding, "default_certificate_logo_url", lambda _db, _tenant_id: "/api/brands/20?image=x.png")
+    monkeypatch.setattr(branding, "default_certificate_logo_url", lambda _db: "/api/brands/20?image=x.png")
     assert service.detail_out(db, CERT).tenant_logo_url == "/api/brands/20?image=x.png"
-    monkeypatch.setattr(branding, "default_certificate_logo_url", lambda _db, _tenant_id: None)
+    monkeypatch.setattr(branding, "default_certificate_logo_url", lambda _db: None)
     assert service.detail_out(db, CERT).tenant_logo_url is None  # no branding: no tenant logo at all
 
 
 def test_a_certificate_issued_under_an_earlier_version_of_the_default_is_still_a_default_one(db):
-    old = template(db, "classic")  # the version the certificate was issued under: no longer marked, no longer active
-    old.is_active, old.tenant_logo = False, "d" * 32 + ".png"
+    old = template(db, "classic")  # the version the certificate was issued under: no longer marked, no longer current
+    old.is_current, old.tenant_logo = False, "d" * 32 + ".png"
     db.add(m.CertificateTemplate(
         certificate_id=old.certificate_id, version=2, name=old.name, colors=COLORS, status="Active", signatures=[], signature_details=[],
         is_default=True,
@@ -116,7 +116,6 @@ def test_no_other_template_ever_draws_the_brands_logo(db, world, brand_logo):
     db.add(default)
     template(db, "classic")  # not the default, and with no tenant logo of its own
     assert service.design_for(db, CERT.certificate_templates_id).is_default is False
-    CERT.tenant_id = world.acme  # a tenant whose brand has a logo
     assert service.detail_out(db, CERT).tenant_logo_url is None
 
 
@@ -139,7 +138,7 @@ def test_a_course_sample_certificate_carries_its_design_and_the_templates_tenant
     sample = courses_service.content_certificate_sample(learner(world.learner_a), world.live)
     assert (sample.layout, sample.learner_name, sample.course_name) == ("elegant", "Sample Learner", "Course C010")
     assert sample.tenant_logo_url == image_url(t.certificate_id, "d" * 32 + ".png")
-    assert sample.number == "ACME-CERTIFICATE-NUMBER"
+    assert sample.number == "SAGARSOFT-CERTIFICATE-NUMBER"
 
 
 def test_a_course_without_a_template_samples_the_classic_default(world, learner):
@@ -147,16 +146,6 @@ def test_a_course_without_a_template_samples_the_classic_default(world, learner)
 
     sample = courses_service.content_certificate_sample(learner(world.learner_a), world.live)
     assert sample.layout == "classic" and sample.tenant_logo_url is None
-
-
-def test_a_course_not_assigned_to_the_tenant_has_no_sample(world, learner):
-    from fastapi import HTTPException
-
-    from app.services import courses as courses_service
-
-    with pytest.raises(HTTPException) as err:
-        courses_service.content_certificate_sample(learner(world.learner_a), world.spare)
-    assert err.value.status_code == 404
 
 
 @pytest.mark.parametrize("layout", ["corporate", "minimal", "sidebar"])
@@ -199,26 +188,27 @@ def test_the_company_default_logo_is_sent_as_the_uploaded_image(db, monkeypatch)
 # ------------------------------------------------------------------ the default certificate's top-right logo = the tenant's brand (Admin Panel > Branding)
 @pytest.fixture()
 def brand_logo(db, world, monkeypatch):
-    """Acme is on a brand with a logo (its file exists); Beta is on a brand without one; Gamma has no brand."""
+    """The brand has a logo (its file exists)."""
     from app.services import branding
 
     monkeypatch.setattr(branding, "_brand_logo_exists", lambda brand_id, name: True)
-    db.add_all([
-        m.Brand(id=20, display_name="Acme Brand", short_name="AB", logo_url="acme-logo.png", primary_color="#111111", secondary_color="#222222"),
-        m.Brand(id=21, display_name="Beta Brand", short_name="BB", logo_url=None, primary_color="#111111", secondary_color="#222222"),
-    ])
-    db.flush()
-    db.get(m.Tenant, world.acme).brand_id = 20
-    db.get(m.Tenant, world.beta).brand_id = 21
+    db.add(m.Brand(id=20, display_name="Sagarsoft Brand", short_name="SB", logo_url="acme-logo.png", primary_color="#111111", secondary_color="#222222"))
     db.commit()
 
 
-def test_the_default_certificate_logo_is_the_tenants_brand_logo(db, world, brand_logo):
+def test_the_default_certificate_logo_is_the_brand_logo(db, world, brand_logo):
     from app.services import branding
 
-    assert branding.default_certificate_logo_url(db, world.acme) == "/api/brands/20?image=acme-logo.png"
-    assert branding.default_certificate_logo_url(db, world.beta) is None  # a brand without a logo: nothing drawn
-    assert branding.default_certificate_logo_url(db, world.gamma) is None  # no brand at all
+    assert branding.default_certificate_logo_url(db) == "/api/brands/20?image=acme-logo.png"
+    db.get(m.Brand, 20).logo_url = None  # a brand without a logo: nothing drawn
+    db.commit()
+    assert branding.default_certificate_logo_url(db) is None
+
+
+def test_no_brand_at_all_draws_nothing(db, world):
+    from app.services import branding
+
+    assert branding.default_certificate_logo_url(db) is None
 
 
 def test_an_inactive_brand_or_a_missing_logo_file_draws_nothing(db, world, brand_logo, monkeypatch):
@@ -226,14 +216,14 @@ def test_an_inactive_brand_or_a_missing_logo_file_draws_nothing(db, world, brand
 
     db.get(m.Brand, 20).is_active = False
     db.commit()
-    assert branding.default_certificate_logo_url(db, world.acme) is None
+    assert branding.default_certificate_logo_url(db) is None
     db.get(m.Brand, 20).is_active = True
     db.commit()
     monkeypatch.setattr(branding, "_brand_logo_exists", lambda brand_id, name: False)
-    assert branding.default_certificate_logo_url(db, world.acme) is None
+    assert branding.default_certificate_logo_url(db) is None
 
 
-def test_the_tenant_course_preview_of_the_default_certificate_draws_the_brand_logo(db, world, learner, brand_logo):
+def test_the_course_preview_of_the_default_certificate_draws_the_brand_logo(db, world, learner, brand_logo):
     from app.services import courses as courses_service
 
     default = template(db, "classic")

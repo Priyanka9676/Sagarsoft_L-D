@@ -60,13 +60,13 @@ def _list_rows(ctx: AuthContext, rng: DateRange, filters: dict, *, offset: int |
             completed=r.completed, in_progress=r.in_progress, completion_rate=_rate(r.completed, r.trainings),
             training_hours=_hours(r.hours), certificates=r.certificates, last_completed_at=r.last_completed_at,
         )
-        for r in repo.employee_rows(ctx.db, ctx.tenant_id, rng, offset=offset, limit=limit, **filters)
+        for r in repo.employee_rows(ctx.db, rng, offset=offset, limit=limit, **filters)
     ]
 
 
 def list_employees(ctx: AuthContext, rng: DateRange, filters: dict, p: PageParams) -> EmployeeHistoryPage:
     items = _list_rows(ctx, rng, filters, offset=p.offset, limit=p.page_size)
-    employees, with_training, trainings, completed, hours, certificates = repo.employee_totals(ctx.db, ctx.tenant_id, rng, **filters)
+    employees, with_training, trainings, completed, hours, certificates = repo.employee_totals(ctx.db, rng, **filters)
     return EmployeeHistoryPage(
         items=items, total=employees, page=p.page, page_size=p.page_size,
         summary=EmployeeHistorySummary(
@@ -77,7 +77,7 @@ def list_employees(ctx: AuthContext, rng: DateRange, filters: dict, p: PageParam
 
 
 def filter_options(ctx: AuthContext) -> EmployeeHistoryFilters:
-    locations, departments = repo.employee_places(ctx.db, ctx.tenant_id)
+    locations, departments = repo.employee_places(ctx.db)
     return EmployeeHistoryFilters(locations=locations, departments=departments)
 
 
@@ -135,11 +135,9 @@ def _summary(trainings: list[EmployeeTraining], policies: list[EmployeePolicy] |
     )
 
 
-def _policies(ctx: AuthContext, user) -> list[EmployeePolicy] | None:
-    """The published policies that apply to the employee and their acknowledgements; None without Policy Documents."""
-    if not ctx.enable_hr_policies:
-        return None
-    rows = policy_repo.rows(ctx.db, policy_repo.my_policies_select(ctx.tenant_id, user))
+def _policies(ctx: AuthContext, user) -> list[EmployeePolicy]:
+    """The published policies that apply to the employee and their acknowledgements."""
+    rows = policy_repo.rows(ctx.db, policy_repo.my_policies_select(user))
     return [
         EmployeePolicy(
             policy_number=r.policy_number, policy_name=r.policy_name, category=r.category, is_mandatory=r.is_mandatory,
@@ -151,13 +149,12 @@ def _policies(ctx: AuthContext, user) -> list[EmployeePolicy] | None:
 
 
 def employee_record(ctx: AuthContext, user_id: int, rng: DateRange) -> EmployeeHistoryOut:
-    found = repo.profile(ctx.db, ctx.tenant_id, user_id)
+    found = repo.profile(ctx.db, user_id)
     if found is None:
-        # another organisation's user looks exactly like a missing one
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Employee not found")
     user, role, manager = found
     today = utcnow().date()
-    trainings = [_training(r, today) for r in repo.trainings(ctx.db, ctx.tenant_id, user_id, rng)]
+    trainings = [_training(r, today) for r in repo.trainings(ctx.db, user_id, rng)]
     policies = _policies(ctx, user)
     return EmployeeHistoryOut(
         employee=EmployeeProfile(

@@ -8,7 +8,7 @@ from ..models import Course, Batch, Enrollment, LmsUser
 from ..core.enums import BatchStatus, EnrollmentStatus
 
 
-def list_rows(db: Session, tenant_id: int, *, course_id: int | None, status: BatchStatus | None, limit: int, offset: int):
+def list_rows(db: Session, *, course_id: int | None, status: BatchStatus | None, limit: int, offset: int):
     """One row per batch created while approval was required (`has_approval`), newest request first. The per-learner rows
     of a batch share created_by / approved_by / approved_at, so they are grouped on; `requested_at` is the first row's."""
     requester, decider = aliased(LmsUser), aliased(LmsUser)
@@ -24,11 +24,11 @@ def list_rows(db: Session, tenant_id: int, *, course_id: int | None, status: Bat
         .join(Course, Course.id == Batch.course_id)
         .outerjoin(
             Enrollment,
-            (Enrollment.tenant_id == Batch.tenant_id) & (Enrollment.batch_id == Batch.batch_id) & (Enrollment.user_id == Batch.user_id),
+            (Enrollment.batch_id == Batch.batch_id) & (Enrollment.user_id == Batch.user_id),
         )
-        .outerjoin(requester, (requester.tenant_id == Batch.tenant_id) & (requester.id == Batch.created_by))
-        .outerjoin(decider, (decider.tenant_id == Batch.tenant_id) & (decider.id == Batch.approved_by))
-        .where(Batch.tenant_id == tenant_id, Batch.is_active.is_(True), Batch.has_approval.is_(True))
+        .outerjoin(requester, (requester.id == Batch.created_by))
+        .outerjoin(decider, (decider.id == Batch.approved_by))
+        .where(Batch.is_active.is_(True), Batch.has_approval.is_(True))
         .group_by(
             Batch.batch_id, Batch.course_id, Course.name, Batch.name, Batch.start_date, Batch.end_date, Batch.due_date,
             Batch.status, Batch.rejection_reason, Batch.approved_at, requester.name, decider.name,

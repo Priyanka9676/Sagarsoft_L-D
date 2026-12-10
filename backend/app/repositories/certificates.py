@@ -5,12 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from ..models import CertificateTemplate, Tenant, LmsCertificate
-
-
-def tenant_code(db: Session, tenant_id: int) -> str:
-    """The tenant's code as stored; '' for an unknown tenant."""
-    return db.scalar(select(Tenant.code).where(Tenant.id == tenant_id)) or ""
+from ..models import CertificateTemplate, LmsCertificate
 
 
 def insert_if_absent(db: Session, values: dict) -> int | None:

@@ -129,13 +129,17 @@ class Gender(StrEnum):
 
 
 class RoleCode(StrEnum):
-    """The six roles that may sign in (rows live in lms.roles; this is only used for typing request bodies)."""
-    EMPLOYEE = "employee"
-    ADMIN = "admin"
-    HR = "hr"
-    MANAGER = "manager"
+    """The six roles that may sign in (rows live in lms.roles). The order here is the order they are listed in
+    (the Roles & Privileges columns, the role dropdowns): `ROLE_ORDER`."""
     SUPER_ADMIN = "super_admin"
+    ADMIN = "admin"
     L_AND_D = "l_and_d"  # Learning & Development
+    MANAGER = "manager"
+    HR = "hr"
+    EMPLOYEE = "employee"
+
+
+ROLE_ORDER = {code.value: rank for rank, code in enumerate(RoleCode)}
 
 
 def enum_column(enum_cls: type[StrEnum], length: int) -> Enum:

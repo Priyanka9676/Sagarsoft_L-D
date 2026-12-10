@@ -1,6 +1,6 @@
-"""Tenant LMS: a course the tenant created picks one of the active certificate templates the tenant made in its LMS. Kanvas's
-own templates are not offered, the default included (a course that picks none is given the default, on the server). A course stores its template by certificate_id (shared by every version of
-the template); an older client may still send the name, which is not used."""
+"""A course picks one of the active certificate templates (a course that picks none is given the default, on the server). A
+course stores its template by certificate_id (shared by every version of the template); an older client may still send the
+name, which is not used."""
 from __future__ import annotations
 
 import uuid
@@ -18,14 +18,13 @@ DEFAULT = "Default (no template)"
 
 @pytest.fixture()
 def templates(db, world):
-    """Acme's own: Gold, Azure (active), Retired (inactive); Kanvas's: Kanvas Classic and the default."""
+    """Gold, Azure and Classic (active), Retired (inactive) and the default."""
     colors = ["#5c2d91", "#f5b800", "#ffffff"]
-    own = {"tenant_id": world.acme, "is_tenant_creation": True}
     db.add_all([
-        m.CertificateTemplate(name="Gold", colors=colors, status="Active", signatures=["HR"], signature_details=[], **own),
-        m.CertificateTemplate(name="Azure", colors=colors, status="Active", signatures=["HR"], signature_details=[], **own),
-        m.CertificateTemplate(name="Retired", colors=colors, status="Inactive", signatures=["HR"], signature_details=[], **own),
-        m.CertificateTemplate(name="Kanvas Classic", colors=colors, status="Active", signatures=["HR"], signature_details=[]),
+        m.CertificateTemplate(name="Gold", colors=colors, status="Active", signatures=["HR"], signature_details=[]),
+        m.CertificateTemplate(name="Azure", colors=colors, status="Active", signatures=["HR"], signature_details=[]),
+        m.CertificateTemplate(name="Retired", colors=colors, status="Inactive", signatures=["HR"], signature_details=[]),
+        m.CertificateTemplate(name="Classic", colors=colors, status="Active", signatures=["HR"], signature_details=[]),
         m.CertificateTemplate(name=DEFAULT, colors=colors, status="Active", signatures=["HR"], signature_details=[], is_default=True),
     ])
     db.commit()
@@ -43,20 +42,22 @@ def new_course(**extra) -> CourseIn:
     return CourseIn(name="Fire Safety", category="Organization-wide", **extra)
 
 
-def test_the_course_form_lists_only_the_tenants_active_templates(learner, world, templates):
+def test_the_course_form_lists_the_active_templates(learner, world, templates):
     ctx = learner(world.learner_a)
-    # this tenant's own active templates: not Kanvas's (the default too) or another tenant's
+    # every active template, the default too; not the inactive one
     assert service.options(ctx)["certificate_template_options"] == [
         {"id": tid(ctx.db, "Azure"), "certificate_id": cid(ctx.db, "Azure"), "name": "Azure", "is_default": False},
+        {"id": tid(ctx.db, "Classic"), "certificate_id": cid(ctx.db, "Classic"), "name": "Classic", "is_default": False},
+        {"id": tid(ctx.db, DEFAULT), "certificate_id": cid(ctx.db, DEFAULT), "name": DEFAULT, "is_default": True},
         {"id": tid(ctx.db, "Gold"), "certificate_id": cid(ctx.db, "Gold"), "name": "Gold", "is_default": False},
     ]
 
 
-def test_the_tenants_certificate_page_lists_its_own_and_the_default(learner, world, templates):
+def test_the_certificate_page_lists_every_template(learner, world, templates):
     from app.services import certificate_templates as page
 
     rows = {r.name: r.owner for r in page.list_for(learner(world.learner_a))}
-    assert rows == {"Azure": "tenant", "Default (no template)": "kanvas", "Gold": "tenant", "Retired": "tenant"}
+    assert rows == {"Azure": "tenant", "Classic": "tenant", "Default (no template)": "kanvas", "Gold": "tenant", "Retired": "tenant"}
 
 
 def test_a_new_course_keeps_the_template_it_picked(learner, world, templates):
@@ -77,12 +78,17 @@ def test_a_new_course_without_a_template_gets_the_default(learner, world, templa
     assert service.create_course(ctx, None, new_course()).certificate_id == cid(ctx.db, DEFAULT)
 
 
-@pytest.mark.parametrize("name", ["Retired", "Kanvas Classic", DEFAULT])
-def test_an_inactive_kanvas_or_default_template_picked_by_certificate_id_is_refused(learner, world, templates, name):
+def test_an_inactive_template_picked_by_certificate_id_is_refused(learner, world, templates):
     ctx = learner(world.learner_a)
     with pytest.raises(HTTPException) as e:
-        service.create_course(ctx, None, new_course(certificate_id=cid(ctx.db, name)))
+        service.create_course(ctx, None, new_course(certificate_id=cid(ctx.db, "Retired")))
     assert e.value.status_code == 422
+
+
+@pytest.mark.parametrize("name", ["Classic", DEFAULT])
+def test_any_active_template_can_be_picked(learner, world, templates, name):
+    ctx = learner(world.learner_a)
+    assert service.create_course(ctx, None, new_course(certificate_id=cid(ctx.db, name))).certificate_id == cid(ctx.db, name)
 
 
 def test_an_unknown_certificate_id_is_refused(learner, world, templates):
@@ -91,25 +97,13 @@ def test_an_unknown_certificate_id_is_refused(learner, world, templates):
     assert e.value.status_code == 422
 
 
-def test_another_tenants_template_is_refused(learner, world, db, templates):
-    other = m.CertificateTemplate(
-        name="Beta Only", colors=["#5c2d91", "#f5b800", "#ffffff"], status="Active", signatures=["HR"], signature_details=[],
-        tenant_id=world.beta, is_tenant_creation=True,
-    )
-    db.add(other)
-    db.commit()
-    with pytest.raises(HTTPException) as e:
-        service.create_course(learner(world.learner_a), None, new_course(certificate_id=other.certificate_id))
-    assert e.value.status_code == 422
-
-
-def test_an_edit_changes_the_template_but_cannot_pick_the_default(learner, world, templates):
-    ctx = learner(world.learner_a)  # acme created `tenant_made`
+def test_an_edit_changes_the_template_but_not_to_an_inactive_one(learner, world, templates):
+    ctx = learner(world.learner_a)
     azure, gold = cid(ctx.db, "Azure"), cid(ctx.db, "Gold")
     assert service.update_course(ctx, None, world.tenant_made, CourseUpdate(certificate_id=azure)).certificate_id == azure
     assert service.update_course(ctx, None, world.tenant_made, CourseUpdate(certificate_id=gold)).certificate_id == gold
     with pytest.raises(HTTPException) as e:
-        service.update_course(ctx, None, world.tenant_made, CourseUpdate(certificate_id=cid(ctx.db, DEFAULT)))
+        service.update_course(ctx, None, world.tenant_made, CourseUpdate(certificate_id=cid(ctx.db, "Retired")))
     assert e.value.status_code == 422
 
 

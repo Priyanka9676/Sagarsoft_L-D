@@ -39,19 +39,22 @@ DISPLAY_TIMEZONE = "Asia/Kolkata"
 # carries the same text as its DEFAULT (see courses.completion_message) - keep the two in sync.
 DEFAULT_COMPLETION_MESSAGE = "Great job! You have completed this course."
 
-# How many months a certificate stays valid unless a course (or, in the tenant LMS, the tenant's settings) says
-# otherwise. Both apps' course forms start from the same number (CERT_MONTHS_DEFAULT in their courseValidation.ts).
+# How many months a certificate stays valid unless a course (or the settings) says otherwise. The course form starts
+# from the same number (CERT_MONTHS_DEFAULT in courseValidation.ts).
 DEFAULT_CERT_VALID_MONTHS = 3
+
+# ---- the organisation (this installation serves one): its name until a brand sets another, and the prefix of certificate numbers
+ORGANIZATION_NAME = "Sagarsoft"
+ORGANIZATION_CODE = "SAGARSOFT"
 
 # ---- request handling, roles and advisory locks
 NO_STORE = {"Cache-Control": "no-store"}
-ADMIN = "admin"  # role code of the tenant administrator
-POLICY_MODULE = "policies"  # the privileges of General Policy Documents (only while the tenant has the module on)
+ADMIN = "admin"  # role code of the administrator
 SUPER_ADMIN = "super_admin"  # role code of the Super Admin: holds every privilege by default
 REPORTING_ROLES = (ADMIN, "hr", "manager")  # roles a user may report to ("Reporting to" dropdown, manager_user_id)
 
-# pg advisory lock classes (paired with the tenant id): serialise read-check-write sequences per tenant
-LOCK_USERS = 1001  # user limit + last-admin checks
+# pg advisory lock ids: serialise read-check-write sequences
+LOCK_USERS = 1001  # last-admin and duplicate checks
 LOCK_ROLES = 1002  # role privilege overrides
 LOCK_BATCHES = 1003  # batch creation: the "already assigned" check + insert
 LOCK_COURSES = 1004  # course authoring: the duplicate-name check + insert/rename

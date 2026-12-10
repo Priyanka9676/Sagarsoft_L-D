@@ -57,11 +57,6 @@ class TestTemplate:
         assert ws.max_row == 1  # only the header row: no pre-made rows
         assert ws.column_dimensions["B"].number_format == "@"  # no prefix in the column format either
 
-    def test_the_file_name_is_the_same_for_every_tenant(self, learner):
-        resp, wb = _download(learner, W.learner_c)  # a beta user
-        assert resp.headers["content-disposition"] == 'attachment; filename="users_bulk_upload.xlsx"'
-        assert wb["Users"]["B2"].value is None and wb["Users"].column_dimensions["B"].number_format == "@"
-
     def test_every_column_is_text_formatted(self, learner):
         _, wb = _download(learner)
         ws = wb["Users"]

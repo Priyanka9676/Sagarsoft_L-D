@@ -12,7 +12,7 @@ from ..repositories import (
     announcements as repo, batches as batch_repo, notification_audience as audience_repo,
     notifications as notification_repo,
 )
-from ..repositories.scope import assigned_course
+from ..repositories.scope import find_course
 from ..schemas.common import PageParams, paged
 from ..schemas.notifications import AnnouncementIn, AnnouncementOut
 from ..core.security import AuthContext
@@ -32,26 +32,26 @@ def _out(a: CourseAnnouncement, course_name: str, poster: str | None, batch_name
 
 def create(ctx: AuthContext, request: Request, background: BackgroundTasks, body: AnnouncementIn) -> AnnouncementOut:
     db = ctx.db
-    course = assigned_course(db, ctx.tenant_id, body.course_id)
+    course = find_course(db, body.course_id)
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     batch_name = None
     if body.batch_id is not None:
-        rows = batch_repo.rows_for_batch(db, ctx.tenant_id, body.batch_id)
+        rows = batch_repo.rows_for_batch(db, body.batch_id)
         if not rows or rows[0].course_id != course.id:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Batch not found")
         batch_name = rows[0].name
-    if not notification_config.resolve(db, ctx.tenant_id, NotificationEvent.COURSE_ANNOUNCEMENT).sends_anything:
+    if not notification_config.resolve(db, NotificationEvent.COURSE_ANNOUNCEMENT).sends_anything:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "Course announcements are switched off in the notification settings, so nobody would get it"
         )
-    learners = audience_repo.course_learners(db, ctx.tenant_id, course.id, utcnow().date(), batch_id=body.batch_id)
+    learners = audience_repo.course_learners(db, course.id, utcnow().date(), batch_id=body.batch_id)
     if not learners:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "There are no active learners to announce to")
 
     a = CourseAnnouncement(
-        tenant_id=ctx.tenant_id, course_id=course.id, batch_id=body.batch_id, title=body.title, message=body.message,
-        created_by=ctx.user_id, updated_by=ctx.user_id,
+        course_id=course.id, batch_id=body.batch_id, title=body.title, message=body.message,
+        created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     repo.add(db, a)
     db.flush()
@@ -60,7 +60,7 @@ def create(ctx: AuthContext, request: Request, background: BackgroundTasks, body
     )
     a.recipient_count = outcome.recipients
     audit.record(
-        db, request, action="announcement_posted", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        db, request, action="announcement_posted", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type=ENTITY, entity_id=a.id,
         details={"courseId": course.id, "batchId": str(body.batch_id) if body.batch_id else None, "recipients": outcome.recipients},
     )
@@ -70,16 +70,16 @@ def create(ctx: AuthContext, request: Request, background: BackgroundTasks, body
 
 def list_page(ctx: AuthContext, *, course_id: int | None, include_withdrawn: bool, p: PageParams) -> dict:
     rows, total = repo.page(
-        ctx.db, ctx.tenant_id, course_id=course_id, include_withdrawn=include_withdrawn, limit=p.page_size, offset=p.offset
+        ctx.db, course_id=course_id, include_withdrawn=include_withdrawn, limit=p.page_size, offset=p.offset
     )
-    names = repo.batch_names(ctx.db, ctx.tenant_id, [a.batch_id for a, _, _ in rows])
+    names = repo.batch_names(ctx.db, [a.batch_id for a, _, _ in rows])
     return paged(
         [_out(a, c, poster, names.get(a.batch_id)).model_dump(by_alias=True, mode="json") for a, c, poster in rows], total, p
     )
 
 
 def _found(ctx: AuthContext, announcement_id: int):
-    row = repo.get(ctx.db, ctx.tenant_id, announcement_id)
+    row = repo.get(ctx.db, announcement_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Announcement not found")
     return row
@@ -90,10 +90,10 @@ def withdraw(ctx: AuthContext, request: Request, announcement_id: int) -> None:
     a, _, _ = _found(ctx, announcement_id)
     if not a.is_active:
         return
-    a.is_active, a.updated_by = False, ctx.user_id
-    removed = notification_repo.withdraw_entity(ctx.db, ctx.tenant_id, ENTITY, str(a.id), utcnow(), ctx.user_id)
+    a.is_active, a.modified_by = False, ctx.user_id
+    removed = notification_repo.withdraw_entity(ctx.db, ENTITY, str(a.id), utcnow(), ctx.user_id)
     audit.record(
-        ctx.db, request, action="announcement_withdrawn", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        ctx.db, request, action="announcement_withdrawn", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type=ENTITY, entity_id=a.id, details={"inboxRemoved": removed},
     )
     ctx.db.commit()

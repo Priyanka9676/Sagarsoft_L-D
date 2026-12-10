@@ -27,7 +27,7 @@ from ..core.enums import (
 )
 from ..models import CalendarEvent
 from ..repositories import batches as batch_repo, calendar as repo, users as user_repo
-from ..repositories.scope import assigned_course
+from ..repositories.scope import find_course
 from ..schemas.calendar import (
     CalendarEventCancel, CalendarEventIn, CalendarEventOut, CalendarEventSaved, CalendarEventsOut,
     CalendarEventUpdate,
@@ -157,23 +157,23 @@ def list_events(
 
 def _managed(ctx, start, end, first_day, last_day, course_id, batch_id, include_cancelled) -> list[CalendarEventOut]:
     rows = repo.events_between(
-        ctx.db, ctx.tenant_id, start, end, course_id=course_id, batch_id=batch_id, include_cancelled=include_cancelled
+        ctx.db, start, end, course_id=course_id, batch_id=batch_id, include_cancelled=include_cancelled
     )
-    names = repo.batch_names(ctx.db, ctx.tenant_id, [e.batch_id for e, _, _ in rows])
+    names = repo.batch_names(ctx.db, [e.batch_id for e, _, _ in rows])
     items = [_event_out(e, cname, creator, names.get(e.batch_id)) for e, cname, creator in rows]
-    for r in repo.batch_deadlines(ctx.db, ctx.tenant_id, first_day, last_day, course_id=course_id, batch_id=batch_id):
+    for r in repo.batch_deadlines(ctx.db, first_day, last_day, course_id=course_id, batch_id=batch_id):
         items.append(_deadline_out(r.batch_id, r.batch_name, r.course_id, r.course_name, r.deadline, learners=r.learners))
     return items
 
 
 def _mine(ctx, start, end, first_day, last_day, course_id, include_cancelled) -> list[CalendarEventOut]:
     assignments = [
-        a for a in repo.learner_assignments(ctx.db, ctx.tenant_id, ctx.user_id) if course_id is None or a.course_id == course_id
+        a for a in repo.learner_assignments(ctx.db, ctx.user_id) if course_id is None or a.course_id == course_id
     ]
     rows = repo.events_between(
-        ctx.db, ctx.tenant_id, start, end, course_ids={a.course_id for a in assignments}, include_cancelled=include_cancelled
+        ctx.db, start, end, course_ids={a.course_id for a in assignments}, include_cancelled=include_cancelled
     )
-    names = repo.batch_names(ctx.db, ctx.tenant_id, [e.batch_id for e, _, _ in rows])
+    names = repo.batch_names(ctx.db, [e.batch_id for e, _, _ in rows])
     items = []
     for e, cname, creator in rows:
         enrolment = _enrolment_seeing(e, assignments)
@@ -196,20 +196,20 @@ def _enrolment_seeing(e: CalendarEvent, assignments: Iterable):
 
 def get_event(ctx: AuthContext, event_id: int) -> CalendarEventOut:
     """One event: any of the organisation's for a manager, else only one on the caller's own calendar (404 otherwise)."""
-    row = repo.event_row(ctx.db, ctx.tenant_id, event_id)
+    row = repo.event_row(ctx.db, event_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
     e, cname, creator = row
-    enrolment = _enrolment_seeing(e, repo.learner_assignments(ctx.db, ctx.tenant_id, ctx.user_id))
+    enrolment = _enrolment_seeing(e, repo.learner_assignments(ctx.db, ctx.user_id))
     if enrolment is None and not ctx.has(MANAGE):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
     enrollment_id = enrolment.enrollment_id if enrolment is not None else None
-    return _event_out(e, cname, creator, repo.batch_names(ctx.db, ctx.tenant_id, [e.batch_id]).get(e.batch_id), enrollment_id)
+    return _event_out(e, cname, creator, repo.batch_names(ctx.db, [e.batch_id]).get(e.batch_id), enrollment_id)
 
 
 # ------------------------------------------------------------------------------------------------ changing
 def _found(ctx: AuthContext, event_id: int) -> CalendarEvent:
-    e = repo.get(ctx.db, ctx.tenant_id, event_id, lock=True)
+    e = repo.get(ctx.db, event_id, lock=True)
     if e is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Event not found")
     return e
@@ -217,12 +217,12 @@ def _found(ctx: AuthContext, event_id: int) -> CalendarEvent:
 
 def _course_and_batch(ctx: AuthContext, course_id: int, batch_id: uuid.UUID | None):
     """The organisation's active course, and the batch's name when one is given (one of that course's, not rejected)."""
-    course = assigned_course(ctx.db, ctx.tenant_id, course_id)
+    course = find_course(ctx.db, course_id)
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     if batch_id is None:
         return course, None
-    rows = batch_repo.rows_for_batch(ctx.db, ctx.tenant_id, batch_id)
+    rows = batch_repo.rows_for_batch(ctx.db, batch_id)
     if not rows or rows[0].course_id != course.id or not any(r.is_active for r in rows):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Batch not found")
     if rows[0].status == BatchStatus.REJECTED:
@@ -237,9 +237,9 @@ def create(ctx: AuthContext, request: Request, background: BackgroundTasks, body
     _check_not_past(starts_at, utcnow())
     _check_shape(body.event_type, starts_at, ends_at)
     e = CalendarEvent(
-        tenant_id=ctx.tenant_id, course_id=course.id, batch_id=body.batch_id, event_type=body.event_type, title=body.title,
+        course_id=course.id, batch_id=body.batch_id, event_type=body.event_type, title=body.title,
         description=body.description, location=body.location, meeting_url=body.meeting_url, starts_at=starts_at,
-        ends_at=ends_at, created_by=ctx.user_id, updated_by=ctx.user_id,
+        ends_at=ends_at, created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     repo.add(ctx.db, e)
     ctx.db.flush()
@@ -274,7 +274,7 @@ def update(
     _check_shape(body.event_type, starts_at, ends_at)  # a type change alone can turn a span into a deadline or back
     old_start, old_end = e.starts_at, e.ends_at
     e.event_type, e.title, e.description = body.event_type, body.title, body.description
-    e.location, e.meeting_url, e.updated_by = body.location, body.meeting_url, ctx.user_id
+    e.location, e.meeting_url, e.modified_by = body.location, body.meeting_url, ctx.user_id
     if rescheduled:
         e.previous_starts_at, e.starts_at, e.ends_at = old_start, starts_at, ends_at
         e.reschedule_count += 1
@@ -311,11 +311,11 @@ def cancel(
     now = utcnow()
     if (e.ends_at or e.starts_at) <= now:
         raise HTTPException(status.HTTP_409_CONFLICT, "This event is already over, so it cannot be cancelled")
-    course = assigned_course(ctx.db, ctx.tenant_id, e.course_id, active_only=False)
+    course = find_course(ctx.db, e.course_id, active_only=False)
     course_name = course.name if course else ""
-    batch_name = repo.batch_names(ctx.db, ctx.tenant_id, [e.batch_id]).get(e.batch_id)
+    batch_name = repo.batch_names(ctx.db, [e.batch_id]).get(e.batch_id)
     e.status, e.cancel_reason, e.cancelled_at, e.cancelled_by = CalendarEventStatus.CANCELLED, body.reason, now, ctx.user_id
-    e.updated_by, e.modified_at = ctx.user_id, now
+    e.modified_by, e.modified_at = ctx.user_id, now
     ctx.db.flush()
     notified = _notify(ctx, background, e, course_name, batch_name, NotificationEvent.CALENDAR_EVENT_CANCELLED)
     _audit(ctx, request, "calendar_event_cancelled", e, {"reason": body.reason, "notified": notified})
@@ -326,7 +326,7 @@ def cancel(
 def _creator(ctx: AuthContext, e: CalendarEvent) -> str | None:
     if e.created_by is None:
         return None
-    return user_repo.names_by_ids(ctx.db, ctx.tenant_id, [e.created_by]).get(e.created_by)
+    return user_repo.names_by_ids(ctx.db, [e.created_by]).get(e.created_by)
 
 
 def _join(parts: list[str]) -> str:
@@ -335,7 +335,7 @@ def _join(parts: list[str]) -> str:
 
 def _audit(ctx: AuthContext, request: Request, action: str, e: CalendarEvent, details: dict) -> None:
     audit.record(
-        ctx.db, request, action=action, tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        ctx.db, request, action=action, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type=ENTITY, entity_id=e.id, details=details,
     )
 
@@ -351,7 +351,7 @@ def audience(ctx: AuthContext, e: CalendarEvent, *, days: Iterable[date]) -> lis
     """The learners whose calendar shows the event on any of `days` (a reschedule: the old day and the new), once each."""
     days = set(days)
     out: dict[int, Recipient] = {}
-    for r in repo.event_audience(ctx.db, ctx.tenant_id, e.course_id, e.batch_id):
+    for r in repo.event_audience(ctx.db, e.course_id, e.batch_id):
         if r.user_id not in out and any(sees(e.batch_id, d, r.batch_id, r.end_date) for d in days):
             out[r.user_id] = Recipient(r.user_id, r.enrollment_id)
     return list(out.values())
@@ -365,7 +365,7 @@ def _notify(
     recipients = audience(ctx, e, days=days)
     if not recipients:
         return 0
-    zones = {u.id: time_zones.zone_of(u) for u in user_repo.users_by_ids(ctx.db, ctx.tenant_id, {r.user_id for r in recipients})}
+    zones = {u.id: time_zones.zone_of(u) for u in user_repo.users_by_ids(ctx.db, {r.user_id for r in recipients})}
     details = "\n".join(line for line in (
         f"Batch: {batch_name}" if batch_name else "",
         f"Where: {e.location}" if e.location else "",
@@ -386,7 +386,7 @@ def _notify(
         link = f"/calendar?date={time_zones.local_date(e.starts_at, zone):%Y-%m-%d}&event={e.id}"
         per_learner.append((r.user_id, values, link))
     outcome = notification_events.calendar_event(
-        ctx.db, background, kind, tenant_id=ctx.tenant_id, event_id=e.id, values=shared, learners=per_learner,
+        ctx.db, background, kind, event_id=e.id, values=shared, learners=per_learner,
         actor_id=ctx.user_id,
     )
     return outcome.recipients

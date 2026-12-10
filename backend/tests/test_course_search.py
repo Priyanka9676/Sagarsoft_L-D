@@ -15,19 +15,19 @@ from app.services import authoring
 from app.schemas.courses import CourseIn, CourseUpdate
 from app.core.utils import utcnow
 
-FIRE, EXCEL, HIDDEN, PENDING, OTHER_TENANT = 20, 21, 22, 23, 24
+FIRE, EXCEL, HIDDEN = 20, 21, 22
 SEARCH = "/lms/courses/search"
 
 
 @pytest.fixture()
 def catalog(db, world):
     w = world
+    db.get(m.Course, w.spare).is_active = False  # the catalog tests list only the courses they add and the live ones
 
     def course(id_, name, **kw):
         kw.setdefault("status", "Active")
-        kw.setdefault("approval_status", "approved")
         kw.setdefault("category", "Organization-wide")
-        return m.Course(id=id_, code=f"K{id_}", name=name, lms_course_id=f"LMS-K{id_}", **kw)
+        return m.Course(id=id_, code=f"K{id_}", name=name, **kw)
 
     db.add_all([
         course(
@@ -41,23 +41,18 @@ def catalog(db, world):
             language="Hindi", duration_hours=8, enrollment_open=False, published_at=datetime(2026, 11, 20),
         ),
         course(HIDDEN, "Hidden Inactive", status="Inactive", bands=["B99"], language="Tamil"),
-        course(PENDING, "Pending Approval", approval_status="pending"),
-        course(OTHER_TENANT, "Beta Only"),
     ])
-    db.add_all([
-        m.TenantCourse(tenant_id=w.acme, course_id=c, source="assigned") for c in (FIRE, EXCEL, HIDDEN, PENDING)
-    ] + [m.TenantCourse(tenant_id=w.beta, course_id=OTHER_TENANT, source="assigned")])
     enrollments = [  # (id, user, course): EXCEL has two learners, FIRE one
         (6000, w.learner_a, EXCEL), (6001, w.learner_b, EXCEL), (6002, w.learner_b, FIRE),
     ]
     for id_, user, course_id in enrollments:
-        db.add(lm.Enrollment(id=id_, tenant_id=w.acme, user_id=user, course_id=course_id, status=EnrollmentStatus.COMPLETED,
+        db.add(lm.Enrollment(id=id_, user_id=user, course_id=course_id, status=EnrollmentStatus.COMPLETED,
                              progress_pct=100))
     for id_, (enr, user, course_id, rating) in enumerate([
         (6000, w.learner_a, EXCEL, OverallRating.EXCELLENT), (6001, w.learner_b, EXCEL, OverallRating.EXCELLENT),
         (6002, w.learner_b, FIRE, OverallRating.POOR),
     ], start=1):
-        db.add(lm.CourseFeedback(id=id_, tenant_id=w.acme, enrollment_id=enr, user_id=user, course_id=course_id, ratings={},
+        db.add(lm.CourseFeedback(id=id_, enrollment_id=enr, user_id=user, course_id=course_id, ratings={},
                                  overall_rating=rating))
     db.commit()
     return w
@@ -78,7 +73,7 @@ def find(admin_client, catalog):
 
 def test_only_the_published_courses_of_the_organisation_are_listed_by_title(admin_client, catalog):
     body = admin_client("learning.view").get(SEARCH).json()
-    # not the Inactive one, not the one awaiting approval, not another organisation's, not unassigned ones
+    # not the Inactive ones
     assert [c["id"] for c in body["items"]] == [EXCEL, catalog.live, catalog.tenant_made, FIRE]
     assert (body["total"], body["page"], body["pageSize"]) == (4, 1, 15)
 
@@ -217,8 +212,3 @@ def test_no_batch_can_be_scheduled_for_a_course_closed_for_enrollment(admin_clie
     assert r.status_code == 409
     assert "closed for enrollment" in r.json()["detail"]
 
-
-def test_closing_enrollment_is_refused_on_a_course_that_is_not_the_organisations(learner, catalog):
-    with pytest.raises(HTTPException) as err:
-        authoring.update_course(learner(catalog.learner_a), None, catalog.live, CourseUpdate(enrollment_open=False))
-    assert err.value.status_code == 404

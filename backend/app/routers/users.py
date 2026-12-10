@@ -1,4 +1,4 @@
-"""Users of the caller's tenant (user.manage): list, reporting-to options, Excel template and import, create, patch, reset-password."""
+"""Users (user.manage): list, reporting-to options, Excel template and import, create, patch, reset-password."""
 from fastapi import APIRouter, Depends, File, Query, Request, Response, UploadFile, status
 
 from ..schemas.admin import (

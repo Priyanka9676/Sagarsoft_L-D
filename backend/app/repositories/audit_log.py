@@ -9,11 +9,10 @@ from ..models import LmsAuditLog, LmsUser
 from ..schemas.common import DateRange
 
 
-def _search(tenant_id: int, q: str | None, entity_type: str | None, date_range: DateRange) -> Select:
+def _search(q: str | None, entity_type: str | None, date_range: DateRange) -> Select:
     stmt = (
         select(LmsAuditLog, LmsUser.name)
-        .outerjoin(LmsUser, (LmsUser.id == LmsAuditLog.actor_user_id) & (LmsUser.tenant_id == LmsAuditLog.tenant_id))
-        .where(LmsAuditLog.tenant_id == tenant_id)
+        .outerjoin(LmsUser, LmsUser.id == LmsAuditLog.actor_user_id)
     )
     if entity_type:
         stmt = stmt.where(LmsAuditLog.entity_type == entity_type)
@@ -34,21 +33,21 @@ def _rows(db: Session, stmt: Select, limit: int, offset: int = 0) -> list[tuple[
 
 
 def page(
-    db: Session, tenant_id: int, *, q: str | None, entity_type: str | None, date_range: DateRange, limit: int, offset: int,
+    db: Session, *, q: str | None, entity_type: str | None, date_range: DateRange, limit: int, offset: int,
 ) -> tuple[list[tuple[LmsAuditLog, str | None]], int]:
-    stmt = _search(tenant_id, q, entity_type, date_range)
+    stmt = _search(q, entity_type, date_range)
     total = db.scalar(select(func.count()).select_from(stmt.with_only_columns(LmsAuditLog.id).subquery())) or 0
     return _rows(db, stmt, limit, offset), total
 
 
 def for_export(
-    db: Session, tenant_id: int, *, q: str | None, entity_type: str | None, date_range: DateRange, limit: int,
+    db: Session, *, q: str | None, entity_type: str | None, date_range: DateRange, limit: int,
 ) -> list[tuple[LmsAuditLog, str | None]]:
-    return _rows(db, _search(tenant_id, q, entity_type, date_range), limit)
+    return _rows(db, _search(q, entity_type, date_range), limit)
 
 
-def entity_types(db: Session, tenant_id: int) -> list[str]:
-    stmt = select(LmsAuditLog.entity_type).where(LmsAuditLog.tenant_id == tenant_id, LmsAuditLog.entity_type.is_not(None))
+def entity_types(db: Session) -> list[str]:
+    stmt = select(LmsAuditLog.entity_type).where(LmsAuditLog.entity_type.is_not(None))
     return sorted(db.scalars(stmt.distinct()))
 
 

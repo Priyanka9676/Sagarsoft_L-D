@@ -1,4 +1,4 @@
-"""General Policy Documents dashboard and compliance reports (read only, tenant wide)."""
+"""General Policy Documents dashboard and compliance reports (read only)."""
 from __future__ import annotations
 
 from fastapi import HTTPException, status
@@ -11,16 +11,15 @@ from ..schemas.hr_policy import (
     VersionHistoryRow, ViewedEmployeeRow,
 )
 from ..core.security import AuthContext
-from . import pii
 from .hr_policy import _paged
 
 
 def dashboard(ctx: AuthContext) -> DashboardOut:
-    return DashboardOut.model_validate(repo.dashboard_counts(ctx.db, ctx.tenant_id))
+    return DashboardOut.model_validate(repo.dashboard_counts(ctx.db))
 
 
 def policy_options(ctx: AuthContext, *, include_unpublished: bool) -> list[PolicyOptionOut]:
-    found = repo.policy_options(ctx.db, ctx.tenant_id, include_unpublished=include_unpublished)
+    found = repo.policy_options(ctx.db, include_unpublished=include_unpublished)
     return [PolicyOptionOut.model_validate(r) for r in found]
 
 
@@ -34,21 +33,21 @@ def employee_status(ctx: AuthContext, p: PageParams) -> dict:
             pct_completed=round(done / total * 100, 1) if total else 0,
         )
 
-    return _paged(ctx.db, repo.employee_status_select(ctx.tenant_id), p, build)
+    return _paged(ctx.db, repo.employee_status_select(), p, build)
 
 
 def _version_report(ctx: AuthContext, version_id: int, stmt, p: PageParams, build) -> dict:
-    """The statements filter on the tenant, so an unknown version just returns nothing; only then is it looked up, to
+    """An unknown version just returns nothing; only then is it looked up, to
     answer 404 instead of an empty report."""
     out = _paged(ctx.db, stmt, p, build)
-    if not out["items"] and repo.version(ctx.db, ctx.tenant_id, version_id) is None:
+    if not out["items"] and repo.version(ctx.db, version_id) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Policy version not found")
     return out
 
 
 def viewed(ctx: AuthContext, version_id: int, p: PageParams) -> dict:
     return _version_report(
-        ctx, version_id, repo.viewed_select(ctx.tenant_id, version_id), p, ViewedEmployeeRow.model_validate
+        ctx, version_id, repo.viewed_select(version_id), p, ViewedEmployeeRow.model_validate
     )
 
 
@@ -58,11 +57,11 @@ def pending(ctx: AuthContext, version_id: int, p: PageParams) -> dict:
     def build(r) -> PendingEmployeeRow:
         return PendingEmployeeRow(
             user_id=r.user_id, employee_code=r.employee_code, name=r.name, location=r.location,
-            department=r.department, email=pii.decrypt_email(r.email_enc),
+            department=r.department, email=r.email,
             days_pending=(today - r.publish_date.date()).days if r.publish_date else None,
         )
 
-    return _version_report(ctx, version_id, repo.pending_select(ctx.tenant_id, version_id), p, build)
+    return _version_report(ctx, version_id, repo.pending_select(version_id), p, build)
 
 
 def department_compliance(ctx: AuthContext, version_id: int, p: PageParams) -> dict:
@@ -73,11 +72,11 @@ def department_compliance(ctx: AuthContext, version_id: int, p: PageParams) -> d
         )
 
     return _version_report(
-        ctx, version_id, repo.department_compliance_select(ctx.tenant_id, version_id), p, build
+        ctx, version_id, repo.department_compliance_select(version_id), p, build
     )
 
 
 def version_history(ctx: AuthContext, policy_id: int | None, p: PageParams) -> dict:
     return _paged(
-        ctx.db, repo.version_history_select(ctx.tenant_id, policy_id), p, VersionHistoryRow.model_validate
+        ctx.db, repo.version_history_select(policy_id), p, VersionHistoryRow.model_validate
     )

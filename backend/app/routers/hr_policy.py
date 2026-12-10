@@ -1,5 +1,5 @@
 """General Policy Documents: admin and review workflow, acknowledgement, dashboard and reports. Every route needs a
-signed-in user whose role may use it, and only while the tenant has the module switched on."""
+signed-in user whose role may use it."""
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status

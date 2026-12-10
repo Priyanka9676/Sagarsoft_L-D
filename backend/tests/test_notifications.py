@@ -26,7 +26,7 @@ from app.setup_db import seed_notification_templates
 from .conftest import World as W
 
 ROLE_ADMIN, ROLE_HR = 21, 22
-ADMIN, HR, MANAGER, LINA, LIAM, BETA_USER = 4001, 4002, 4003, 4011, 4012, 4020
+ADMIN, HR, MANAGER, LINA, LIAM = 4001, 4002, 4003, 4011, 4012
 ADMIN_PRIVILEGES = (
     "batch.manage", "notification_template.manage", "notification_log.view", "announcement.manage", "content.view",
     "report.reminder.send", "dashboard.view",
@@ -44,7 +44,7 @@ def isolated(monkeypatch, Session):
     monkeypatch.setattr(scheduler, "SessionLocal", Session)
     monkeypatch.setattr(get_settings(), "lms_smtp_host", "")
     monkeypatch.setattr(get_settings(), "lms_email_notifications", True)  # the e-mail tests; see the in-app-only test
-    monkeypatch.setattr(batch_repo, "lock_batch_creation", lambda db, tenant_id: None)
+    monkeypatch.setattr(batch_repo, "lock_batch_creation", lambda db: None)
 
 
 class FakeSMTP:
@@ -76,8 +76,8 @@ def smtp(monkeypatch):
 def people(db, world):
     db.add_all([lm.Role(id=ROLE_ADMIN, code="admin", name="Admin"), lm.Role(id=ROLE_HR, code="hr", name="HR")])
 
-    def user(id_, name, role=1, email=None, manager=None, tenant=W.acme):
-        db.add(lm.LmsUser(id=id_, tenant_id=tenant, name=name, password_hash="x", role_id=role, email=email,
+    def user(id_, name, role=1, email=None, manager=None):
+        db.add(lm.LmsUser(id=id_, name=name, password_hash="x", role_id=role, email=email,
                           manager_user_id=manager))
 
     user(ADMIN, "Ada Admin", ROLE_ADMIN, "ada@acme.test")
@@ -85,7 +85,6 @@ def people(db, world):
     user(MANAGER, "Mona Manager", email="mona@acme.test")
     user(LINA, "Lina", email="lina@acme.test", manager=MANAGER)
     user(LIAM, "Liam", manager=MANAGER)  # no e-mail address
-    user(BETA_USER, "Beta Person", tenant=W.beta, email="b@beta.test")
     db.commit()
 
 
@@ -176,7 +175,7 @@ def test_admin_and_hr_copies_but_none_for_whoever_caused_the_event(db, client):
     groups = configure(client, "assignment_submitted", recipientGroups=["hr", "learner", "admin"])["recipientGroups"]
     assert groups == ["learner", "admin", "hr"]  # stored in a stable order
     out = dispatcher.notify(db, dispatcher.Notice(
-        catalog.E.ASSIGNMENT_SUBMITTED, W.acme, [dispatcher.Learner(LINA)], {"course_name": "C", "result": "Passed"},
+        catalog.E.ASSIGNMENT_SUBMITTED, [dispatcher.Learner(LINA)], {"course_name": "C", "result": "Passed"},
         actor_id=ADMIN,
     ))
     db.commit()
@@ -238,7 +237,6 @@ def test_dismissed_and_other_peoples_notifications(db, client):
     assert liam.patch(f"/lms/notifications/me/{lina_n.id}", json={"isRead": True}).status_code == 404
     assert liam.delete(f"/lms/notifications/me/{lina_n.id}").status_code == 404
     assert liam.post("/lms/notifications/me/read-all").json() == {"updated": 1, "unreadCount": 0}  # his own only
-    assert client(BETA_USER, "none").get("/lms/notifications/me").json()["total"] == 0  # another tenant
     lina = client(LINA, "none")
     assert lina.get("/lms/notifications/me/unread-count").json() == {"unreadCount": 1}
     assert lina.delete(f"/lms/notifications/me/{lina_n.id}").status_code == 204
@@ -298,7 +296,7 @@ def test_preview_renders_sample_values_and_escapes_them_in_the_email(client):
     custom = client().post(
         "/lms/notifications/types/course_announcement/preview", json={"inappTitle": "{{ tenant_name }}: {{ posted_by }}"}
     ).json()
-    assert custom["inappTitle"] == "Acme: Training Team"  # the tenant's own name
+    assert custom["inappTitle"] == "Sagarsoft: Training Team"  # the organisation's name
 
 
 def test_a_test_send_reaches_your_inbox_and_mailbox(db, client, smtp):
@@ -412,7 +410,7 @@ def test_assessment_deadline_reminders_skip_learners_who_passed(db, client, quiz
     create_batch(client, [LINA, LIAM], start=TODAY - timedelta(days=1), end=TODAY + timedelta(days=30),
                  due=TODAY + timedelta(days=6))
     liam_enrollment = db.scalar(select(lm.Enrollment.id).where(lm.Enrollment.user_id == LIAM))
-    db.add(lm.QuizAttempt(tenant_id=W.acme, enrollment_id=liam_enrollment, attempt_no=1, score_pct=100, total_marks=2,
+    db.add(lm.QuizAttempt(enrollment_id=liam_enrollment, attempt_no=1, score_pct=100, total_marks=2,
                           scored_marks=2, passed=True, question_ids=[Q1, Q2], answers={}))
     db.commit()
     totals = scheduler.run_scheduled_notifications(TODAY)
@@ -429,7 +427,7 @@ def test_interrupted_emails_are_resent_and_given_up_after_the_last_attempt(db, p
 
     def pending(attempts):
         row = lm.NotificationLog(
-            tenant_id=W.acme, event_type="training_reminder", template_key="training_reminder",
+            event_type="training_reminder", template_key="training_reminder",
             channel=NotificationChannel.EMAIL, recipient_user_id=LINA, to_addrs="lina@acme.test", subject="Reminder: C",
             status=NotificationStatus.PENDING, context=ctx, attempts=attempts, modified_at=old,
         )
@@ -485,7 +483,7 @@ def test_an_announcement_to_one_batch(db, client):
 
 
 @pytest.mark.parametrize("body, code", [
-    ({"courseId": W.spare, "title": "Hello", "message": "x"}, 404),  # not this tenant's course
+    ({"courseId": 99999, "title": "Hello", "message": "x"}, 404),  # no such course
     ({"courseId": W.live, "batchId": "6f1c1b3e-0000-4000-8000-000000000000", "title": "Hello", "message": "x"}, 404),
     ({"courseId": W.tenant_made, "title": "Hello", "message": "x"}, 422),  # nobody is taking it
     ({"courseId": W.live, "title": "  ", "message": "x"}, 422),

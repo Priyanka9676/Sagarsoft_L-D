@@ -1,9 +1,9 @@
 """Which certificate template a course or an issued certificate points at.
 
 A template is a *certificate* (CertificateTemplate.certificate_id, a uuid) that has one or more *versions*: rows that share
-that certificate_id and differ by id and `version`. Exactly one version is is_active, and editing a template adds a new
-version instead of changing the row (see new_version).
-- A course stores the certificate_id (Course.certificate_id), so it always draws the active version and an edit never
+that certificate_id and differ by id and `version`. Exactly one version is is_current, and editing a template adds a new
+version instead of changing the row (see new_version). `is_active` (the base column) is the Active / Inactive switch.
+- A course stores the certificate_id (Course.certificate_id), so it always draws the current version and an edit never
   needs the course touched; renaming a template orphans nothing either.
 - An issued certificate stores the primary key (id) of the version it was issued under, so a learner keeps the certificate
   they were given however the template is edited afterwards.
@@ -23,6 +23,7 @@ from ..repositories import certificate_templates as repo
 DEFAULT_TEMPLATE_NAME = "Default (no template)"  # the row a course without a template of its own points at
 
 # What an update that is only a switch of status (activate / deactivate, with its reason) sends: it changes the row in place.
+# (The API calls the switch `status`; the column is is_active.)
 _STATUS_ONLY = {"status", "reason"}
 
 
@@ -44,47 +45,30 @@ def assert_not_default(template: CertificateTemplate) -> None:
         raise HTTPException(status.HTTP_409_CONFLICT, "The default certificate template cannot be deactivated.")
 
 
-def active_version(db: Session, certificate_id: uuid.UUID) -> CertificateTemplate | None:
-    """The current (is_active) version of a certificate, or None when there is none."""
-    return repo.active_version(db, certificate_id)
-
-
-def tenant_certificate_id(db: Session, tenant_id: int | None) -> uuid.UUID | None:
-    """The certificate_id Super Admin gave a tenant (Tenant.certificate_id): the certificate its Kanvas (catalog) courses
-    issue. NULL, or no tenant, is the default template's certificate_id."""
-    certificate_id = repo.tenant_certificate_id(db, tenant_id) if tenant_id is not None else None
-    return certificate_id if certificate_id is not None else default_certificate_id(db)
+def current_version(db: Session, certificate_id: uuid.UUID) -> CertificateTemplate | None:
+    """The current (is_current) version of a certificate, or None when there is none."""
+    return repo.current_version(db, certificate_id)
 
 
 def display_name(db: Session, certificate_id: uuid.UUID | None) -> str | None:
-    """The name of a certificate's active template, for a screen that cannot look it up itself (a tenant sees only its own
-    templates). None for the default template and for an unknown certificate: screens show their own default label then."""
-    template = active_version(db, certificate_id) if certificate_id is not None else None
+    """The name of a certificate's current template, for a screen that cannot look it up itself. None for the default
+    template and for an unknown certificate: screens show their own default label then."""
+    template = current_version(db, certificate_id) if certificate_id is not None else None
     return None if template is None or template.is_default else template.name
 
 
-def certificate_id_for(db: Session, course: Course, tenant_id: int | None = None) -> uuid.UUID | None:
-    """Which certificate a course issues and previews for a tenant. A course Super Admin made (is_tenant_creation false) uses
-    the TENANT's certificate_id; a course the tenant made itself (is_tenant_creation true) uses the COURSE's own. Without a
-    tenant (the platform's own learners) the course's own is used."""
-    if tenant_id is not None and not course.is_tenant_creation:
-        return tenant_certificate_id(db, tenant_id)
-    return course.certificate_id
-
-
-def current_template_id(db: Session, course: Course, tenant_id: int | None = None) -> int | None:
-    """The id (primary key) of the version of the certificate (see certificate_id_for) that is active now: what a certificate
-    issued today is stored with. No certificate (or one with no active version) uses the default template. None only when
-    there is no default template either."""
-    certificate_id = certificate_id_for(db, course, tenant_id)
-    template = active_version(db, certificate_id) if certificate_id is not None else None
+def current_template_id(db: Session, course: Course) -> int | None:
+    """The id (primary key) of the current version of the course's certificate: what a certificate issued today is stored
+    with. No certificate (or one with no current version) uses the default template. None only when there is no default
+    template either."""
+    certificate_id = course.certificate_id
+    template = current_version(db, certificate_id) if certificate_id is not None else None
     return template.id if template is not None else default_template_id(db)
 
 
 def checked_new_name(db: Session, template: CertificateTemplate, name: str) -> str:
-    """The trimmed name a template may be renamed to, or an error. Names are unique among the ACTIVE templates of the same
-    owner (a tenant's own, or the Kanvas ones), in any case; an earlier version that was replaced (is_active false) never clashes, so a new version may
-    keep its name. The template's own name, even in another case, is not a clash. The default template may be renamed like
+    """The trimmed name a template may be renamed to, or an error. Names are unique among the CURRENT templates, in any
+    case; an earlier version that was replaced (is_current false) never clashes, so a new version may keep its name. The template's own name, even in another case, is not a clash. The default template may be renamed like
     any other (courses find it by its is_default mark, never by name); only it may carry the reserved default name, so no
     other template may take that name."""
     name = name.strip()
@@ -94,25 +78,23 @@ def checked_new_name(db: Session, template: CertificateTemplate, name: str) -> s
         return name
     if not template.is_default and name.lower() == DEFAULT_TEMPLATE_NAME.lower():
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That name is kept for courses without a template. Use a different name.")
-    owner = template.tenant_id if template.is_tenant_creation else None
-    if repo.active_name_taken(db, name, owner, other_than=template.certificate_id):
+    if repo.current_name_taken(db, name, other_than=template.certificate_id):
         raise HTTPException(status.HTTP_409_CONFLICT, f"A certificate template named '{name}' already exists. Use a different name.")
     return name
 
 
-def name_taken(db: Session, name: str, tenant_id: int | None = None) -> bool:
-    """Whether an ACTIVE template of the same owner already has this name, in any case: the check a NEW template's name goes
-    through (the database no longer keeps names unique, as a template's versions share one). tenant_id is the tenant that
-    is creating it; None is the Kanvas Certificates page."""
-    return repo.active_name_taken(db, name, tenant_id)
+def name_taken(db: Session, name: str) -> bool:
+    """Whether a CURRENT template already has this name, in any case: the check a NEW template's name goes through (the
+    database does not keep names unique, as a template's versions share one)."""
+    return repo.current_name_taken(db, name)
 
 
 def requested(db: Session, certificate_id: uuid.UUID | None) -> CertificateTemplate | None:
-    """The template (its active version) a request names by certificate_id. None when the request names none. A
-    certificate_id that matches no active template is a 422."""
+    """The template (its current version) a request names by certificate_id. None when the request names none. A
+    certificate_id that matches no current template is a 422."""
     if certificate_id is None:
         return None
-    template = active_version(db, certificate_id)
+    template = current_version(db, certificate_id)
     if template is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "That certificate template is not available. Please pick one from the list.")
     return template
@@ -126,9 +108,18 @@ def changes_design(fields_set: set[str]) -> bool:
 
 # The columns a new version starts with, copied from the version it replaces (the request's changes are applied on top).
 _VERSIONED_COLUMNS = (
-    "name", "logo", "background_image", "colors", "signatures", "status", "title_text", "intro_text", "show_pass_score",
-    "signature_details", "layout", "tenant_logo", "tenant_id", "is_tenant_creation",
+    "name", "logo", "background_image", "colors", "signatures", "is_active", "title_text", "intro_text", "show_pass_score",
+    "signature_details", "layout", "tenant_logo",
 )
+
+
+def _apply(template: CertificateTemplate, changes: dict) -> None:
+    """Sets the changed columns; the API's `status` ("Active" / "Inactive") is the is_active column."""
+    for column, value in changes.items():
+        if column == "status":
+            template.is_active = value == "Active"
+        else:
+            setattr(template, column, value)
 
 
 def apply_update(db: Session, template: CertificateTemplate, fields_set: set[str], changes: dict) -> CertificateTemplate:
@@ -138,19 +129,18 @@ def apply_update(db: Session, template: CertificateTemplate, fields_set: set[str
     if changes_design(fields_set):
         return new_version(db, template, changes)
     assert_not_default(template)
-    for column, value in changes.items():
-        setattr(template, column, value)
+    _apply(template, changes)
     return template
 
 
 def new_version(db: Session, old: CertificateTemplate, changes: dict) -> CertificateTemplate:
     """Edits a template by versioning it, inside the caller's transaction (the caller commits; if anything here raises, the
     caller's rollback undoes all of it):
-    - only an active version may be edited. Every version of the certificate is switched off (is_active false: they are
-      history now) and a NEW row is added with the same certificate_id, the next version number, a new id and is_active
+    - only the current version may be edited. Every version of the certificate is retired (is_current false: they are
+      history now) and a NEW row is added with the same certificate_id, the next version number, a new id and is_current
       true; it carries the old row's columns with `changes` applied on top;
     - the default template is versioned like any other: the is_default mark moves to the new row (the database allows one
-      marked row only), and it never has a tenant logo of its own: a certificate draws the tenant's brand logo there;
+      marked row only), and it never has a logo of its own: a certificate draws the brand logo there;
     - courses are not touched (they point at the certificate_id, which is unchanged) and neither are issued certificates (they
       point at the old row's id).
     Returns the new version."""
@@ -158,22 +148,21 @@ def new_version(db: Session, old: CertificateTemplate, changes: dict) -> Certifi
     if old.is_default and changes.get("tenant_logo"):
         raise HTTPException(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "The default certificate template shows each tenant's brand logo, so a tenant logo cannot be uploaded for it.",
+            "The default certificate template shows the brand logo, so a logo cannot be uploaded for it.",
         )
-    if not old.is_active:
+    if not old.is_current:
         raise HTTPException(status.HTTP_409_CONFLICT, "This certificate template was just changed by someone else. Reload and try again.")
     latest = repo.latest_version(db, old.certificate_id) or old.version
     was_default = old.is_default is True
-    # Switch off every version of this certificate, not only the one being edited, so a stray second active row (a hand
-    # edit, say) can never survive an edit: afterwards the new row is the only active one. The bulk UPDATE skips the ORM
-    # session, so the edited row is switched off through it too and the session is told about the change.
-    repo.deactivate_versions(db, old.certificate_id)
+    # Retire every version of this certificate, not only the one being edited, so a stray second current row (a hand
+    # edit, say) can never survive an edit: afterwards the new row is the only current one. The bulk UPDATE skips the ORM
+    # session, so the edited row is retired through it too and the session is told about the change.
+    repo.retire_versions(db, old.certificate_id)
     new = CertificateTemplate(
         **{column: copy.deepcopy(getattr(old, column)) for column in _VERSIONED_COLUMNS},
-        certificate_id=old.certificate_id, version=latest + 1, is_active=True, is_default=was_default,
+        certificate_id=old.certificate_id, version=latest + 1, is_current=True, is_default=was_default,
     )  # the UPDATE has already run, so the one-default index never sees two marked rows
-    for column, value in changes.items():
-        setattr(new, column, value)
+    _apply(new, changes)
     if was_default:
         new.tenant_logo = None
     repo.add(db, new)

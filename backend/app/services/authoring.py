@@ -1,5 +1,4 @@
-"""Tenant course authoring: a tenant user creates and edits (and deactivates) its own course, modules and quiz
-questions. No approval flow; platform courses and other tenants' courses are never touched."""
+"""Course authoring: create and edit (and deactivate) a course, its modules and quiz questions. No approval flow."""
 from __future__ import annotations
 
 import uuid
@@ -21,10 +20,8 @@ DEFAULT_CERTIFICATE_TEMPLATE = "Default (no template)"  # a course without a tem
 
 
 def options(ctx: AuthContext) -> dict:
-    """The course form's choices: the categories, and the certificate templates a tenant course can use: the active ones
-    this tenant made in its Admin Panel > Certificate (is_tenant_creation, its own tenant_id), straight from the database.
-    Kanvas's templates, the default included, are not offered."""
-    rows = template_repo.course_form_options(ctx.db, ctx.tenant_id)
+    """The course form's choices: the categories, and the active certificate templates made in Admin Panel > Certificate."""
+    rows = template_repo.course_form_options(ctx.db)
     return {
         "category_types": list(CATEGORY_TYPES),
         "certificate_template_options": [
@@ -38,18 +35,15 @@ def options(ctx: AuthContext) -> dict:
 
 
 def _certificate_template(ctx: AuthContext, certificate_id: uuid.UUID | None, current_id: uuid.UUID | None = None) -> uuid.UUID | None:
-    """The certificate_id of the template a tenant course may use: an active one of the tenant's own, or the one it already
-    has (kept even when that template was deactivated since, or is a Kanvas template or the default it was given before
-    templates were kept apart). Anything else is refused, the default included: a tenant does not pick it, a course that
-    names no template is given it. The request names it by certificate_id (its current version is the one that is drawn).
+    """The certificate_id of the template a course may use: an active one, or the one it already has (kept even when that
+    template was deactivated since). The request names it by certificate_id (its current version is the one that is drawn).
     None: the request names no template."""
     template = certificate_template_ref.requested(ctx.db, certificate_id)
     if template is None:
         return None
     if template.certificate_id == current_id:
         return template.certificate_id
-    own = template.tenant_id == ctx.tenant_id and template.is_tenant_creation
-    if not own or template.status != "Active":
+    if not template.is_active or not template.is_current:
         raise HTTPException(422, "That certificate template is not available. Please pick one from the list.")
     return template.certificate_id
 
@@ -83,7 +77,7 @@ def upload_scorm(ctx: AuthContext, request: Request, upload: UploadFile) -> dict
     try:
         scorm_service.save_package(ctx.db, parsed)
         audit.record(
-            ctx.db, request, action="scorm_uploaded", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+            ctx.db, request, action="scorm_uploaded", actor_user_id=ctx.user_id,
             actor_role=ctx.role_code, entity_type="scorm_package", entity_id=parsed.package_id,
             details={"title": parsed.title, "file": upload.filename},
         )
@@ -98,47 +92,39 @@ def upload_scorm(ctx: AuthContext, request: Request, upload: UploadFile) -> dict
     }
 
 
-# Kanvas' CourseIn fields a tenant cannot choose: the server sets them (see create_course).
+# CourseIn fields the server sets (see create_course); price, type and lms_course_id are accepted but no longer stored.
 _SERVER_OWNED_COURSE_FIELDS = {  # code and the (checked) certificate template are passed separately
     "price", "type", "status", "lms_course_id", "scorm_package", "code", "certificate_id",
 }
 
 
 def _require_free_name(ctx: AuthContext, name: str, exclude_course_id: int | None = None) -> None:
-    """Duplicates are looked for among this tenant's own courses only, never in Kanvas's or another tenant's."""
-    if repo.name_taken(ctx.db, ctx.tenant_id, (name or "").strip(), exclude_course_id):
+    """A course name is unique (in any case)."""
+    if repo.name_taken(ctx.db, (name or "").strip(), exclude_course_id):
         raise HTTPException(409, f"A course named '{name.strip()}' already exists")
 
 
 def create_course(ctx: AuthContext, request: Request, body: CourseIn) -> Course:
-    """kan.courses + kan.tenant_courses in one transaction. No approval flow: the course is approved and Active at once.
-    The body is Kanvas' own CourseIn; the fields in _SERVER_OWNED_COURSE_FIELDS are ignored and set here instead
-    (`code` is the exception: like Kanvas, the body's code is used, and a blank one is generated)."""
+    """Creates the course. No approval flow: it is Active at once. The fields in _SERVER_OWNED_COURSE_FIELDS are ignored and
+    set here instead (`code` is the exception: the body's code is used, and a blank one is generated)."""
     if body.cover_image and course_covers.cover_path(body.cover_image) is None:
         raise HTTPException(422, "Unknown cover image - upload it first")
     db = ctx.db
     manual_code = (body.code or "").strip().upper()  # CourseIn already validated its format; blank = auto
-    repo.lock_course_authoring(db, ctx.tenant_id)
+    repo.lock_course_authoring(db)
     _require_free_name(ctx, body.name)
-    if manual_code and repo.code_taken(db, ctx.tenant_id, manual_code):
+    if manual_code and repo.code_taken(db, manual_code):
         raise HTTPException(409, f"Course code '{manual_code}' is already in use")
     course = Course(
         **body.model_dump(exclude=_SERVER_OWNED_COURSE_FIELDS),
-        # code (when not given) and lms_course_id are globally unique: placeholders first, real values once the id is known.
+        # the code (when not given) is unique: a placeholder first, the real value once the id is known.
         code=manual_code or f"pending-{uuid.uuid4().hex[:8]}",
-        lms_course_id=f"pending-{uuid.uuid4().hex[:8]}",
-        price=0,
-        type="Free",
-        status="Active",
+        is_active=True,
         certificate_id=(
             _certificate_template(ctx, body.certificate_id)
             or certificate_template_ref.default_certificate_id(db)
         ),
-        approval_status="approved",
         published_at=utcnow(),  # Active at once, so published now
-        created_by=None,  # FK to platform_users; an LMS user cannot be stored here
-        is_tenant_creation=True,
-        tenant_creator_id=ctx.tenant_id,  # always the caller's tenant, never read from the request
     )
     try:
         repo.add_course(db, course)
@@ -150,10 +136,8 @@ def create_course(ctx: AuthContext, request: Request, body: CourseIn) -> Course:
         raise HTTPException(409, f"Course code '{manual_code}' is already in use")
     if not manual_code:
         course.code = f"C{course.id:03d}"
-    course.lms_course_id = f"LMS-CRS-{1000 + course.id}"
-    repo.link_course_to_tenant(db, ctx.tenant_id, course.id, "assigned")  # "who owns it" is course.is_tenant_creation
     audit.record(
-        db, request, action="course_created", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action="course_created", actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="course", entity_id=course.id, details={"code": course.code, "name": course.name},
     )
     db.commit()
@@ -161,8 +145,8 @@ def create_course(ctx: AuthContext, request: Request, body: CourseIn) -> Course:
 
 
 def _owned_course(ctx: AuthContext, course_id: int) -> Course:
-    """The course must have been created by the caller's tenant; anything else (platform or another tenant's) is a 404."""
-    course = repo.get_owned_course(ctx.db, ctx.tenant_id, course_id)
+    """The course, or a 404."""
+    course = repo.get_owned_course(ctx.db, course_id)
     if course is None:
         raise HTTPException(404, "Course not found")
     return course
@@ -219,17 +203,17 @@ def create_module(
     course = _owned_course(ctx, course_id)
     if body.media and module_media.media_path(body.media) is None:
         raise HTTPException(422, "Unknown media file - upload it first")
-    module = CourseModule(course_id=course.id, status="Active", **body.model_dump(exclude={"scorm_package"}))
+    module = CourseModule(course_id=course.id, is_active=True, **body.model_dump(exclude={"scorm_package"}))
     if body.scorm_package:
         _attach_scorm(db, module, body.scorm_package)
     repo.add_module(db, module)
     db.flush()
     audit.record(
-        db, request, action="module_created", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action="module_created", actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="module", entity_id=module.id, details={"courseId": course.id, "title": module.title, "type": module.type},
     )
     notification_events.course_updated(
-        db, background, tenant_id=ctx.tenant_id, course=course, summary=f"new module added: {module.title}", actor_id=ctx.user_id
+        db, background, course=course, summary=f"new module added: {module.title}", actor_id=ctx.user_id
     )
     db.commit()
     return _module_dict(module)
@@ -249,7 +233,7 @@ def create_quiz_question(ctx: AuthContext, request: Request, course_id: int, bod
     question = repo.add_question(db, QuizQuestion(course_id=course.id, **body.model_dump(exclude={"course_id"})))
     db.flush()
     audit.record(
-        db, request, action="quiz_question_created", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        db, request, action="quiz_question_created", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="quiz_question", entity_id=question.id,
         details={"courseId": course.id, "moduleId": question.module_id, "type": question.type},
     )
@@ -259,7 +243,7 @@ def create_quiz_question(ctx: AuthContext, request: Request, course_id: int, bod
 
 # ------------------------------------------------------------------------------------------------------- edit
 # Edits are partial: only the fields present in the body change (a field sent as null is left as it is, except where
-# noted). Only courses this tenant created can be edited; anything else is a 404.
+# noted).
 _COURSE_UPDATE_IGNORED = {"price", "type", "lms_course_id", "scorm_package", "remove_scorm", "reason"}
 # null clears these (no duration / never expires / no level, instructor, delivery mode or language)
 _COURSE_CLEARABLE = {"duration_hours", "cert_valid_months", "level", "instructor_name", "delivery_mode", "language"}
@@ -274,8 +258,8 @@ _COURSE_NEWS = {
 def update_course(
     ctx: AuthContext, request: Request, course_id: int, body: CourseUpdate, background: BackgroundTasks | None = None
 ) -> Course:
-    """Edit a course the tenant created. `status` ("Active"/"Inactive") is the deactivate / reactivate switch: like
-    Kanvas, deactivating needs a reason (3+ characters, kept in the audit log). The code cannot be changed."""
+    """Edit a course. `status` ("Active"/"Inactive") is the deactivate / reactivate switch: like
+    before, deactivating needs a reason (3+ characters, kept in the audit log). The code cannot be changed."""
     db = ctx.db
     course = _owned_course(ctx, course_id)
     deactivating = body.status == "Inactive" and course.status == "Active"
@@ -292,23 +276,26 @@ def update_course(
     if certificate_id is not None:
         data["certificate_id"] = _certificate_template(ctx, certificate_id, course.certificate_id)
     if "name" in data and data["name"].strip().lower() != course.name.strip().lower():
-        repo.lock_course_authoring(db, ctx.tenant_id)
+        repo.lock_course_authoring(db)
         _require_free_name(ctx, data["name"], exclude_course_id=course.id)
     if data.get("cover_image") and course_covers.cover_path(data["cover_image"]) is None:
         raise HTTPException(422, "Unknown cover image - upload it first")
+    data.pop("status", None)
     for field, value in data.items():
         setattr(course, field, value)
+    if deactivating or reactivating:
+        course.is_active = reactivating
     if reactivating and course.published_at is None:
         course.published_at = utcnow()  # the publication date is the first one: a later reactivation keeps it
     action = "course_deactivated" if deactivating else "course_activated" if reactivating else "course_updated"
     audit.record(
-        db, request, action=action, tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action=action, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="course", entity_id=course.id,
         details={"code": course.code, "fields": sorted(data), **({"reason": reason} if deactivating else {})},
     )
     if data.keys() & _COURSE_NEWS and not deactivating:
         notification_events.course_updated(
-            db, background, tenant_id=ctx.tenant_id, course=course, summary="the course details were updated",
+            db, background, course=course, summary="the course details were updated",
             actor_id=ctx.user_id,
         )
     db.commit()
@@ -319,13 +306,15 @@ def update_module(
     ctx: AuthContext, request: Request, course_id: int, module_id: int, body: CourseModuleUpdate,
     background: BackgroundTasks | None = None,
 ) -> dict:
-    """Edit a module of a tenant course. It cannot be moved to another course. `status` ("Active"/"Inactive") hides or
+    """Edit a module. It cannot be moved to another course. `status` ("Active"/"Inactive") hides or
     shows the module for learners; a changed media file / SCORM package removes the replaced one after the commit."""
     db = ctx.db
     course = _owned_course(ctx, course_id)
     module = _module_of(ctx, course, module_id)
     data = body.model_dump(exclude_unset=True, exclude={"scorm_package", "remove_scorm", "course_id"})
     data = {k: v for k, v in data.items() if v is not None or k not in _MODULE_NOT_NULL}
+    if "status" in data:
+        module.is_active = data.pop("status") == "Active"
     if "media" in data:
         data["media"] = data["media"] or None
         if data["media"] and module_media.media_path(data["media"]) is None:
@@ -344,12 +333,12 @@ def update_module(
         db.flush()  # detach the module before the package row is deleted
         repo.delete_scorm_package(db, stale_package)
     audit.record(
-        db, request, action="module_updated", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action="module_updated", actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="module", entity_id=module.id, details={"courseId": course.id, "fields": sorted(data)},
     )
     if (data or stale_package) and module.status == "Active":  # a hidden module is no news to learners
         notification_events.course_updated(
-            db, background, tenant_id=ctx.tenant_id, course=course, summary=f"module updated: {module.title}",
+            db, background, course=course, summary=f"module updated: {module.title}",
             actor_id=ctx.user_id,
         )
     db.commit()
@@ -361,7 +350,7 @@ def update_module(
 
 
 def update_quiz_question(ctx: AuthContext, request: Request, course_id: int, question_id: int, body: QuizQuestionUpdate) -> dict:
-    """Edit a question of a tenant course (same rules as Kanvas). It stays in its course; `moduleId` may move it to
+    """Edit a question. It stays in its course; `moduleId` may move it to
     another module of the course, or to the final assessment with null."""
     db = ctx.db
     course = _owned_course(ctx, course_id)
@@ -395,7 +384,7 @@ def update_quiz_question(ctx: AuthContext, request: Request, course_id: int, que
     for field, value in data.items():
         setattr(question, field, value)
     audit.record(
-        db, request, action="quiz_question_updated", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        db, request, action="quiz_question_updated", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="quiz_question", entity_id=question.id,
         details={"courseId": course.id, "fields": sorted(data)},
     )
@@ -404,7 +393,7 @@ def update_quiz_question(ctx: AuthContext, request: Request, course_id: int, que
 
 
 def delete_quiz_question(ctx: AuthContext, request: Request, course_id: int, question_id: int) -> None:
-    """Delete a question of a tenant course (the platform's question delete). Attempts keep the question ids they were
+    """Delete a question. Attempts keep the question ids they were
     given as plain JSON, so nothing else in the database points at it."""
     db = ctx.db
     course = _owned_course(ctx, course_id)
@@ -412,7 +401,7 @@ def delete_quiz_question(ctx: AuthContext, request: Request, course_id: int, que
     if question is None or question.course_id != course.id:
         raise HTTPException(404, "Question not found")
     audit.record(
-        db, request, action="quiz_question_deleted", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        db, request, action="quiz_question_deleted", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="quiz_question", entity_id=question.id,
         details={"courseId": course.id, "text": question.text[:120]},
     )
@@ -421,9 +410,7 @@ def delete_quiz_question(ctx: AuthContext, request: Request, course_id: int, que
 
 
 def course_out(ctx: AuthContext, course: Course) -> TenantCourseOut:
-    """The saved course with both of its certificates: its own, and the tenant's (see TenantCourseOut)."""
+    """The saved course, with the API's course-certificate fields filled."""
     out = TenantCourseOut.model_validate(course)
     out.course_certificate_id = course.certificate_id
-    out.tenant_certificate_id = certificate_template_ref.tenant_certificate_id(ctx.db, ctx.tenant_id)
-    out.tenant_certificate_name = certificate_template_ref.display_name(ctx.db, out.tenant_certificate_id)
     return out

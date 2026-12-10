@@ -22,13 +22,13 @@ def one_of_each(db, world):
         batch_id = None
         if end_days is not None:
             batch_id, end = uuid.uuid4(), today + timedelta(days=end_days)
-            db.add(lm.Batch(batch_id=batch_id, tenant_id=world.acme, course_id=course_id, user_id=world.learner_a, name=f"B{id_}",
+            db.add(lm.Batch(batch_id=batch_id, course_id=course_id, user_id=world.learner_a, name=f"B{id_}",
                             start_date=end - timedelta(days=30), end_date=end))
             db.flush()
-        db.add(lm.Enrollment(id=id_, tenant_id=world.acme, user_id=world.learner_a, course_id=course_id, status=status, batch_id=batch_id))
+        db.add(lm.Enrollment(id=id_, user_id=world.learner_a, course_id=course_id, status=status, batch_id=batch_id))
 
     enrol(6001, world.spare, EnrollmentStatus.ENROLLED)  # not started, no end date
-    enrol(6002, world.pending, EnrollmentStatus.ENROLLED, end_days=-5)  # not finished and past the end date: expired
+    enrol(6002, world.tenant_made, EnrollmentStatus.ENROLLED, end_days=-5)  # not finished and past the end date: expired
     enrol(6003, world.retired, EnrollmentStatus.COMPLETED, end_days=-5)  # finished late: still completed, never expired
     db.commit()
     return {"not_started": 6001, "expired": 6002, "completed": 6003, "in_progress": world.enr_a}

@@ -1,4 +1,4 @@
-"""lms.course_announcements queries (tenant-scoped)."""
+"""course_announcements queries."""
 from __future__ import annotations
 
 import uuid
@@ -13,22 +13,19 @@ def add(db: Session, announcement: CourseAnnouncement) -> None:
     db.add(announcement)
 
 
-def _query(tenant_id: int):
+def _query():
     """(announcement, course name, poster's name)."""
     return (
         select(CourseAnnouncement, Course.name, LmsUser.name)
         .join(Course, Course.id == CourseAnnouncement.course_id)
-        .outerjoin(
-            LmsUser, (LmsUser.tenant_id == CourseAnnouncement.tenant_id) & (LmsUser.id == CourseAnnouncement.created_by)
-        )
-        .where(CourseAnnouncement.tenant_id == tenant_id)
+        .outerjoin(LmsUser, LmsUser.id == CourseAnnouncement.created_by)
     )
 
 
 def page(
-    db: Session, tenant_id: int, *, course_id: int | None, include_withdrawn: bool, limit: int, offset: int,
+    db: Session, *, course_id: int | None, include_withdrawn: bool, limit: int, offset: int,
 ):
-    stmt = _query(tenant_id)
+    stmt = _query()
     if course_id is not None:
         stmt = stmt.where(CourseAnnouncement.course_id == course_id)
     if not include_withdrawn:
@@ -40,16 +37,16 @@ def page(
     return rows, total
 
 
-def get(db: Session, tenant_id: int, announcement_id: int):
-    return db.execute(_query(tenant_id).where(CourseAnnouncement.id == announcement_id)).first()
+def get(db: Session, announcement_id: int):
+    return db.execute(_query().where(CourseAnnouncement.id == announcement_id)).first()
 
 
-def batch_names(db: Session, tenant_id: int, batch_ids) -> dict[uuid.UUID, str]:
+def batch_names(db: Session, batch_ids) -> dict[uuid.UUID, str]:
     ids = {b for b in batch_ids if b is not None}
     if not ids:
         return {}
     rows = db.execute(
-        select(Batch.batch_id, func.min(Batch.name)).where(Batch.tenant_id == tenant_id, Batch.batch_id.in_(list(ids)))
+        select(Batch.batch_id, func.min(Batch.name)).where(Batch.batch_id.in_(list(ids)))
         .group_by(Batch.batch_id)
     )
     return {b: n for b, n in rows}

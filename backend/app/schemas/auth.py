@@ -9,12 +9,13 @@ class LoginIn(CamelModel):
     password: str = Field(min_length=1, max_length=200)
 
 
-class TenantOut(CamelModel):
-    id: int
+class OrganizationOut(CamelModel):
+    """The organisation, sent as `tenant` (the web app reads that key). `id` and `enableHrPolicies` are constants kept so
+    the web app keeps working: there is one organisation and General Policy Documents is always on."""
+    id: int = 1
     code: str
     name: str
-    # Policy Documents module (tenants.enable_hr_policies): show the Policy Documents tabs
-    enable_hr_policies: bool = False
+    enable_hr_policies: bool = True
     # the organisation's time zone (IANA name): what a user who has not chosen their own sees times in
     time_zone: str = "UTC"
 
@@ -25,7 +26,7 @@ class MeOut(CamelModel):
     name: str
     role: str  # super_admin | admin | l_and_d | hr | manager | employee
     role_name: str = ""  # Super Admin | Admin | L&D | HR | Manager | Employee
-    tenant: TenantOut
+    tenant: OrganizationOut
     privileges: list[str]  # what the role may do (fixed per role; the web app's menus read it)
     time_zone: str | None = None  # the user's own choice (IANA name); None = the organisation's (tenant.timeZone)
 

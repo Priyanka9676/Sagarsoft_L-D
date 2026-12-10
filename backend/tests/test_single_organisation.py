@@ -1,4 +1,4 @@
-"""One application, one tenant: sign-in and branding on any host, and the administration moved here from the Super Admin."""
+"""One application, one organisation: sign-in and branding on any host, and the administration moved here from the Super Admin."""
 from __future__ import annotations
 
 import io
@@ -7,7 +7,6 @@ from datetime import datetime, timedelta
 import pytest
 from PIL import Image
 
-from app.core import cors
 from app import models as m
 from app.core.config import get_settings
 from app import models as lm
@@ -23,12 +22,10 @@ BRAND = {"displayName": "Sagarsoft LMS", "shortName": "Sagarsoft", "primaryColor
 
 @pytest.fixture()
 def one_tenant(Session, public_client, monkeypatch):
-    monkeypatch.setattr(cors, "ReadSessionLocal", Session)
     monkeypatch.setattr(get_settings(), "cors_origins", [])
     with Session() as db:
-        db.add(m.Tenant(id=1, name="Sagarsoft", code="SAGARSOFT", status="Active", domain="localhost:5174"))
         db.add(lm.Role(id=1, code="admin", name="Admin"))
-        db.add(lm.LmsUser(id=1, tenant_id=1, name="Asha", email="a@x.io", employee_code="A-1",
+        db.add(lm.LmsUser(id=1, name="Asha", email="a@x.io", employee_code="A-1",
                           password_hash=hash_password(PASSWORD), role_id=1, is_active=True))
         db.commit()
     return public_client
@@ -47,27 +44,22 @@ def test_signing_in_needs_no_registered_domain(one_tenant):
 
 def test_an_origin_that_is_not_allowed_still_cannot_use_the_cookie_flow(one_tenant, monkeypatch):
     monkeypatch.setattr(get_settings(), "cors_origins", ["http://localhost:5173"])
-    assert login(one_tenant).status_code == 200  # the tenant's own domain
+    assert login(one_tenant, origin="http://localhost:5173").status_code == 200  # a listed origin
     assert login(one_tenant, origin="http://evil.example").status_code == 403
-
-
-def test_signing_in_before_setup_says_so(public_client, Session, monkeypatch):
-    monkeypatch.setattr(cors, "ReadSessionLocal", Session)
-    assert login(public_client, origin=None).status_code == 503
 
 
 def test_every_host_shows_the_one_brand(one_tenant, Session):
     with Session() as db:
         db.add(m.Brand(id=5, display_name="Sagarsoft LMS", short_name="SS", primary_color="#112233", secondary_color="#ffffff"))
-        db.get(m.Tenant, 1).brand_id = 5
         db.commit()
     for host in ("localhost:5174", "10.0.0.5", "lms.example.com"):
         body = one_tenant.get("/api/brands/by-host", params={"host": host}).json()
-        assert (body["isUserDomainActive"], body["displayName"], body["tenantName"]) == (True, "Sagarsoft LMS", "Sagarsoft")
+        assert (body["isUserDomainActive"], body["displayName"], body["tenantName"]) == (True, "Sagarsoft LMS", "Sagarsoft LMS")
 
 
-def test_before_setup_there_is_no_brand(public_client):
-    assert public_client.get("/api/brands/by-host", params={"host": "x"}).json()["isUserDomainActive"] is False
+def test_with_no_brand_saved_the_login_page_keeps_the_default_look(public_client):
+    body = public_client.get("/api/brands/by-host", params={"host": "x"}).json()
+    assert (body["displayName"], body["tenantName"], body["brandId"], body["primaryColor"]) == ("Sagarsoft", "Sagarsoft", None, None)
 
 
 @pytest.mark.parametrize("path", ["/api/tenants", "/api/plans", "/api/auth/login", "/api/platform-users", "/api/payment-links", "/api/courses"])
@@ -106,7 +98,7 @@ def test_categories_are_listed_in_framework_order_with_their_course_count(api, w
     db.commit()
     rows = api(world.admin_id).get("/lms/course-categories").json()
     assert [r["code"] for r in rows] == ["A3", "B2", "B10"]
-    assert rows[0]["courseCount"] == 2 and rows[1]["courseCount"] == 0  # Acme's two courses are Organization-wide
+    assert rows[0]["courseCount"] == 4 and rows[1]["courseCount"] == 0  # the four seeded courses are Organization-wide
 
 
 def test_a_category_is_added_changed_and_switched_off(api, world, db):
@@ -132,12 +124,11 @@ def test_a_category_name_is_used_once_in_any_case(api, world):
 @pytest.fixture()
 def entries(db, world):
     def entry(days_ago, action, entity_type, **kw):
-        db.add(lm.LmsAuditLog(tenant_id=kw.pop("tenant_id", world.acme), actor_user_id=world.learner_a, action=action, entity_type=entity_type,
+        db.add(lm.LmsAuditLog(actor_user_id=world.learner_a, action=action, entity_type=entity_type,
                               created_at=datetime(2026, 12, 2, 10) - timedelta(days=days_ago), modified_at=datetime(2026, 12, 2), **kw))
     entry(0, "course_created", "course", details={"name": "X"})
     entry(5, "login", None)
     entry(9, "settings_updated", "settings")
-    entry(0, "secret", "course", tenant_id=world.beta)
     db.commit()
 
 
@@ -181,7 +172,7 @@ def test_the_brand_is_made_on_the_first_save_and_shown_on_the_login_page(api, wo
     saved = client.put("/lms/brand", json={**BRAND, "loginHeadline": "Welcome"})
     assert saved.status_code == 200 and saved.json()["secondaryColor"] == "#ffffff"
     db.expire_all()
-    assert db.get(m.Tenant, world.acme).brand_id == saved.json()["id"]
+    assert db.query(m.Brand).one().id == saved.json()["id"]
     assert client.get("/api/brands/by-host", params={"host": "any"}).json()["loginHeadline"] == "Welcome"
 
 
@@ -220,7 +211,7 @@ def test_the_default_certificate_logo_is_set_and_removed(api, world, tmp_path, m
     assert client.get("/lms/certificate-templates/default-logo").json()["logo"] is None
 
 
-def test_the_tenant_sees_and_edits_the_default_template_but_cannot_switch_it_off(api, world, db):
+def test_the_admin_sees_and_edits_the_default_template_but_cannot_switch_it_off(api, world, db):
     t = m.CertificateTemplate(name="Default (no template)", colors=["#111111", "#222222", "#333333"], status="Active", is_default=True)
     db.add(t)
     db.commit()

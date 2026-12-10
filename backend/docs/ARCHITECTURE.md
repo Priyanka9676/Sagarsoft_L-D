@@ -20,7 +20,7 @@ app/
   routers/         the HTTP routes
   services/        the business rules
   repositories/    the database queries
-  seed/            command-line helpers (create_tenant_admin)
+  seed/            command-line helpers (create_user)
 ```
 
 There is no serializers module: turning a row into an answer (`brand_admin_out`, `certificate_template_out`,
@@ -65,7 +65,7 @@ change it) in the service.
 - **Login** (`POST /lms/auth/login`, employee code or e-mail + password) answers with the **access token**, a JWT
   (`sub` login id, `uid` user id, `role`, `ep` token epoch; 15 minutes), and the user: id, name, `role`, `roleName` and
   the role's privilege codes, which the web app's menus and route guards read. Only the six roles below may sign in.
-- The web app sends it as `Authorization: Bearer`. On every request `current_user` re-checks the user, the tenant and
+- The web app sends it as `Authorization: Bearer`. On every request `current_user` re-checks the user and
   the role in the database, and that `ep` still equals the user's `token_epoch` (a password change ends every token).
 - **Refresh** (`POST /lms/auth/refresh`): an opaque random value in an HttpOnly cookie (path `/lms/auth`), stored hashed
   and rotated on each use. It is not a JWT; it only obtains a new access token.
@@ -79,16 +79,15 @@ change it) in the service.
 Six roles (`RoleCode`) may sign in: **super_admin**, **admin**, **l_and_d** (Learning & Development), **hr**, **manager**,
 **employee**. Super Admin holds every privilege by default; L&D runs training (courses, batches, enrolments,
 announcements, calendar, every report) but not users, roles or settings
-(`sql_change_scripts/09-12-2026/lms_roles_super_admin_l_and_d.sql`). What a role may do is a set of
+(`sql_change_scripts/initial_data/03_rbac_seed.sql`). What a role may do is a set of
 **privileges** kept in the database and edited on the Admin Panel's **Roles & Privileges** page:
 
-- `lms.privileges`: the catalog (`code`, `name`, `module`). `lms.roles`: the roles.
-- `lms.role_privileges`: rows with `tenant_id` NULL are the defaults (from `sql_change_scripts/initial_data/02_lms_rbac_and_templates.sql`
-  and the later privilege scripts); rows with the tenant's id are its overrides (`is_active` true grants, false revokes).
+- `privileges`: the catalog (`code`, `name`, `module`). `roles`: the roles.
+- `role_privileges`: rows with `is_default` true are the defaults (from `sql_change_scripts/initial_data/03_rbac_seed.sql`);
+  rows with `is_default` false are the overrides (`is_active` true grants, false revokes).
   The page writes only override rows; "Reset" puts the role back to the defaults. The admin and Super Admin roles always keep
   `role.manage` and `user.manage`.
-- The effective set (defaults overlaid by overrides) is worked out once per request (`ctx.privileges`). The `policies`
-  module counts only while General Policy Documents is switched on.
+- The effective set (defaults overlaid by overrides) is worked out once per request (`ctx.privileges`).
 - API: `GET /lms/roles`, `GET /lms/privileges`, `PUT /lms/roles/{id}/privileges`, `POST /lms/roles/{id}/privileges/reset`
   (`role.manage`).
 

@@ -1,8 +1,8 @@
-"""Editing a certificate template saves a NEW version: the old row is switched off (is_active false) and a new active row is
+"""Editing a certificate template saves a NEW version: the old row is retired (is_current false) and a new current row is
 added with the same certificate_id, the next version number and a new id. Courses hold the certificate_id, so they follow
 without being touched; certificates already issued hold the id of the version they were issued under and never change. Only the
-active version can be edited, and the default template is edited like any other (the default mark moves to the new version).
-Both APIs (the Kanvas Certificates page and a tenant's Admin Panel) do this."""
+current version can be edited, and the default template is edited like any other (the default mark moves to the new version).
+The Admin Panel > Certificate page does this."""
 from __future__ import annotations
 
 import uuid
@@ -28,9 +28,9 @@ CID = {i: uuid.UUID(int=i) for i in range(1, 5)}
 def templates(db, world):
     """Kanvas: Gold, and Standard (the default); Acme's own: Acme Award; Beta's own: Beta Badge."""
     db.add_all([
-        m.CertificateTemplate(id=GOLD, certificate_id=CID[GOLD], name="Gold", tenant_id=world.acme, is_tenant_creation=True, colors=COLORS, status="Active", signatures=[], signature_details=[], layout="modern"),
-        m.CertificateTemplate(id=ACME_AWARD, certificate_id=CID[ACME_AWARD], name="Acme Award", colors=COLORS, status="Active", signatures=[], signature_details=[], tenant_id=world.acme, is_tenant_creation=True),
-        m.CertificateTemplate(id=BETA_BADGE, certificate_id=CID[BETA_BADGE], name="Beta Badge", colors=COLORS, status="Active", signatures=[], signature_details=[], tenant_id=world.beta, is_tenant_creation=True),
+        m.CertificateTemplate(id=GOLD, certificate_id=CID[GOLD], name="Gold", colors=COLORS, status="Active", signatures=[], signature_details=[], layout="modern"),
+        m.CertificateTemplate(id=ACME_AWARD, certificate_id=CID[ACME_AWARD], name="Acme Award", colors=COLORS, status="Active", signatures=[], signature_details=[]),
+        m.CertificateTemplate(id=BETA_BADGE, certificate_id=CID[BETA_BADGE], name="Beta Badge", colors=COLORS, status="Active", signatures=[], signature_details=[]),
         m.CertificateTemplate(id=STANDARD, certificate_id=CID[STANDARD], name="Standard", colors=COLORS, status="Active", signatures=[], signature_details=[], is_default=True),
     ])
     db.commit()
@@ -64,17 +64,15 @@ def test_an_update_adds_a_new_active_version_and_switches_the_old_one_off(api, w
     body = r.json()
     assert r.status_code == 200 and body["certificateId"] == str(CID[GOLD]) and body["version"] == 2
     old, new = versions(db, GOLD)
-    assert (old.id, old.version, old.is_active, old.layout, old.title_text) == (GOLD, 1, False, "modern", "CERTIFICATE OF COMPLETION")
-    assert (new.id, new.version, new.is_active, new.layout, new.title_text) == (body["id"], 2, True, "elegant", "Well done")
+    assert (old.id, old.version, old.is_current, old.layout, old.title_text) == (GOLD, 1, False, "modern", "CERTIFICATE OF COMPLETION")
+    assert (new.id, new.version, new.is_current, new.layout, new.title_text) == (body["id"], 2, True, "elegant", "Well done")
     assert new.id not in (GOLD, ACME_AWARD, BETA_BADGE, STANDARD)  # a new id
 
 
 def test_the_new_version_carries_whatever_was_not_sent(api, world, templates, db):
     put(api(world.admin_id), ACME_AWARD, layout="sidebar")
     old, new = versions(db, ACME_AWARD)
-    assert (new.name, new.colors, new.status, new.tenant_id, new.is_tenant_creation, new.is_default) == (
-        old.name, old.colors, old.status, old.tenant_id, old.is_tenant_creation, False)
-    assert new.tenant_id is not None  # still the tenant's own template
+    assert (new.name, new.colors, new.status, new.is_default) == (old.name, old.colors, old.status, False)
 
 
 def test_each_update_adds_one_version_and_only_the_last_is_active(api, world, templates, db):
@@ -82,7 +80,7 @@ def test_each_update_adds_one_version_and_only_the_last_is_active(api, world, te
     for layout in ("elegant", "sidebar", "classic"):
         assert put(client, GOLD, layout=layout).status_code == 200
     rows = versions(db, GOLD)
-    assert [(t.version, t.is_active) for t in rows] == [(1, False), (2, False), (3, False), (4, True)]
+    assert [(t.version, t.is_current) for t in rows] == [(1, False), (2, False), (3, False), (4, True)]
     assert len({t.certificate_id for t in rows}) == 1
 
 
@@ -93,8 +91,8 @@ def test_the_default_template_can_be_edited_and_the_mark_moves_to_the_new_versio
     body = r.json()
     assert r.status_code == 200 and body["isDefault"] is True and body["version"] == 2
     old, new = versions(db, STANDARD)
-    assert (old.is_active, old.is_default) == (False, False)  # one marked row only (the database allows no more)
-    assert (new.is_active, new.is_default, new.layout, new.title_text) == (True, True, "elegant", "Well done")
+    assert (old.is_current, old.is_default) == (False, False)  # one marked row only (the database allows no more)
+    assert (new.is_current, new.is_default, new.layout, new.title_text) == (True, True, "elegant", "Well done")
     assert ref.default_template_id(db) == new.id and ref.default_certificate_id(db) == CID[STANDARD]
 
 
@@ -106,7 +104,7 @@ def test_the_default_template_can_be_renamed_and_renamed_back(api, world, templa
     assert put(client, STANDARD, name=ref.DEFAULT_TEMPLATE_NAME).json()["name"] == ref.DEFAULT_TEMPLATE_NAME  # the reserved name is its own
     assert put(client, GOLD, name=ref.DEFAULT_TEMPLATE_NAME).status_code == 422  # but nobody else's
     rows = versions(db, STANDARD)
-    assert [(t.version, t.is_active, t.is_default) for t in rows] == [(1, False, False), (2, False, False), (3, True, True)]
+    assert [(t.version, t.is_current, t.is_default) for t in rows] == [(1, False, False), (2, False, False), (3, True, True)]
 
 
 def test_the_default_template_can_be_edited_again_and_again(api, world, templates, db):
@@ -114,7 +112,7 @@ def test_the_default_template_can_be_edited_again_and_again(api, world, template
     for layout in ("elegant", "sidebar"):
         assert put(client, STANDARD, layout=layout).status_code == 200
     rows = versions(db, STANDARD)
-    assert [(t.version, t.is_active, t.is_default) for t in rows] == [(1, False, False), (2, False, False), (3, True, True)]
+    assert [(t.version, t.is_current, t.is_default) for t in rows] == [(1, False, False), (2, False, False), (3, True, True)]
 
 
 def test_the_default_template_can_never_be_deactivated_or_have_a_tenant_logo(api, world, templates, db):
@@ -122,10 +120,10 @@ def test_the_default_template_can_never_be_deactivated_or_have_a_tenant_logo(api
     r = put(client, STANDARD, status="Inactive", reason="Old design")
     assert r.status_code == 409 and "default" in r.json()["detail"].lower()
     r = put(client, STANDARD, tenantLogo="a" * 32 + ".png")
-    assert r.status_code == 422 and "tenant logo" in r.json()["detail"].lower()
+    assert r.status_code == 422 and "logo" in r.json()["detail"].lower()
     assert put(client, STANDARD, tenantLogo=None, layout="elegant").status_code == 200  # clearing it is fine
     rows = versions(db, STANDARD)
-    assert [(t.version, t.is_active, t.status, t.tenant_logo) for t in rows] == [(1, False, "Active", None), (2, True, "Active", None)]
+    assert [(t.version, t.is_current, t.status, t.tenant_logo) for t in rows] == [(1, False, "Active", None), (2, True, "Active", None)]
 
 
 def test_a_tenant_logo_stored_on_the_default_row_is_never_sent_or_carried(api, world, templates, db):
@@ -141,7 +139,7 @@ def test_a_tenant_logo_stored_on_the_default_row_is_never_sent_or_carried(api, w
 def add_template(db, name: str):
     """One more of Acme's templates (id 5), beside the ones the `templates` fixture makes."""
     CID[5] = uuid.UUID(int=5)
-    db.add(m.CertificateTemplate(id=5, certificate_id=CID[5], name=name, colors=COLORS, status="Active", signatures=[], signature_details=[], tenant_id=1, is_tenant_creation=True))
+    db.add(m.CertificateTemplate(id=5, certificate_id=CID[5], name=name, colors=COLORS, status="Active", signatures=[], signature_details=[]))
     db.commit()
 
 
@@ -151,7 +149,7 @@ def test_a_failed_update_changes_nothing(api, world, templates, db):
     db.commit()
     assert put(api(world.admin_id), GOLD, name="Silver", layout="elegant").status_code == 409  # another active Kanvas template's name
     rows = versions(db, GOLD)
-    assert [(t.id, t.is_active, t.layout) for t in rows] == [(GOLD, True, "modern")]
+    assert [(t.id, t.is_current, t.layout) for t in rows] == [(GOLD, True, "modern")]
     assert db.get(m.Course, world.live).certificate_id == CID[GOLD]
 
 
@@ -167,14 +165,14 @@ def test_a_failure_in_the_middle_rolls_the_whole_update_back(db, world, template
         ref.new_version(db, old, {"layout": "elegant"})
     db.rollback()
     monkeypatch.undo()
-    assert [(t.id, t.is_active) for t in versions(db, GOLD)] == [(GOLD, True)]
+    assert [(t.id, t.is_current) for t in versions(db, GOLD)] == [(GOLD, True)]
 
 
 def test_a_status_switch_alone_changes_the_row_in_place(api, world, templates, db):
     r = put(api(world.admin_id), GOLD, status="Inactive", reason="Old design")
     assert r.status_code == 200 and (r.json()["id"], r.json()["version"], r.json()["status"]) == (GOLD, 1, "Inactive")
     rows = versions(db, GOLD)
-    assert [(t.id, t.is_active, t.status) for t in rows] == [(GOLD, True, "Inactive")]
+    assert [(t.id, t.is_current, t.status) for t in rows] == [(GOLD, True, "Inactive")]
 
 
 def test_the_name_may_stay_but_not_take_another_active_templates(api, world, templates, db):
@@ -202,7 +200,7 @@ def test_an_edit_switches_off_every_other_version_even_a_stray_active_one(api, w
     db.commit()
     r = put(api(world.admin_id), GOLD, layout="elegant")
     assert r.status_code == 200
-    assert [(t.version, t.is_active) for t in versions(db, GOLD)] == [(1, False), (2, False), (3, True)]
+    assert [(t.version, t.is_current) for t in versions(db, GOLD)] == [(1, False), (2, False), (3, True)]
 
 
 # ------------------------------------------------------------------ courses
@@ -266,17 +264,8 @@ def test_a_tenant_update_is_a_new_version_of_its_own_template(learner, world, te
     out = tenant_service.update(learner(world.learner_a), None, CID[ACME_AWARD], CertificateTemplateUpdate(layout="sidebar", title_text="Well done"))
     assert (out.certificate_id, out.version, out.layout, out.title_text, out.used_by) == (CID[ACME_AWARD], 2, "sidebar", "Well done", ["Course C011"])
     old, new = versions(db, ACME_AWARD)
-    assert (old.is_active, new.is_active, new.id, new.tenant_id, new.is_tenant_creation) == (False, True, out.id, world.acme, True)
+    assert (old.is_current, new.is_current, new.id) == (False, True, out.id)
     assert db.get(m.Course, world.tenant_made).template.id == out.id
-
-
-def test_a_tenant_cannot_update_others_templates(learner, world, templates, db):
-    ctx = learner(world.learner_a)
-    for template in (BETA_BADGE,):  # another tenant's
-        with pytest.raises(HTTPException) as e:
-            tenant_service.update(ctx, None, CID[template], CertificateTemplateUpdate(layout="sidebar"))
-        assert e.value.status_code == 404
-    assert len(versions(db, BETA_BADGE)) == 1
 
 
 def test_a_tenant_status_switch_is_in_place_and_a_template_in_use_cannot_be_deactivated(learner, world, templates, db):
@@ -316,11 +305,10 @@ def test_the_list_marks_the_default_and_has_no_edit_flag(api, world, templates, 
     assert all("isEditable" not in t for t in rows.values())
 
 
-def test_an_issued_certificate_number_reads_the_tenant_code_then_the_generated_part(db, world, templates, plain_insert):
+def test_an_issued_certificate_number_reads_the_organisation_code_then_the_generated_part(db, world, templates, plain_insert):
     import re
 
     use_certificate(db, world.live, CID[GOLD])
     db.commit()
     cert, _ = issued(db, world)
-    code = db.get(m.Tenant, cert.tenant_id).code.upper()
-    assert re.fullmatch(rf"{code}-{cert.tenant_id:04d}-\d{{6}}-{cert.id:06d}", cert.number), cert.number
+    assert re.fullmatch(rf"SAGARSOFT-\d{{6}}-{cert.id:06d}", cert.number), cert.number

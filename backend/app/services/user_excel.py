@@ -40,7 +40,7 @@ def _openpyxl():
 
 
 def build_template(ctx: AuthContext) -> FileDownload:
-    """The blank template for the caller's tenant: the file name and the xlsx bytes."""
+    """The blank template for the users: the file name and the xlsx bytes."""
     openpyxl = _openpyxl()
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter

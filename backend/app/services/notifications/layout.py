@@ -6,7 +6,7 @@
     [ Open Sagarsoft ]                                             <- when KANVAS_LMS_APP_URL is set
     footer: automated message, support address, (c) year
 
-The brand is the one saved in Admin Panel > Branding (tenants.brand_id -> brands). Its logo is used when it is a PNG or
+The brand is the one saved in Admin Panel > Branding (brands). Its logo is used when it is a PNG or
 JPEG file (mail programs do not show SVG, and Outlook not WebP); otherwise, and when there is no brand, the bundled
 Sagarsoft logo (email-logo.png beside this file). A sent e-mail carries the logo as an inline attachment (`cid:`), since
 mail programs block images from a private server; the admin preview shows the same bytes as a `data:` address.
@@ -102,12 +102,12 @@ def _app_url() -> str | None:
     return url if url.startswith(("https://", "http://")) else None
 
 
-def brand_for(db: Session, tenant_id: int) -> EmailBrand:
-    """The tenant's e-mail look: its active brand, else the Sagarsoft defaults."""
-    tenant_name, brand = brand_repo.tenant_and_active_brand(db, tenant_id)
+def brand_for(db: Session) -> EmailBrand:
+    """The e-mail look: the active brand, else the Sagarsoft defaults."""
+    brand = brand_repo.current(db)
     logo = (_brand_logo(brand) if brand is not None else None) or _default_logo()
     primary = brand.primary_color if brand is not None and _COLOR.match(brand.primary_color or "") else DEFAULT_PRIMARY
-    name = (brand.display_name if brand is not None else None) or tenant_name or DEFAULT_NAME
+    name = (brand.display_name if brand is not None else None) or DEFAULT_NAME
     support = (brand.support_email or None) if brand is not None else None
     return EmailBrand(
         name=name.strip() or DEFAULT_NAME, primary=primary, logo=logo[0], logo_mime=logo[1], support_email=support,

@@ -15,7 +15,7 @@ from app.services import time_zones
 
 from .conftest import World as W
 from .test_notifications import (  # noqa: F401  (fixtures: imported so pytest finds them here)
-    ADMIN, ADMIN_PRIVILEGES, BETA_USER, LIAM, LINA, MANAGER, client, configure, create_batch, inbox, isolated, people,
+    ADMIN, ADMIN_PRIVILEGES, LIAM, LINA, MANAGER, client, configure, create_batch, inbox, isolated, people,
 )
 
 MANAGE = ADMIN_PRIVILEGES + ("calendar.manage",)
@@ -78,12 +78,6 @@ def test_a_course_wide_event_reaches_every_learner_of_the_course(db, cal, batch)
     assert n.title == "Scheduled: Fire drill walkthrough"
     assert n.link == f"/calendar?date={at(12, 15).astimezone(ZoneInfo('Asia/Kolkata')):%Y-%m-%d}&event={ev['id']}"
     assert inbox(db, ADMIN, "calendar_event_scheduled") == []  # whoever scheduled it gets no copy
-
-
-def test_another_organisation_never_sees_the_event(cal, batch, people):
-    schedule(cal)
-    r = cal(BETA_USER, "learning.view").get("/lms/calendar/events", params={"start": iso(at(0, 0)), "end": iso(at(60, 0))})
-    assert r.json()["items"] == []
 
 
 def test_a_batch_event_is_only_for_that_batch(db, cal, batch):
@@ -258,7 +252,7 @@ def test_a_deadline_is_a_moment(cal, batch):
     ({"eventType": "course_deadline"}, 422, None),  # comes from the batches
     ({"meetingUrl": "javascript:alert(1)"}, 422, None),
     ({"title": "  "}, 422, None),
-    ({"courseId": W.spare}, 404, None),  # not this organisation's course
+    ({"courseId": 99999}, 404, None),  # no such course
     ({"batchId": "6f1c1b3e-0000-4000-8000-000000000000"}, 404, None),
 ])
 def test_what_cannot_be_scheduled(cal, batch, change, code, field):

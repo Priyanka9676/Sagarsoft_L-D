@@ -28,7 +28,7 @@ from ..core.security import AuthContext
 from . import file_storage
 
 ALLOWED_EXT = ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx")
-PREVIEWABLE_EXT = ("pdf", "docx", "pptx")  # the types the tenant frontend can draw in the browser
+PREVIEWABLE_EXT = ("pdf", "docx", "pptx")  # the types the web app can draw in the browser
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -78,8 +78,8 @@ def _safe_name(name: str) -> str:
 
 
 def _require_unused(ctx: AuthContext, *, number: str | None, name: str, exclude_id: int | None = None) -> None:
-    """409 when another ACTIVE policy of the tenant has the number or the name (call under the identity lock)."""
-    clashes = repo.active_clashes(ctx.db, ctx.tenant_id, number=number, name=name, exclude_id=exclude_id)
+    """409 when another ACTIVE policy has the number or the name (call under the identity lock)."""
+    clashes = repo.active_clashes(ctx.db, number=number, name=name, exclude_id=exclude_id)
     if number is not None and any(n.lower() == number.lower() for n, _ in clashes):
         raise _conflict("That Policy Number is already in use.")
     if clashes:
@@ -94,7 +94,7 @@ def _store_version(
     caller can remove it if the transaction fails."""
     name = _safe_name(document.filename or "")
     stored = f"{uuid.uuid4().hex}_{name}"
-    rel = f"{policy_id}/{number}/{stored}"  # policy ids are unique across tenants
+    rel = f"{policy_id}/{number}/{stored}"  # policy ids are unique
     saved = file_storage.save_hr_policy_file(rel, document.file)
     if saved is None:
         raise _invalid("Invalid file name")
@@ -102,10 +102,10 @@ def _store_version(
     written.append(path)
     mime = mimetypes.guess_type(name)[0] or document.content_type or "application/octet-stream"
     row = HrPolicyVersion(
-        tenant_id=ctx.tenant_id, policy_id=policy_id, version_number=number, status=HrPolicyStatus.DRAFT, author=author,
+        policy_id=policy_id, version_number=number, status=HrPolicyStatus.DRAFT, author=author,
         effective_date=effective_date, expiry_date=expiry_date, original_filename=name, stored_filename=stored,
         storage_path=rel, file_type=mime[:150], file_size_bytes=size, uploaded_by=ctx.user_id,
-        created_by=ctx.user_id, updated_by=ctx.user_id,
+        created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     repo.add(ctx.db, row)
     ctx.db.flush()
@@ -119,16 +119,16 @@ def _history(
     repo.add_history(
         ctx.db,
         HrPolicyWorkflowHistory(
-            tenant_id=ctx.tenant_id, policy_version_id=version_id, action=action,
+            policy_version_id=version_id, action=action,
             old_status=old.value if old else None, new_status=new.value if new else None, comment=comment,
-            actor_id=ctx.user_id, created_by=ctx.user_id, updated_by=ctx.user_id,
+            actor_id=ctx.user_id, created_by=ctx.user_id, modified_by=ctx.user_id,
         ),
     )
 
 
 def _touch(ctx: AuthContext, policy: HrPolicy) -> None:
     """The admin list is ordered by the policy's last change, which includes changes to its versions."""
-    policy.modified_at, policy.updated_by = utcnow(), ctx.user_id
+    policy.modified_at, policy.modified_by = utcnow(), ctx.user_id
 
 
 def _paged(db, stmt, p: PageParams, build) -> dict:
@@ -150,7 +150,7 @@ def admin_list(
     location: str | None, policy_status: HrPolicyStatus | None, mandatory_only: bool, include_deleted: bool,
 ) -> dict:
     stmt = repo.admin_list_select(
-        ctx.tenant_id, q=_clean(q), category=_clean(category), department=_clean(department), location=_clean(location),
+        q=_clean(q), category=_clean(category), department=_clean(department), location=_clean(location),
         status=policy_status, mandatory_only=mandatory_only, include_deleted=include_deleted,
     )
 
@@ -167,12 +167,12 @@ def admin_list(
 
 
 def filters(ctx: AuthContext) -> PolicyFiltersOut:
-    """The locations and departments of the tenant's users, and which departments each location has. Spellings that
+    """The locations and departments of the users, and which departments each location has. Spellings that
     differ only in case count as one, as they do when a policy is matched to a user."""
     locations: dict[str, str] = {}
     departments: dict[str, str] = {}
     by_location: dict[str, set[str]] = {}
-    for location, department in sorted(repo.user_places(ctx.db, ctx.tenant_id), key=lambda r: (r[0] or "", r[1] or "")):
+    for location, department in sorted(repo.user_places(ctx.db), key=lambda r: (r[0] or "", r[1] or "")):
         if department:
             departments.setdefault(department.lower(), department)
         if location:
@@ -190,12 +190,12 @@ def filters(ctx: AuthContext) -> PolicyFiltersOut:
 
 
 def detail(ctx: AuthContext, policy_id: int) -> PolicyDetailOut:
-    policy = repo.policy(ctx.db, ctx.tenant_id, policy_id)
+    policy = repo.policy(ctx.db, policy_id)
     if policy is None:
         raise _not_found()
-    versions = repo.versions(ctx.db, ctx.tenant_id, policy.id)
+    versions = repo.versions(ctx.db, policy.id)
     history: dict[int, list[HistoryOut]] = {}
-    for h, actor_name in repo.history(ctx.db, ctx.tenant_id, [v.id for v in versions]):
+    for h, actor_name in repo.history(ctx.db, [v.id for v in versions]):
         history.setdefault(h.policy_version_id, []).append(HistoryOut(
             action=h.action, actor_name=actor_name, at=h.created_at, old_status=h.old_status,
             new_status=h.new_status, comment=h.comment,
@@ -229,14 +229,14 @@ def create(
     document = _check_document(document, "A policy document is required.")
     effective, expiry = _date(effective_date, "Effective Date"), _date(expiry_date, "Expiry Date")
 
-    repo.lock_policy_identity(db, ctx.tenant_id)
+    repo.lock_policy_identity(db)
     _require_unused(ctx, number=number, name=name)
     written: list[Path] = []
     try:
         policy = HrPolicy(
-            tenant_id=ctx.tenant_id, policy_number=number, policy_name=name, category=_clean(category),
+            policy_number=number, policy_name=name, category=_clean(category),
             department=filter_value(department), location=filter_value(location), description=_clean(description),
-            is_mandatory=is_mandatory, created_by=ctx.user_id, updated_by=ctx.user_id,
+            is_mandatory=is_mandatory, created_by=ctx.user_id, modified_by=ctx.user_id,
         )
         repo.add(db, policy)
         db.flush()
@@ -259,8 +259,8 @@ def update(ctx: AuthContext, policy_id: int, body: PolicyUpdateIn) -> PolicyDeta
     name = body.policy_name.strip()
     if not name:
         raise _invalid("Policy Name is required.")
-    repo.lock_policy_identity(ctx.db, ctx.tenant_id)
-    policy = repo.policy(ctx.db, ctx.tenant_id, policy_id, lock=True)
+    repo.lock_policy_identity(ctx.db)
+    policy = repo.policy(ctx.db, policy_id, lock=True)
     if policy is None:
         raise _not_found()
     if policy.is_active and name.lower() != policy.policy_name.lower():
@@ -281,10 +281,10 @@ def new_version(
     db = ctx.db
     document = _check_document(document, "A replacement document is required.")
     effective, expiry = _date(effective_date, "Effective Date"), _date(expiry_date, "Expiry Date")
-    policy = repo.policy(db, ctx.tenant_id, policy_id, lock=True)  # the lock keeps two uploads off the same number
+    policy = repo.policy(db, policy_id, lock=True)  # the lock keeps two uploads off the same number
     if policy is None:
         raise _not_found()
-    latest = repo.latest_version_number(db, ctx.tenant_id, policy.id)
+    latest = repo.latest_version_number(db, policy.id)
     number = f"{float(latest) + 1:.1f}" if latest else "1.0"
     written: list[Path] = []
     try:
@@ -307,8 +307,8 @@ def set_removed(ctx: AuthContext, policy_id: int, *, removed: bool) -> PolicyDet
     """Soft delete / restore. Versions, files and acknowledgements are kept either way. A removed policy frees its
     number and name, so restoring it needs both to be unused still."""
     if not removed:
-        repo.lock_policy_identity(ctx.db, ctx.tenant_id)
-    policy = repo.policy(ctx.db, ctx.tenant_id, policy_id, lock=True)
+        repo.lock_policy_identity(ctx.db)
+    policy = repo.policy(ctx.db, policy_id, lock=True)
     if policy is None:
         raise _not_found()
     if not removed and not policy.is_active:
@@ -324,7 +324,7 @@ def set_removed(ctx: AuthContext, policy_id: int, *, removed: bool) -> PolicyDet
 # ------------------------------------------------------------------------------------------------ workflow
 def _transition(ctx: AuthContext, version_id: int, required: HrPolicyStatus, message: str):
     """(version, policy), both locked, with the version in `required` state."""
-    row = repo.version_with_policy(ctx.db, ctx.tenant_id, version_id, lock=True)
+    row = repo.version_with_policy(ctx.db, version_id, lock=True)
     if row is None:
         raise _not_found("Policy version")
     version, policy = row
@@ -337,7 +337,7 @@ def _move(
     ctx: AuthContext, version: HrPolicyVersion, new: HrPolicyStatus, action: HrPolicyAction, comment: str | None = None
 ) -> None:
     _history(ctx, version.id, action, version.status, new, comment)
-    version.status, version.updated_by = new, ctx.user_id
+    version.status, version.modified_by = new, ctx.user_id
 
 
 def _finish(ctx: AuthContext, policy_id: int) -> PolicyDetailOut:
@@ -380,7 +380,7 @@ def publish(ctx: AuthContext, version_id: int) -> PolicyDetailOut:
     )
     live_id = policy.published_version_id
     if live_id is not None and live_id != version.id:
-        live = repo.version(ctx.db, ctx.tenant_id, live_id)
+        live = repo.version(ctx.db, live_id)
         if live is not None and live.status == HrPolicyStatus.PUBLISHED:
             _move(ctx, live, HrPolicyStatus.ARCHIVED, HrPolicyAction.ARCHIVED)
     _move(ctx, version, HrPolicyStatus.PUBLISHED, HrPolicyAction.PUBLISHED)
@@ -415,14 +415,14 @@ def _file_response(version: HrPolicyVersion, *, as_attachment: bool) -> FileResp
 
 
 def admin_file(ctx: AuthContext, version_id: int, *, download: bool) -> FileResponse:
-    version = repo.version(ctx.db, ctx.tenant_id, version_id)
+    version = repo.version(ctx.db, version_id)
     if version is None:
         raise _not_found("Policy version")
     return _file_response(version, as_attachment=download)
 
 
 def published_file(ctx: AuthContext, version_id: int) -> FileResponse:
-    row = repo.version_with_policy(ctx.db, ctx.tenant_id, version_id, published_only=True, reader=ctx.user)
+    row = repo.version_with_policy(ctx.db, version_id, published_only=True, reader=ctx.user)
     if row is None:
         raise _not_found("Policy version")
     return _file_response(row[0], as_attachment=False)
@@ -430,22 +430,22 @@ def published_file(ctx: AuthContext, version_id: int) -> FileResponse:
 
 # ------------------------------------------------------------------------------------------------ acknowledgement
 def my_policies(ctx: AuthContext, p: PageParams, *, q: str | None) -> dict:
-    stmt = repo.my_policies_select(ctx.tenant_id, ctx.user, q=_clean(q))
+    stmt = repo.my_policies_select(ctx.user, q=_clean(q))
     return _paged(ctx.db, stmt, p, MyPolicyRow.model_validate)
 
 
 def my_pending(ctx: AuthContext) -> list[MyPolicyRow]:
-    stmt = repo.my_policies_select(ctx.tenant_id, ctx.user, pending_only=True)
+    stmt = repo.my_policies_select(ctx.user, pending_only=True)
     return [MyPolicyRow.model_validate(r) for r in repo.rows(ctx.db, stmt)]
 
 
 def open_policy(ctx: AuthContext, version_id: int) -> PolicyViewOut:
     """Records the first view; acknowledging is only possible after it."""
-    row = repo.version_with_policy(ctx.db, ctx.tenant_id, version_id, published_only=True, reader=ctx.user)
+    row = repo.version_with_policy(ctx.db, version_id, published_only=True, reader=ctx.user)
     if row is None:
         raise _not_found("Policy version")
     version, policy = row
-    viewed_at, acknowledged_at = repo.mark_viewed(ctx.db, ctx.tenant_id, version.id, ctx.user_id, utcnow())
+    viewed_at, acknowledged_at = repo.mark_viewed(ctx.db, version.id, ctx.user_id, utcnow())
     out = PolicyViewOut(
         version_id=version.id, version_number=version.version_number, policy_number=policy.policy_number,
         policy_name=policy.policy_name, is_mandatory=policy.is_mandatory, file_name=version.original_filename,
@@ -456,7 +456,7 @@ def open_policy(ctx: AuthContext, version_id: int) -> PolicyViewOut:
 
 
 def acknowledge(ctx: AuthContext, request: Request, version_id: int, confirm: bool) -> dict:
-    row = repo.version_and_my_ack(ctx.db, ctx.tenant_id, version_id, ctx.user)
+    row = repo.version_and_my_ack(ctx.db, version_id, ctx.user)
     if row is None:
         raise _not_found("Policy version")
     if row.viewed_at is None:
@@ -467,7 +467,7 @@ def acknowledge(ctx: AuthContext, request: Request, version_id: int, confirm: bo
         raise _invalid("Please confirm you have read and understood the policy.")
     ip = request.client.host[:45] if request.client else None
     agent = request.headers.get("user-agent", "")[:500] or None
-    if not repo.acknowledge(ctx.db, ctx.tenant_id, version_id, ctx.user_id, utcnow(), ip, agent):
+    if not repo.acknowledge(ctx.db, version_id, ctx.user_id, utcnow(), ip, agent):
         raise _conflict("You have already acknowledged this version.")
     ctx.db.commit()
     return {"message": "Acknowledged. Thank you."}

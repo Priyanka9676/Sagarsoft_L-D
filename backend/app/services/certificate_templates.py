@@ -1,7 +1,7 @@
-"""Tenant certificate templates (LMS Admin Panel > Certificate): a tenant makes and edits its own templates, and edits
-the default template (what a course without a template of its own draws; it can't be deactivated).
+"""Certificate templates (Admin Panel > Certificate): templates are made and edited here, including the default template
+(what a course without a template of its own draws; it can't be deactivated).
 
-Names are unique among the tenant's own active templates.
+Names are unique among the current templates.
 """
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def certificate_template_out(t: CertificateTemplate) -> CertificateTemplateOut:
             "show_pass_score": t.show_pass_score,
             "signature_details": _slots_with_urls(t.certificate_id, t.signature_details),
             "layout": t.layout or "classic",
-            # the default template has no tenant logo of its own: each certificate draws its tenant's brand logo there
+            # the default template has no logo of its own: each certificate draws the brand logo there
             "tenant_logo": None if t.is_default else url(t.tenant_logo),
             "is_default": t.is_default is True,
         }
@@ -59,35 +59,35 @@ def certificate_template_out(t: CertificateTemplate) -> CertificateTemplateOut:
 
 
 def _used_by(ctx: AuthContext) -> dict[uuid.UUID, list[str]]:
-    """Certificate id -> the tenant's courses that issue it."""
-    return repo.course_names_by_certificate(ctx.db, ctx.tenant_id)
+    """Certificate id -> the courses that issue it."""
+    return repo.course_names_by_certificate(ctx.db)
 
 
 def _out(t: CertificateTemplate, used: dict[uuid.UUID, list[str]]) -> TenantCertificateTemplateOut:
     return TenantCertificateTemplateOut(
         **certificate_template_out(t).model_dump(),
-        owner="kanvas" if t.tenant_id is None else "tenant",
+        owner="kanvas" if t.is_default else "tenant",
         used_by=sorted(used.get(t.certificate_id, [])),
     )
 
 
 def list_for(ctx: AuthContext) -> list[TenantCertificateTemplateOut]:
-    """The templates this tenant saved (any status), and the default template every course without one of its own draws."""
+    """The templates (any status), the default template every course without one of its own draws included."""
     used = _used_by(ctx)
-    return [_out(t, used) for t in repo.listed_for(ctx.db, ctx.tenant_id)]
+    return [_out(t, used) for t in repo.listed(ctx.db)]
 
 
 def _own(ctx: AuthContext, certificate_id: uuid.UUID) -> CertificateTemplate:
-    """The current version of one of the tenant's own templates, or of the default one, by its certificate_id."""
-    template = certificate_template_ref.active_version(ctx.db, certificate_id)
-    if template is None or not (template.tenant_id == ctx.tenant_id or template.is_default):
+    """The current version of a template, by its certificate_id."""
+    template = certificate_template_ref.current_version(ctx.db, certificate_id)
+    if template is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate template not found")
     return template
 
 
 def _taken(ctx: AuthContext, name: str) -> bool:
-    """Whether one of this tenant's own active templates already has this name, in any case."""
-    return certificate_template_ref.name_taken(ctx.db, name, ctx.tenant_id)
+    """Whether a current template already has this name, in any case."""
+    return certificate_template_ref.name_taken(ctx.db, name)
 
 
 def create(ctx: AuthContext, request: Request | None, body: CertificateTemplateIn) -> TenantCertificateTemplateOut:
@@ -103,8 +103,9 @@ def create(ctx: AuthContext, request: Request | None, body: CertificateTemplateI
     # generated first, as its pictures move into that certificate's folder
     certificate_id = uuid.uuid4()
     values = certificate_images.stored_changes(certificate_id, {**body.model_dump(), "name": name})
+    values["is_active"] = values.pop("status", "Active") == "Active"  # the API's status switch is the is_active column
     template = CertificateTemplate(
-        **values, certificate_id=certificate_id, version=1, tenant_id=ctx.tenant_id, is_tenant_creation=True,
+        **values, certificate_id=certificate_id, version=1,
     )
     repo.add(ctx.db, template)
     try:
@@ -113,7 +114,7 @@ def create(ctx: AuthContext, request: Request | None, body: CertificateTemplateI
         ctx.db.rollback()
         raise conflict
     audit.record(
-        ctx.db, request, action="certificate_template_created", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        ctx.db, request, action="certificate_template_created", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="certificate_template", entity_id=template.id, details={"name": name},
     )
     ctx.db.commit()
@@ -121,11 +122,11 @@ def create(ctx: AuthContext, request: Request | None, body: CertificateTemplateI
 
 
 def update(ctx: AuthContext, request: Request | None, certificate_id: uuid.UUID, body: CertificateTemplateUpdate) -> TenantCertificateTemplateOut:
-    """Changes one of the tenant's own templates, named by its certificate_id. The change is saved as a NEW version (new
-    id, version + 1; the old one is switched off): the tenant's courses hold the certificate_id, so they issue the new design
-    without being touched, and certificates already issued keep the version they were given. The template can be renamed.
-    A switch of status alone changes the row in place; deactivating asks why, as on the Kanvas page."""
-    template = _own(ctx, certificate_id)  # only an active template of the tenant's own can be edited
+    """Changes a template, named by its certificate_id. The change is saved as a NEW version (new id, version + 1; the
+    old one is retired): the courses hold the certificate_id, so they issue the new design without being touched, and
+    certificates already issued keep the version they were given. The template can be renamed. A switch of status alone
+    changes the row in place; deactivating asks why."""
+    template = _own(ctx, certificate_id)  # only the current version of a template can be edited
     deactivating = body.status == "Inactive" and template.status == "Active"
     reason = (body.reason or "").strip()
     if deactivating:
@@ -143,7 +144,7 @@ def update(ctx: AuthContext, request: Request | None, certificate_id: uuid.UUID,
     template = certificate_template_ref.apply_update(ctx.db, template, set(body.model_fields_set), changes)
     audit.record(
         ctx.db, request, action="certificate_template_deactivated" if deactivating else "certificate_template_updated",
-        tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code, entity_type="certificate_template",
+        actor_user_id=ctx.user_id, actor_role=ctx.role_code, entity_type="certificate_template",
         entity_id=template.id,
         details={
             "name": template.name,
@@ -180,7 +181,7 @@ def default_logo() -> CertificateDefaultLogoOut:
 
 def _audit_default_logo(ctx: AuthContext, request: Request | None, action: str) -> None:
     audit.record(
-        ctx.db, request, action=action, tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        ctx.db, request, action=action, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="certificate_template",
     )
     ctx.db.commit()

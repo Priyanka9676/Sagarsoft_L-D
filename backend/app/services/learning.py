@@ -8,7 +8,7 @@ from ..core.utils import fmt_datetime, utcnow
 from ..core.enums import AuditOutcome, EnrollmentStatus, ModuleProgressStatus, OverallRating
 from ..models import CourseFeedback, LmsCertificate, QuizAttempt
 from ..repositories import learning as repo, quiz as quiz_repo
-from ..repositories.scope import assigned_course, can_review, is_expired, own_enrollment
+from ..repositories.scope import find_course, can_review, is_expired, own_enrollment
 from ..schemas.learning import (
     CertificateDetailOut, CourseModuleProgressOut, FeedbackCreatedOut, FeedbackIn, ModuleContentOut,
     ModuleEnrollmentOut, ModuleProgressIn, ModuleProgressOut, MyLearningItem, MyLearningOut, MyLearningStats,
@@ -41,7 +41,7 @@ def _tab_of(status_: EnrollmentStatus, expired: bool) -> str:
 def _items(ctx: AuthContext) -> tuple[list[tuple[str, MyLearningItem]], dict[str, int], float]:
     today = utcnow().date()
     out, counts, hours = [], {t: 0 for t in TABS}, 0.0
-    for r in repo.my_learning_rows(ctx.db, ctx.tenant_id, ctx.user_id):
+    for r in repo.my_learning_rows(ctx.db, ctx.user_id):
         e = r[0]
         expired = is_expired(e.status, r.end_date, today)
         tab = _tab_of(e.status, expired)
@@ -92,7 +92,7 @@ def my_learning_export(ctx: AuthContext) -> Response:
         f"Email: {ctx.user.email or ''}", f"Code: {ctx.user.employee_code or ''}",
     ]
     grid = [
-        [ctx.tenant_name], [report], *[[w] for w in who], [f"Downloaded: {fmt_datetime(utcnow())}"], [],
+        [ctx.org_name], [report], *[[w] for w in who], [f"Downloaded: {fmt_datetime(utcnow())}"], [],
         ["Course", "Category", "Start", "End", "Due", "Status", "Progress %", "Expired", "Certificate No"],
         *[[
             i.course_name, i.category, i.start_date, i.end_date, i.due_date, i.status.value, i.progress_pct,
@@ -115,7 +115,7 @@ def _own_open_enrollment(ctx: AuthContext, enrollment_id: int, *, check_open: bo
     e = own_enrollment(ctx.db, ctx.user, enrollment_id)
     if e is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Enrollment not found")
-    course = assigned_course(ctx.db, ctx.tenant_id, e.course_id)
+    course = find_course(ctx.db, e.course_id)
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     if check_open:
@@ -167,7 +167,7 @@ def put_module_progress(
         if not lp.package_completed(db, e, course, module.scorm_package_id or course.scorm_package_id):
             raise HTTPException(status.HTTP_409_CONFLICT, "Finish the SCORM content before completing this module")
 
-    e = repo.lock_own_enrollment(db, ctx.tenant_id, ctx.user_id, e.id)  # serialises this learner's progress writes
+    e = repo.lock_own_enrollment(db, ctx.user_id, e.id)  # serialises this learner's progress writes
     row = repo.upsert_module_progress(db, e, module.id, ctx.user_id)
     now = utcnow()
     changed = False
@@ -175,7 +175,7 @@ def put_module_progress(
         row.status = ModuleProgressStatus.IN_PROGRESS
         changed = True
     row.last_accessed_at = now
-    row.updated_by = ctx.user_id
+    row.modified_by = ctx.user_id
     if body.video_position_seconds is not None and module.type == "video":
         row.video_position_seconds = body.video_position_seconds
     if body.action == "complete":
@@ -284,9 +284,9 @@ def submit_quiz(
         repo.add_quiz_attempt(
             db,
             QuizAttempt(
-                tenant_id=e.tenant_id, enrollment_id=e.id, module_id=None, attempt_no=state.next_no, score_pct=pct,
+                enrollment_id=e.id, module_id=None, attempt_no=state.next_no, score_pct=pct,
                 total_marks=total, scored_marks=scored, passed=passed, question_ids=[q.id for q in served],
-                answers=body.answers, created_by=ctx.user_id, updated_by=ctx.user_id,
+                answers=body.answers, created_by=ctx.user_id, modified_by=ctx.user_id,
             ),
         )
         db.flush()
@@ -301,7 +301,7 @@ def submit_quiz(
     result = evaluate_and_notify(db, ctx.user, e, course, background)
     cert_id = result.certificate.id if passed and result.certificate else None
     audit.record(
-        db, request, action="quiz_submitted", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action="quiz_submitted", actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="enrollment", entity_id=e.id, outcome=AuditOutcome.SUCCESS, details={"attempt": state.next_no, "passed": passed},
     )
     db.commit()
@@ -313,11 +313,11 @@ def submit_quiz(
 
 # ------------------------------------------------------------------------------------------ certificates
 def _readable_certificate(ctx: AuthContext, certificate_id: int) -> LmsCertificate:
-    cert = repo.tenant_certificate(ctx.db, ctx.tenant_id, certificate_id)
+    cert = repo.active_certificate(ctx.db, certificate_id)
     owner = cert is not None and cert.user_id == ctx.user_id
     reporter = ctx.has("report.completion.view") or ctx.has("report.employee_history.view")
     if cert is None or not (owner or reporter):
-        # another tenant's certificate and a colleague's certificate without a report privilege look the same
+        # a missing certificate and a colleague's certificate without a report privilege look the same
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")
     if owner and not (ctx.has("certificate.view_own") or ctx.has("report.completion.view")):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "You do not have permission to perform this action")
@@ -346,9 +346,9 @@ def submit_feedback(ctx: AuthContext, request: Request, enrollment_id: int, body
     if repo.feedback_exists(db, e.id):
         raise HTTPException(status.HTTP_409_CONFLICT, "Feedback has already been submitted")
     fb = CourseFeedback(
-        tenant_id=e.tenant_id, enrollment_id=e.id, user_id=e.user_id, course_id=e.course_id, ratings=body.ratings,
+        enrollment_id=e.id, user_id=e.user_id, course_id=e.course_id, ratings=body.ratings,
         overall_rating=overall, improvement_text=(body.improvement_text or "").strip() or None,
-        created_by=ctx.user_id, updated_by=ctx.user_id,
+        created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     try:
         repo.add_feedback(db, fb)
@@ -357,7 +357,7 @@ def submit_feedback(ctx: AuthContext, request: Request, enrollment_id: int, body
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "Feedback has already been submitted")
     audit.record(
-        db, request, action="feedback_submitted", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action="feedback_submitted", actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="enrollment", entity_id=e.id,
     )
     db.commit()

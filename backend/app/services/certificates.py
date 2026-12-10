@@ -1,7 +1,7 @@
 """Certificate issuing (idempotent: one per enrolment) and the values a certificate is drawn from.
 
 The backend does not draw certificates. `detail_out` returns an issued (or sample) certificate together with its
-Kanvas template's design (kan.certificate_templates): logos, colours, wording, signers and `layout`. Both frontends
+template's design (certificate_templates): logos, colours, wording, signers and `layout`. Both frontends
 draw it with their CertificateSheet component, and the PDF a user downloads is that same drawing, made in the browser.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 
 from ..models import CertificateTemplate, Course, Enrollment, LmsCertificate, LmsUser
 from . import certificate_images, certificate_template_ref, course_covers, branding, settings as settings_service
+from ..core.constants import ORGANIZATION_CODE
 from ..core.utils import add_months, utcnow
 from ..repositories import certificates as repo
 from ..schemas.certificates import CertificateDesignOut
@@ -41,8 +42,8 @@ class CertificateDesign:
     show_pass_score: bool = True
     signers: tuple[tuple[str, str, str | None], ...] = ((_DEFAULT_SIGNER, "", None),)  # (title, name, signature image)
     layout: str = "classic"  # classic | modern | elegant (centred) | corporate | minimal | sidebar (left-aligned)
-    tenant_logo: str | None = None  # the template's top-right logo (kan.certificate_templates.tenant_logo); None: no logo
-    # The default template has no top-right logo of its own: it draws the logo of the tenant's brand (kan.brands.logo_url), and
+    tenant_logo: str | None = None  # the template's top-right logo (certificate_templates.tenant_logo); None: no logo
+    # The default template has no top-right logo of its own: it draws the logo of the brand (brands.logo_url), and
     # nothing when the brand has none, whatever tenant_logo holds.
     is_default: bool = False
     # The template's certificate_id: its pictures are in that certificate's folder (services/certificate_images.py).
@@ -88,8 +89,8 @@ def design_for(db: Session, template_id: int | None) -> CertificateDesign:
 
 def detail_out(db: Session, cert: LmsCertificate, design: CertificateDesign | None = None) -> CertificateDetailOut:
     """An issued (or sample) certificate and its template's design: everything the frontends draw it from, on screen
-    and in the downloaded PDF (the template's Kanvas logo top-left; top-right the template's own tenant logo, or none).
-    The default template has no tenant logo of its own: top-right is the logo of the tenant's brand (kan.brands.logo_url), or
+    and in the downloaded PDF (the template's logo top-left; top-right the template's own tenant_logo, or none).
+    The default template has no tenant_logo of its own: top-right is the logo of the brand (brands.logo_url), or
     nothing when the brand has none."""
     d = design or design_for(db, cert.certificate_templates_id)
 
@@ -97,7 +98,7 @@ def detail_out(db: Session, cert: LmsCertificate, design: CertificateDesign | No
         return certificate_images.url_of(d.certificate_id, value)
 
     if d.is_default:
-        tenant_logo_url = branding.default_certificate_logo_url(db, cert.tenant_id)
+        tenant_logo_url = branding.default_certificate_logo_url(db)
     else:
         tenant_logo_url = url(d.tenant_logo) if d.tenant_logo else None
     return CertificateDetailOut(
@@ -112,40 +113,36 @@ def detail_out(db: Session, cert: LmsCertificate, design: CertificateDesign | No
     )
 
 
-def certificate_valid_until(db: Session, tenant_id: int, course: Course, issued: date) -> date | None:
-    """Tenant setting (when the tenant has one) wins over the course's own validity; 0/None = never expires (a course
+def certificate_valid_until(db: Session, course: Course, issued: date) -> date | None:
+    """The saved setting (when there is one) wins over the course's own validity; 0/None = never expires (a course
     whose validity was cleared shows "No expiry", and its certificates have none)."""
-    months = settings_service.load(db, tenant_id).cert_valid_months
+    months = settings_service.load(db).cert_valid_months
     if months is None:
         months = course.cert_valid_months
     return add_months(issued, months) if months and months > 0 else None
 
 
-def number_prefix(db: Session, tenant_id: int) -> str:
-    """What a certificate number starts with: the tenant's code (upper case), e.g. SAGARSOFT. The code is never cut:
-    certificates.number is 80 characters, which holds the longest code (40) with everything that follows."""
-    # a code with spaces (ACME 01) is written with hyphens (ACME-01), so a number never has a space in it
-    return "-".join(repo.tenant_code(db, tenant_id).split()).upper() or "CERT"
+def number_prefix() -> str:
+    """What a certificate number starts with: the organisation's code (upper case), e.g. SAGARSOFT."""
+    return ORGANIZATION_CODE
 
 
 def issue_certificate(db: Session, enrollment: Enrollment, user: LmsUser, course: Course, score: float | None) -> tuple[LmsCertificate, bool]:
     """Returns (certificate, newly_issued). Safe under concurrency: ON CONFLICT (enrollment_id) DO NOTHING."""
     now = utcnow()
-    # A Kanvas course issues the tenant's certificate, a course the tenant made issues its own (certificate_id_for).
-    template_id = certificate_template_ref.current_template_id(db, course, enrollment.tenant_id)
+    template_id = certificate_template_ref.current_template_id(db, course)
     new_id = repo.insert_if_absent(
         db,
         dict(
-            tenant_id=enrollment.tenant_id, enrollment_id=enrollment.id, user_id=user.id, course_id=course.id,
+            enrollment_id=enrollment.id, user_id=user.id, course_id=course.id,
             number=f"pending-{enrollment.id}", learner_name=user.name[:150], course_name=course.name[:200],
             certificate_templates_id=template_id, score=None if score is None else Decimal(str(round(score, 2))),
-            valid_until=certificate_valid_until(db, enrollment.tenant_id, course, now.date()), is_active=True, issued_at=now,
-            created_at=now, modified_at=now, created_by=user.id, updated_by=user.id,
+            valid_until=certificate_valid_until(db, course, now.date()), is_active=True, issued_at=now,
+            created_at=now, modified_at=now, created_by=user.id, modified_by=user.id,
         ),
     )
     if new_id is not None:
-        prefix = number_prefix(db, enrollment.tenant_id)
-        repo.set_number(db, new_id, f"{prefix}-{enrollment.tenant_id:04d}-{now:%Y%m}-{new_id:06d}")
+        repo.set_number(db, new_id, f"{number_prefix()}-{now:%Y%m}-{new_id:06d}")
     cert = repo.by_enrollment(db, enrollment.id)
     repo.reload(db, cert)
     return cert, new_id is not None

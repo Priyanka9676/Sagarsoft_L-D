@@ -3,12 +3,12 @@ import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .core.config import get_settings
 from .core.constants import DISPLAY_TIMEZONE
-from .core.cors import DynamicCORSMiddleware
-from .core.database import check_db_connection, engine
+from .core.database import check_db_connection, check_schema, engine
 from .core.exceptions import ExcelValidationException
 from .core.utils import set_display_tz
 from .routers import public, router as lms_router  # /lms/...
@@ -42,6 +42,7 @@ async def _notification_loop(interval: int) -> None:
 async def lifespan(_app: FastAPI):
     settings = get_settings()
     check_db_connection()  # fail fast on a bad DB config; also warms the pool for the first requests
+    check_schema()  # fail fast, with one clear message, when the database is still in an older layout
     set_display_tz(DISPLAY_TIMEZONE)
     tasks = []
     if settings.maintenance_interval_seconds > 0:
@@ -59,7 +60,7 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(
     title="Sagarsoft LMS API",
     version="1.0.0",
-    description="Backend of the Sagarsoft LMS: a single-tenant learning management system.",
+    description="Backend of the Sagarsoft LMS: a learning management system.",
     lifespan=lifespan,
 )
 
@@ -88,7 +89,7 @@ async def unexpected_errors_as_json(request: Request, call_next):
 
 
 app.add_middleware(
-    DynamicCORSMiddleware,  # allow_origins is unused: the origin is judged per request in app/cors.py
+    CORSMiddleware,  # only the origins listed in KANVAS_CORS_ORIGINS
     allow_origins=get_settings().cors_origins,
     allow_credentials=True,
     allow_methods=["*"],

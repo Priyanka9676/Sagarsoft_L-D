@@ -94,3 +94,27 @@ def test_the_check_catches_a_query():
         assert len(_violations(sample)) == 3  # the import, add and scalars; commit is allowed in a service
     finally:
         sample.unlink()
+
+
+# ---------------------------------------------------------------------------------------------------- one schema, one base
+def test_every_table_is_on_the_one_audited_base():
+    """Every model carries is_active, created_at, modified_at, created_by and modified_by (app/core/database.AuditedBase),
+    and none has a tenant_id or an encrypted e-mail column."""
+    from app import models  # noqa: F401  (registers every table)
+    from app.core.database import Base
+
+    audit = {"is_active", "created_at", "modified_at", "created_by", "modified_by"}
+    for table in Base.metadata.tables.values():
+        columns = {c.name for c in table.columns}
+        assert audit <= columns, f"{table.name} lacks {sorted(audit - columns)}"
+        assert not columns & {"tenant_id", "updated_by", "updated_at", "email_enc", "email_hash"}, table.name
+
+
+def test_no_code_reads_a_tenant_column_or_a_pii_key():
+    """The words that belonged to the multi-tenant design must not come back in code that touches the database."""
+    banned = ("tenant_id", "email_enc", "email_hash", "pii_encryption_key", "pii_hash_key", "tenant_courses")
+    for path in sorted(APP.rglob("*.py")):
+        text = path.read_text("utf-8")
+        for word in banned:
+            assert word not in text, f"{path.relative_to(APP)} mentions {word}"
+

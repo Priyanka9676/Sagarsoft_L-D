@@ -32,11 +32,11 @@ def bob_done(db, world):
     enr = db.get(lm.Enrollment, world.enr_b)
     enr.completed_at = datetime(2026, 11, 2, 10, 0)
     db.add(lm.QuizAttempt(
-        tenant_id=world.acme, enrollment_id=world.enr_b, module_id=None, attempt_no=1, score_pct=Decimal("85"),
+        enrollment_id=world.enr_b, module_id=None, attempt_no=1, score_pct=Decimal("85"),
         total_marks=20, scored_marks=17, passed=True, question_ids=[], answers={},
     ))
     db.add(lm.LmsCertificate(
-        id=700, tenant_id=world.acme, enrollment_id=world.enr_b, user_id=world.learner_b, course_id=world.live,
+        id=700, enrollment_id=world.enr_b, user_id=world.learner_b, course_id=world.live,
         number="KAN-ACME-1-202611-700", learner_name="Bob", course_name="Course C010", certificate_templates_id=1,
         score=Decimal("85"), valid_until=date.today() - timedelta(days=1),
     ))
@@ -54,11 +54,6 @@ def test_exports_also_need_the_export_privilege(history, world):
     client = history()
     assert client.get(f"{BASE}/export").status_code == 403
     assert client.get(f"{BASE}/{world.learner_b}/export").status_code == 403
-
-
-def test_another_organisations_employee_is_not_found(history, world):
-    assert history().get(f"{BASE}/{world.learner_c}").status_code == 404
-    assert history("report.export").get(f"{BASE}/{world.learner_c}/export").status_code == 404
 
 
 # ----------------------------------------------------------------------------------------------------- the list
@@ -119,13 +114,13 @@ def test_an_employees_record_has_every_training_and_its_outcome(history, world, 
     s = rec["summary"]
     assert (s["trainings"], s["completed"], s["completionRate"], s["trainingHours"], s["averageScore"]) == (1, 1, 100, 2.5, 85.0)
     assert (s["certificates"], s["validCertificates"]) == (1, 0)
-    assert rec["policies"] is None  # the organisation has no Policy Documents
+    assert rec["policies"] == []  # no policy applies to Bob
 
 
 def test_an_open_training_past_its_due_date_is_overdue(db, history, world):
     batch_id = "22222222-2222-4222-8222-222222222222"
     db.add(lm.Batch(
-        batch_id=uuid.UUID(batch_id), tenant_id=world.acme, course_id=world.live, user_id=world.learner_a, name="Nov batch",
+        batch_id=uuid.UUID(batch_id), course_id=world.live, user_id=world.learner_a, name="Nov batch",
         start_date=date(2026, 1, 1), end_date=date.today() + timedelta(days=30), due_date=date.today() - timedelta(days=1),
     ))
     db.get(lm.Enrollment, world.enr_a).batch_id = uuid.UUID(batch_id)

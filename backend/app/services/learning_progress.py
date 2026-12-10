@@ -118,10 +118,10 @@ def save_scorm_values(db: Session, enrollment: Enrollment, package_id: str, sco_
         content_repo.insert_progress_if_absent(
             db,
             dict(
-                tenant_id=enrollment.tenant_id, enrollment_id=enrollment.id, package_id=package_id, sco_id=sco_id,
+                enrollment_id=enrollment.id, package_id=package_id, sco_id=sco_id,
                 lesson_location="", lesson_status=LessonStatus.NOT_ATTEMPTED.value, score_raw="", score_min="", score_max="",
                 total_time="0000:00:00.00", suspend_data="", is_active=True, created_at=now, modified_at=now,
-                created_by=enrollment.user_id, updated_by=enrollment.user_id,
+                created_by=enrollment.user_id, modified_by=enrollment.user_id,
             ),
         )
         row = content_repo.locked_progress_row(db, enrollment.id, package_id, sco_id)
@@ -137,7 +137,7 @@ def save_scorm_values(db: Session, enrollment: Enrollment, package_id: str, sco_
     capture_quiz_result(row)
     if row.lesson_status in FINISHED and row.completed_at is None:
         row.completed_at = utcnow()
-    row.updated_by = enrollment.user_id
+    row.modified_by = enrollment.user_id
     db.flush()
     significant = created or before != (_status_value(row), row.score_raw, row.quiz_score, row.quiz_pass_score, row.quiz_passed)
     return row, significant
@@ -179,7 +179,7 @@ def mark_module_completed(row: ModuleProgress, actor_id: int) -> bool:
     if first:
         row.completed_at = now
     row.last_accessed_at = now
-    row.updated_by = actor_id
+    row.modified_by = actor_id
     return first
 
 
@@ -280,7 +280,7 @@ def evaluate(db: Session, enrollment: Enrollment, course: Course, user: LmsUser)
         if newly_completed:
             score = best_quiz if best_quiz is not None else (sum(units.scores) / len(units.scores) if units.scores else None)
             cert, cert_new = issue_certificate(db, enrollment, user, course, score)
-    enrollment.updated_by = user.id
+    enrollment.modified_by = user.id
     db.flush()
     return Evaluation(enrollment.status, enrollment.progress_pct, newly_completed, cert, cert_new)
 

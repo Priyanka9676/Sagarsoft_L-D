@@ -36,7 +36,7 @@ def batch_ending(db, world):
 
     def make(days: int) -> None:
         batch_id, end = uuid.uuid4(), utcnow().date() + timedelta(days=days)
-        db.add(lm.Batch(batch_id=batch_id, tenant_id=world.acme, course_id=world.live, user_id=world.learner_b, name="B1",
+        db.add(lm.Batch(batch_id=batch_id, course_id=world.live, user_id=world.learner_b, name="B1",
                         start_date=end - timedelta(days=30), end_date=end))
         db.flush()
         db.get(lm.Enrollment, world.enr_b).batch_id = batch_id
@@ -67,7 +67,7 @@ def test_completed_course_closes_after_the_end_date(learner, world, batch_ending
 
 def test_unfinished_course_past_the_end_date_still_says_expired(learner, world, db):
     batch_id, end = uuid.uuid4(), utcnow().date() - timedelta(days=1)
-    db.add(lm.Batch(batch_id=batch_id, tenant_id=world.acme, course_id=world.live, user_id=world.learner_a, name="A1",
+    db.add(lm.Batch(batch_id=batch_id, course_id=world.live, user_id=world.learner_a, name="A1",
                     start_date=end - timedelta(days=30), end_date=end))
     db.flush()
     db.get(lm.Enrollment, world.enr_a).batch_id = batch_id

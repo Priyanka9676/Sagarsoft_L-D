@@ -10,37 +10,27 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 
-from sqlalchemy import (
-    BigInteger, Boolean, CheckConstraint, DateTime, ForeignKeyConstraint, Index, Integer, String, Text, text,
-)
+from sqlalchemy import BigInteger, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ..core.config import get_settings
 from ..core import enums
-from ..core.database import LmsBase
-from .identity import _SCHEMA
-
-_K = get_settings().db_schema
-_ACTIVE = dict(default=True, server_default=text("true"))
+from ..core.database import AuditedBase
 
 
-class CalendarEvent(LmsBase):
+class CalendarEvent(AuditedBase):
     """One event. Times are naive UTC like every DateTime column; each user sees them in their own time zone. A deadline
     (`ends_at` NULL) is a moment; every other type is a span. Cancelling keeps the row (status `cancelled`) so the
     learners still see what was called off; rescheduling keeps the start it moved from."""
     __tablename__ = "calendar_events"
     __table_args__ = (
         CheckConstraint("ends_at IS NULL OR ends_at > starts_at", name="ck_calendar_events_span"),
-        ForeignKeyConstraint(["tenant_id", "course_id"], [f"{_K}.tenant_courses.tenant_id", f"{_K}.tenant_courses.course_id"]),
-        Index("ix_calendar_tenant_start", "tenant_id", "starts_at"),
-        Index("ix_calendar_course", "tenant_id", "course_id", "starts_at"),
-        _SCHEMA,
+        Index("ix_calendar_start", "starts_at"),
+        Index("ix_calendar_course", "course_id", "starts_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    tenant_id: Mapped[int] = mapped_column(Integer)
-    course_id: Mapped[int] = mapped_column(Integer)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"))
     batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)  # NULL = every batch
     event_type: Mapped[enums.CalendarEventType] = mapped_column(enums.enum_column(enums.CalendarEventType, 30))
     title: Mapped[str] = mapped_column(String(200))
@@ -58,4 +48,3 @@ class CalendarEvent(LmsBase):
     cancel_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     cancelled_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, **_ACTIVE)

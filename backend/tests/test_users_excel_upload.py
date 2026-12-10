@@ -1,4 +1,4 @@
-"""Users Excel upload: creates new employees and updates existing ones of the current tenant (a missing code or email can
+"""Users Excel upload: creates new employees and updates existing ones (a missing code or email can
 be added, one already set never changes; never their role or password). All or nothing: if even one row has a problem the whole file is refused with the list of problems and
 nothing is saved. Unusable files are refused too, and a fixed number of SQL statements runs whatever the number of rows."""
 from __future__ import annotations
@@ -8,7 +8,6 @@ import io
 import json
 
 import pytest
-from cryptography.fernet import Fernet
 from openpyxl import Workbook
 from sqlalchemy import event, func, select
 from starlette.datastructures import UploadFile
@@ -27,7 +26,7 @@ from app.main import excel_file_rejected
 from .conftest import World as W
 
 EMPLOYEE, ADMIN = 10, 11  # lms.roles ids seeded below
-EVE, AL, BEA, ZED = 2003, 2004, 2010, 2011
+EVE, AL = 2003, 2004
 OWN_NAMES = {"E1": "Eve Employee", "A1": "Al Admin"}
 DEFAULT_PASSWORD = "kanvas-employee"
 REFUSED = "The file has errors, so nothing was imported"
@@ -40,24 +39,20 @@ def _request() -> Request:
 @pytest.fixture(autouse=True)
 def settings(monkeypatch):
     st = get_settings()
-    monkeypatch.setattr(st, "lms_pii_encryption_key", Fernet.generate_key().decode())
-    monkeypatch.setattr(st, "lms_pii_hash_key", "h" * 32)
     monkeypatch.setattr(st, "bcrypt_rounds", 4)  # fast hashing in tests
-    monkeypatch.setattr(user_import.repo, "lock_tenant_users", lambda *a, **k: None)  # SQLite has no advisory locks
+    monkeypatch.setattr(user_import.repo, "lock_users", lambda *a, **k: None)  # SQLite has no advisory locks
 
 
 @pytest.fixture()
 def people(db, world):
     db.add_all([lm.Role(id=EMPLOYEE, code="employee", name="Employee"), lm.Role(id=ADMIN, code="admin", name="Admin")])
 
-    def user(id_, name, role, tenant=W.acme, **kw):
-        db.add(lm.LmsUser(id=id_, tenant_id=tenant, name=name, password_hash="original-hash", role_id=role, **kw))
+    def user(id_, name, role, **kw):
+        db.add(lm.LmsUser(id=id_, name=name, password_hash="original-hash", role_id=role, **kw))
 
     user(EVE, "Eve Employee", EMPLOYEE, email="eve@acme.io", employee_code="E1", gender="female", designation="Analyst",
          location="Pune", department="Finance")
     user(AL, "Al Admin", ADMIN, email="al@acme.io", employee_code="A1")
-    user(BEA, "Bea Beta", EMPLOYEE, tenant=W.beta, email="bea@beta.io", employee_code="B1")
-    user(ZED, "Zed Zeta", EMPLOYEE, tenant=W.beta, email="zed@beta.io", employee_code="ZZ9")
     db.commit()
 
 
@@ -101,11 +96,9 @@ def _rejected(learner, rows, db=None, **kw) -> ExcelValidationException:
     return e.value
 
 
-def _user(db, *, code=None, email=None, id_=None, tenant=None):
+def _user(db, *, code=None, email=None, id_=None):
     db.expire_all()
     q = select(lm.LmsUser)
-    if tenant:
-        q = q.where(lm.LmsUser.tenant_id == tenant)
     if code:
         q = q.where(lm.LmsUser.employee_code == code)
     if email:
@@ -139,9 +132,9 @@ class TestCreate:
         ])
         assert (out.created, out.updated, out.skipped) == (3, 0, 0)
         nina, omar, paul = _user(db, code="N1"), _user(db, email="omar@acme.io"), _user(db, code="P1")
-        assert nina.tenant_id == W.acme and nina.role_id == EMPLOYEE and nina.gender == Gender.FEMALE and nina.is_active
-        assert nina.email == "nina@acme.io" and nina.email_enc and nina.email_hash  # stored the way create_user stores it
-        assert omar.employee_code is None and paul.email is None and paul.email_enc is None
+        assert nina.role_id == EMPLOYEE and nina.gender == Gender.FEMALE and nina.is_active
+        assert nina.email == "nina@acme.io"  # stored plain, lower-cased, the way create_user stores it
+        assert omar.employee_code is None and paul.email is None
         assert paul.is_active is False and paul.gender == Gender.OTHER
         assert verify_password(DEFAULT_PASSWORD, nina.password_hash)
         assert nina.password_hash == omar.password_hash == paul.password_hash  # hashed once for the whole upload
@@ -154,7 +147,7 @@ class TestCreate:
         assert _user(db, email="l@acme.io").employee_code == "abc"  # case is kept
 
     def test_codes_that_already_carry_a_prefix_still_match_existing_employees(self, people, learner, db):
-        db.add(lm.LmsUser(id=3100, tenant_id=W.acme, name="Old Style", password_hash="x", role_id=EMPLOYEE,
+        db.add(lm.LmsUser(id=3100, name="Old Style", password_hash="x", role_id=EMPLOYEE,
                           employee_code="acme-OLD1", email="old@acme.io"))
         db.commit()
         out = _import(learner, [R("Old Style", "acme-OLD1", "old@acme.io", designation="Renamed")])
@@ -166,12 +159,6 @@ class TestCreate:
         e = _rejected(learner, [R("Bad Code", bad, "bc@acme.io")], db)
         assert e.errors == ["Row 2: Employee Code can contain letters, numbers and hyphens only (at most 60 characters)"]
 
-    def test_a_code_must_be_unique_within_the_tenant_not_across_tenants(self, people, learner, db):
-        out = _import(learner, [R("Copy Cat", "B1", "copy@acme.io"), R("Fresh One", "F1", "fresh@acme.io")])  # B1: a beta code
-        assert (out.created, out.updated) == (2, 0)
-        assert _user(db, code="B1", tenant=W.acme).email == "copy@acme.io"
-        assert _user(db, id_=BEA).name == "Bea Beta"  # the beta user is untouched
-
     def test_each_row_needs_a_code_or_an_email_and_both_are_allowed(self, people, learner, db):
         out = _import(learner, [R("Code Only", "C1", None), R("Email Only", None, "e@acme.io"), R("Both Given", "C2", "c2@acme.io")])
         assert out.created == 3
@@ -181,7 +168,7 @@ class TestCreate:
 
 
 class TestUpdate:
-    def test_updates_only_the_allowed_fields_of_the_users_own_tenant(self, people, learner, db):
+    def test_updates_only_the_allowed_fields(self, people, learner, db):
         before_epoch = _user(db, id_=EVE).token_epoch
         out = _import(learner, [R("Eve Changed", "E1", "eve@acme.io", "Lead", "Ops", "Mumbai", "male", "Inactive")])
         assert (out.created, out.updated) == (0, 1)
@@ -319,73 +306,12 @@ class TestNoMobile:
         assert out.updated == 1 and _user(db, id_=EVE).mobile_number == "9000000001"
 
 
-class TestOtherTenants:
-    """Codes and emails are unique per tenant (the tenant comes from the host name at login), so another tenant holding
-    the same value is not a clash: the row creates a user of THIS tenant and never touches the other one."""
-
-    def test_a_code_or_email_owned_by_another_tenant_is_not_a_clash(self, people, learner, db):
-        out = _import(learner, [
-            R("Bea Copy", None, "bea@beta.io", designation="Mine"),  # the email of a beta user
-            R("Zed Copy", "ZZ9", None, designation="Mine"),  # ZZ9 belongs to a beta user
-            R("Good Person", "G1", "good@acme.io"),
-        ])
-        assert (out.created, out.updated) == (3, 0)
-        assert _user(db, email="bea@beta.io", tenant=W.acme).designation == "Mine"
-        assert _user(db, code="ZZ9", tenant=W.acme).tenant_id == W.acme
-        assert _user(db, id_=BEA).designation is None and _user(db, id_=ZED).designation is None  # beta untouched
-
-    def test_another_tenants_admin_or_billing_email_is_allowed(self, people, learner, db):
-        beta = db.get(m.Tenant, W.beta)
-        beta.lms_admin_email, beta.billing_email = "Admin@Beta-Corp.io", "bills@beta-corp.io"
-        db.commit()
-        out = _import(learner, [
-            R("Sneha Admin", None, "admin@beta-corp.io"),
-            R("Sneha Bills", None, "bills@beta-corp.io"),
-        ])
-        assert out.created == 2
-
-    def test_a_code_and_email_of_other_tenants_users_together_are_allowed(self, people, learner, db):
-        out = _import(learner, [R("Both Copied", "B1", "zed@beta.io")])
-        assert out.created == 1
-        assert _user(db, code="B1", tenant=W.acme).email == "zed@beta.io"
-
-    def test_the_same_file_uploaded_for_the_other_tenant_updates_only_its_own_user(self, people, learner, db):
-        db.add(lm.LmsUser(id=3200, tenant_id=W.acme, name="Acme Bea", password_hash="x", role_id=EMPLOYEE,
-                          employee_code="B1", email="bea@beta.io"))
-        db.commit()
-        out = _import(learner, [R("Acme Bea", "B1", "bea@beta.io", designation="Renamed")])
-        assert (out.created, out.updated) == (0, 1)
-        assert _user(db, id_=3200).designation == "Renamed"
-        assert _user(db, id_=BEA).designation is None
-
-    def test_the_error_reaches_the_response_with_the_row_number(self, people, learner, db):
-        e = _rejected(learner, [
-            R("Suraj", None, None, location="Banglore"),  # row 2: neither a code nor an email, a format problem
-            R("Shyam", None, "shyam@acme.io"),
-            R("Mahesh Allvar", "A1", "eve@acme.io", status="InActive"),  # row 4: Al's code with Eve's email
-        ], db)
-        resp = asyncio.run(excel_file_rejected(None, e))
-        assert resp.status_code == 422
-        body = json.loads(resp.body)
-        assert body["detail"] == REFUSED
-        assert body["errors"] == ["Row 2: Enter an Employee Code or an EmailID", f"Row 4: {user_import.MISMATCH}"]
-
-    def test_update_statements_carry_the_tenant(self, people, db):
-        # even if matching were wrong, the UPDATE itself only reaches the caller's tenant
-        user_import.repo.update_many(db, W.acme, [{
-            "b_id": BEA, "b_name": "X", "b_designation": "X", "b_location": "X", "b_department": "X", "b_gender": None,
-            "b_is_active": True, "b_employee_code": "HACK", "b_email": "hack@x.io", "b_email_enc": None, "b_email_hash": None,
-            "b_updated_by": 1, "b_modified_at": None,
-        }])
-        assert _user(db, id_=BEA).name == "Bea Beta" and _user(db, id_=BEA).employee_code == "B1"
-
-
 class TestFillingTheMissingIdentifier:
     @pytest.fixture()
     def half_known(self, db, people):
         db.add_all([
-            lm.LmsUser(id=3001, tenant_id=W.acme, name="Code Only", password_hash="x", role_id=EMPLOYEE, employee_code="CO1"),
-            lm.LmsUser(id=3002, tenant_id=W.acme, name="Email Only", password_hash="x", role_id=EMPLOYEE, email="eo@acme.io"),
+            lm.LmsUser(id=3001, name="Code Only", password_hash="x", role_id=EMPLOYEE, employee_code="CO1"),
+            lm.LmsUser(id=3002, name="Email Only", password_hash="x", role_id=EMPLOYEE, email="eo@acme.io"),
         ])
         db.commit()
 
@@ -394,7 +320,6 @@ class TestFillingTheMissingIdentifier:
         assert (out.created, out.updated) == (0, 1)
         u = _user(db, id_=3001)
         assert (u.employee_code, u.email) == ("CO1", "co1@acme.io")
-        assert user_import.pii.decrypt_email(u.email_enc) == "co1@acme.io" and u.email_hash == user_import.pii.email_hash("co1@acme.io")
 
     def test_a_code_can_be_added_to_a_user_who_only_had_an_email(self, half_known, learner, db):
         out = _import(learner, [R("Email Only", "EO1", "eo@acme.io")])
@@ -418,13 +343,6 @@ class TestFillingTheMissingIdentifier:
         e = _rejected(learner, [R("Code Only", "CO1", "eve@acme.io"), R("Email Only", "E1", "eo@acme.io")], db)  # Eve's email / code
         assert e.errors == [f"Row 2: {user_import.MISMATCH}", f"Row 3: {user_import.MISMATCH}"]
 
-    def test_an_email_of_another_tenant_can_be_added(self, half_known, learner, db):
-        out = _import(learner, [R("Code Only", "CO1", "bea@beta.io")])
-        assert (out.created, out.updated) == (0, 1)
-        assert _user(db, id_=3001).email == "bea@beta.io"
-        assert _user(db, id_=BEA).email == "bea@beta.io"  # beta's own user keeps it
-
-
 class TestNameIsRequired:
     @pytest.mark.parametrize("blank", ["", None, "   "])
     def test_an_empty_name_is_an_error_for_new_and_existing_employees(self, people, learner, db, blank):
@@ -434,10 +352,22 @@ class TestNameIsRequired:
 
 
 class TestAllErrorsAreReported:
+    def test_the_error_reaches_the_response_with_the_row_number(self, people, learner, db):
+        e = _rejected(learner, [
+            R("Suraj", None, None, location="Banglore"),  # row 2: neither a code nor an email, a format problem
+            R("Shyam", None, "shyam@acme.io"),
+            R("Mahesh Allvar", "A1", "eve@acme.io", status="InActive"),  # row 4: Al's code with Eve's email
+        ], db)
+        resp = asyncio.run(excel_file_rejected(None, e))
+        assert resp.status_code == 422
+        body = json.loads(resp.body)
+        assert body["detail"] == REFUSED
+        assert body["errors"] == ["Row 2: Enter an Employee Code or an EmailID", f"Row {4}: {user_import.MISMATCH}"]
+
     def test_format_repeat_and_mismatch_problems_all_come_back_together(self, people, learner, db):
         e = _rejected(learner, [
             R("Bad Gender", "G1", "g1@acme.io", gender="robot"),  # row 2: format
-            R("Bea Copy", None, "bea@beta.io", gender="robot"),  # row 3: format only (another tenant's email is no clash)
+            R("Bea Copy", None, "bea@beta.io", gender="robot"),  # row 3: format only
             R("Al Admin", "A1", "wrong@acme.io"),  # row 4: mismatch
             R("Dup One", "D1", "d1@acme.io"), R("Dup Two", "D1", "d2@acme.io"),  # rows 5, 6: repeat
             R("No Id", None, None),  # row 7
@@ -506,33 +436,11 @@ class TestValidation:
 
 
 class TestRules:
-    def _limit(self, db, room):
-        active = db.scalar(select(func.count()).select_from(lm.LmsUser).where(lm.LmsUser.tenant_id == W.acme, lm.LmsUser.is_active.is_(True)))
-        db.get(m.Tenant, W.acme).user_limit = active + room
-        db.commit()
-
-    def test_the_user_limit_refuses_a_file_with_too_many_new_active_users(self, people, learner, db):
-        self._limit(db, 1)
-        e = _rejected(learner, [R("First New", "L1", "l1@acme.io"), R("Second New", "L2", "l2@acme.io")], db)
-        assert e.errors == ["The tenant's user limit is exceeded: the file has 1 user over the limit"]
-        assert _user(db, code="L1") is None  # the row that did fit was not saved either
-
-    def test_users_over_the_limit_are_one_error_not_one_per_row(self, people, learner, db):
-        self._limit(db, 1)
-        rows = [R(f"Person {n}", f"M{n}", f"m{n}@acme.io") for n in "ABCD"]
-        e = _rejected(learner, rows, db)
-        assert e.errors == ["The tenant's user limit is exceeded: the file has 3 users over the limit"]
-
-    def test_the_user_limit_counts_only_active_users(self, people, learner, db):
-        self._limit(db, 1)
-        out = _import(learner, [R("First New", "L1", "l1@acme.io"), R("Third New", "L3", "l3@acme.io", status="Inactive")])
-        assert (out.created) == (2)  # one active user fits; inactive users do not count
-
     def test_the_last_active_admin_cannot_be_deactivated(self, people, learner, db):
         e = _rejected(learner, [B("A1", status="Inactive")], db)
         assert e.errors == ["Row 2: The last active admin cannot be deactivated"]
         assert _user(db, id_=AL).is_active is True
-        db.add(lm.LmsUser(id=3000, tenant_id=W.acme, name="Second Admin", password_hash="x", role_id=ADMIN, employee_code="A2"))
+        db.add(lm.LmsUser(id=3000, name="Second Admin", password_hash="x", role_id=ADMIN, employee_code="A2"))
         db.commit()
         out = _import(learner, [B("A1", status="Inactive")])
         assert out.updated == 1 and _user(db, id_=AL).is_active is False
@@ -540,22 +448,13 @@ class TestRules:
     def test_deactivating_revokes_the_users_refresh_tokens(self, people, learner, db):
         import uuid
         from datetime import datetime
-        db.add(lm.RefreshToken(tenant_id=W.acme, user_id=EVE, family_id=uuid.uuid4(), token_hash="t" * 64,
+        db.add(lm.RefreshToken(user_id=EVE, family_id=uuid.uuid4(), token_hash="t" * 64,
                                expires_at=datetime(2030, 1, 1)))
         db.commit()
         _import(learner, [B("E1", status="Inactive")])
         db.expire_all()
         token = db.scalars(select(lm.RefreshToken)).one()
         assert token.revoked_at is not None and token.is_active is False
-
-    def test_reactivating_counts_against_the_limit(self, people, learner, db):
-        _user(db, id_=EVE).is_active = False
-        db.commit()
-        self._limit(db, 0)
-        e = _rejected(learner, [B("E1", status="Active")], db)
-        assert e.errors == ["The tenant's user limit is exceeded: the file has 1 user over the limit"]
-        assert _user(db, id_=EVE).is_active is False
-
 
 class TestFile:
     def test_a_file_that_is_not_the_template_is_refused_as_a_whole(self, people, learner, db):
@@ -620,7 +519,7 @@ class TestFile:
 class TestStatements:
     def test_the_number_of_sql_statements_does_not_depend_on_the_number_of_rows(self, people, learner, db, engine):
         db.add_all([
-            lm.LmsUser(id=4000 + i, tenant_id=W.acme, name=f"Existing {chr(65 + i % 26)}", password_hash="x", role_id=EMPLOYEE,
+            lm.LmsUser(id=4000 + i, name=f"Existing {chr(65 + i % 26)}", password_hash="x", role_id=EMPLOYEE,
                        employee_code=f"U{i}", email=f"u{i}@acme.io")
             for i in range(30)
         ])
@@ -659,10 +558,10 @@ class TestListOrder:
         for uid, (created, modified) in stamps.items():
             u = db.get(lm.LmsUser, uid)
             u.created_at, u.modified_at = created, modified
-        db.add(lm.LmsUser(id=3500, tenant_id=W.acme, name="Same Day", password_hash="x", role_id=EMPLOYEE,
+        db.add(lm.LmsUser(id=3500, name="Same Day", password_hash="x", role_id=EMPLOYEE,
                           created_at=datetime(2026, 2, 1), modified_at=datetime(2026, 2, 9)))
         db.commit()
-        rows, total = repo.list_with_roles(db, W.acme, q=None, role_code=None, is_active=None, department=None, location=None,
+        rows, total = repo.list_with_roles(db, q=None, role_code=None, is_active=None, department=None, location=None,
                                            limit=50, offset=0)
         mine = [u.id for u, _ in rows if u.id in (3500, AL, EVE)]  # the world fixture has other, newer, users too
         assert mine == [3500, AL, EVE]  # Feb (modified 9th), Feb (modified 1st), then Jan
@@ -672,15 +571,15 @@ class TestListOrder:
         from datetime import datetime
         from app.repositories import users as repo
         for i in range(7):  # same creation time on purpose: the ties are broken by modification time, then id
-            db.add(lm.LmsUser(id=3600 + i, tenant_id=W.acme, name=f"Paged {i}", password_hash="x", role_id=EMPLOYEE,
+            db.add(lm.LmsUser(id=3600 + i, name=f"Paged {i}", password_hash="x", role_id=EMPLOYEE,
                               created_at=datetime(2026, 5, 1), modified_at=datetime(2026, 5, 1, 0, i % 3)))
         db.commit()
         args = dict(q=None, role_code=None, is_active=None, department=None, location=None)
-        everyone, total = repo.list_with_roles(db, W.acme, **args, limit=500, offset=0)
+        everyone, total = repo.list_with_roles(db, **args, limit=500, offset=0)
         ids = [u.id for u, _ in everyone]
         paged_ids, offset = [], 0
         while True:
-            page, page_total = repo.list_with_roles(db, W.acme, **args, limit=3, offset=offset)
+            page, page_total = repo.list_with_roles(db, **args, limit=3, offset=offset)
             assert page_total == total  # the total never depends on the page
             if not page:
                 break

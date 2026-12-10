@@ -1,11 +1,10 @@
 """The application's one login brand: what the sign-in page shows, the Admin Panel > Branding form, and the logo on a
 DEFAULT certificate.
 
-The brand is made on the first save and linked to the tenant (tenants.brand_id). Its images live in its own folder
+The brand is made on the first save. Its images live in its own folder
 (services/brand_images.py); an uploaded one it no longer points at is deleted after the commit."""
 from __future__ import annotations
 
-from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import quote
 
@@ -14,6 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from ..core.config import get_settings
+from ..core.constants import ORGANIZATION_NAME
 from ..core.security import AuthContext
 from ..models import Brand
 from ..repositories import branding as repo
@@ -37,20 +37,17 @@ def normalize(host: str) -> str:
     return host.strip().lower()
 
 
-def is_active_host(db: Session, host: str) -> bool:
-    """Used by CORS: is this the tenant's own domain?"""
-    return repo.is_tenant_host(db, normalize(host))
+def organization_name(db: Session) -> str:
+    """The organisation's name: the brand's display name, else the built-in one."""
+    brand = repo.current(db)
+    return (brand.display_name if brand is not None and brand.display_name else None) or ORGANIZATION_NAME
 
 
 def get_for_host(db: Session, host: str) -> BrandOut:
-    """What the login page needs. The application has one tenant, so every host it is opened on shows that tenant's brand;
-    with no brand saved it gets no colours and the frontend keeps its default look. `is_user_domain_active` is False only
-    before the application is set up."""
-    found = repo.current(db)
-    if found is None:
-        return BrandOut(is_user_domain_active=False)
-    tenant, brand = found
-    return brand_out(normalize(host), tenant.name, brand, tenant_name=tenant.name)
+    """What the login page needs. The application has one brand, so every host it is opened on shows it; with no brand
+    saved it gets no colours and the frontend keeps its default look."""
+    brand = repo.current(db)
+    return brand_out(normalize(host), ORGANIZATION_NAME, brand, tenant_name=organization_name(db))
 
 
 # ---- Admin Panel > Branding ------------------------------------------------------------------------------------------
@@ -67,7 +64,7 @@ LABELS = {
 
 def get(ctx: AuthContext) -> BrandAdminOut | None:
     """The saved brand; None until one is saved (the app then shows its default look)."""
-    brand = repo.tenant_brand(ctx.db, ctx.tenant_id)
+    brand = repo.the_brand(ctx.db)
     return brand_admin_out(brand) if brand is not None else None
 
 
@@ -77,7 +74,7 @@ def _images(brand: Brand) -> set[str]:
 
 def save(ctx: AuthContext, request: Request | None, body: BrandIn) -> BrandAdminOut:
     db = ctx.db
-    brand = repo.tenant_brand(db, ctx.tenant_id)
+    brand = repo.the_brand(db)
     created = brand is None
     values = body.model_dump(exclude={"is_active"})
     if values["secondary_color"] is None:  # not sent: keep the stored one
@@ -86,7 +83,6 @@ def save(ctx: AuthContext, request: Request | None, body: BrandIn) -> BrandAdmin
         brand = Brand(is_active=True, **{f: v for f, v in values.items() if f not in IMAGE_FIELDS})
         repo.add(db, brand)
         db.flush()  # the id names the folder its images go into
-        repo.link_to_tenant(db, ctx.tenant_id, brand.id)
     before_images = _images(brand)
     try:
         values |= {f: brand_images.stored_value(brand.id, getattr(body, f)) for f in IMAGE_FIELDS}
@@ -98,9 +94,8 @@ def save(ctx: AuthContext, request: Request | None, body: BrandIn) -> BrandAdmin
         setattr(brand, field, value)
     brand.is_active = True
     if created or changed:
-        brand.updated_at = datetime.now(timezone.utc)
         audit.record(
-            db, request, action="brand_created" if created else "brand_updated", tenant_id=ctx.tenant_id,
+            db, request, action="brand_created" if created else "brand_updated", 
             actor_user_id=ctx.user_id, actor_role=ctx.role_code, entity_type="branding", entity_id=brand.id,
             details={"name": brand.display_name, **({} if created else {"changed": changed})},
         )
@@ -133,17 +128,17 @@ def _brand_logo_url(brand_id: int, stored: str | None) -> str | None:
     return f"/api/brands/{brand_id}?image={quote(stored)}" if _brand_logo_exists(brand_id, stored) else None
 
 
-def default_certificate_logo_url(db: Session, tenant_id: int) -> str | None:
-    """The top-right logo of a DEFAULT certificate: the logo of the tenant's brand (brands.logo_url via tenants.brand_id,
-    set in Admin Panel > Branding), and nothing when it has none (or no active brand). Every other certificate draws its
-    template's own tenant_logo instead (certificate_templates)."""
-    row = repo.active_brand_logo(db, tenant_id)
+def default_certificate_logo_url(db: Session) -> str | None:
+    """The top-right logo of a DEFAULT certificate: the logo of the brand (brands.logo_url, set in Admin Panel >
+    Branding), and nothing when it has none (or no active brand). Every other certificate draws its template's own
+    tenant_logo instead (certificate_templates)."""
+    row = repo.active_brand_logo(db)
     return _brand_logo_url(*row) if row else None
 
 
 # ---- brand rows as API answers ---------------------------------------------------------------------------------------
 def _login_page(raw) -> BrandLoginPage | None:
-    """The stored sign-in layout; None (the tenant app's default) when never saved or not readable (a hand-edited row)."""
+    """The stored sign-in layout; None (the app's default) when never saved or not readable (a hand-edited row)."""
     if not raw:
         return None
     try:
@@ -153,8 +148,8 @@ def _login_page(raw) -> BrandLoginPage | None:
 
 
 def brand_out(host: str, name: str, b: Brand | None, tenant_name: str | None = None) -> BrandOut:
-    """The answer for an active domain. `name` stands in when there is no brand row: no colours then, so the frontend
-    keeps its default look. `tenant_name` is the owning tenant's name, sent as is."""
+    """The answer for a domain. `name` stands in when there is no brand row: no colours then, so the frontend keeps its
+    default look. `tenant_name` is the organisation's name, sent as is."""
     if b is None:
         return BrandOut(is_user_domain_active=True, host=host, tenant_name=tenant_name, display_name=name, short_name=name)
     return BrandOut(
@@ -179,7 +174,7 @@ def brand_out(host: str, name: str, b: Brand | None, tenant_name: str | None = N
 
 
 def _feature_point(raw) -> BrandFeaturePoint | None:
-    """A stored point: a plain string (rows typed in by hand) or a {title, text} object, read the way the tenant app does."""
+    """A stored point: a plain string (rows typed in by hand) or a {title, text} object, read the way the web app does."""
     if isinstance(raw, str):
         return BrandFeaturePoint(text=raw[:160]) if raw.strip() else None
     if not isinstance(raw, dict):

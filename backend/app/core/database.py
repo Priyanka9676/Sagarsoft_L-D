@@ -3,7 +3,8 @@ import logging
 from collections.abc import Iterator
 from datetime import datetime
 
-from sqlalchemy import MetaData, create_engine, text
+from sqlalchemy import BigInteger, MetaData, case, create_engine, event, text
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 from .config import get_settings
@@ -50,32 +51,64 @@ class Base(DeclarativeBase):
 
 
 class AuditedBase(Base):
-    """Columns every NEW table gets: id plus who/when created and last changed. Abstract, so it has no table
-    of its own; LmsBase below extends it and adds its schema. Datetimes are naive UTC like the
-    rest of the database. created_by / updated_by hold a platform user id (plain integers, no foreign key,
-    so the base stays schema-agnostic); the application sets them, the timestamps fill themselves."""
+    """The one base every table extends: who and when it was created and last changed, and whether it is in use.
+    Abstract, so it has no table of its own. Datetimes are naive UTC like the rest of the database.
+
+    - `is_active`: the row is in use. False is a soft delete / a switched-off item (what older tables called `status`).
+    - `created_at` / `modified_at` fill themselves.
+    - `created_by` / `modified_by` hold the id of the user who did it (a plain integer, no foreign key, so the base
+      stays free of table order). The session fills them from the signed-in user (`stamp_actor` below); a row written
+      by a background job, a login or a script has none.
+
+    A model adds its own `id` (the key types differ) and its own columns."""
 
     __abstract__ = True
 
-    id: Mapped[int] = mapped_column(primary_key=True)
     created_at: Mapped[datetime] = mapped_column(default=utcnow)
     modified_at: Mapped[datetime] = mapped_column(default=utcnow, onupdate=utcnow)
-    created_by: Mapped[int | None] = mapped_column(default=None)
-    updated_by: Mapped[int | None] = mapped_column(default=None)
-    is_active: Mapped[bool] = mapped_column(default=True, server_default="true", nullable=False)
+    created_by: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    modified_by: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    is_active: Mapped[bool] = mapped_column(default=True, server_default=text("true"), nullable=False)
 
 
-# Base for the LMS tables, in KANVAS_LMS_SCHEMA. It shares Base.metadata (so relationships and foreign keys resolve
-# across schemas) but an explicit schema in __table_args__ overrides its default `db_schema`. A model with its own
-# constraints writes `__table_args__ = (UniqueConstraint(...), {"schema": _settings.lms_schema})`.
-class LmsBase(AuditedBase):
-    __abstract__ = True
-    __table_args__ = {"schema": _settings.lms_schema}
+class ActiveLabel:
+    """Mixin for a table that older clients still see as `status`: "Active" / "Inactive", kept in `is_active`.
+    `status` can be read, set (also as a constructor argument) and used in queries; the column is only `is_active`."""
+
+    is_active: bool
+
+    @hybrid_property
+    def status(self) -> str:
+        return "Active" if self.is_active else "Inactive"
+
+    @status.inplace.setter
+    def _status_setter(self, value: str) -> None:
+        self.is_active = value == "Active"
+
+    @status.inplace.expression
+    @classmethod
+    def _status_expression(cls):
+        return case((cls.is_active.is_(True), "Active"), else_="Inactive")
 
 
-def fk(schema: str, target: str) -> str:
-    """Schema-qualified ForeignKey target, e.g. `ForeignKey(fk(_settings.db_schema, "tenants.id"))`."""
-    return f"{schema}.{target}"
+ACTOR_KEY = "actor_id"  # Session.info key: the signed-in user's id (set by security.current_user)
+
+
+@event.listens_for(Session, "before_flush")
+def stamp_actor(session: Session, _flush_context, _instances) -> None:
+    """Fills created_by / modified_by of every audited row the session writes, from the signed-in user."""
+    actor = session.info.get(ACTOR_KEY)
+    if actor is None:
+        return
+    for row in session.new:
+        if isinstance(row, AuditedBase):
+            if row.created_by is None:
+                row.created_by = actor
+            if row.modified_by is None:
+                row.modified_by = actor
+    for row in session.dirty:
+        if isinstance(row, AuditedBase) and session.is_modified(row, include_collections=False):
+            row.modified_by = actor
 
 
 def check_db_connection() -> None:
@@ -85,8 +118,63 @@ def check_db_connection() -> None:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
     except Exception:
-        log.exception("Cannot connect to the database - check KANVAS_DATABASE_URL / KANVAS_DB_* settings")
+        log.exception("Cannot connect to the database - check KANVAS_DATABASE_URL")
         raise
+
+
+def schema_problems() -> list[str]:
+    """What stops the models from working against the real database: tables and columns the models use that are
+    missing, and leftover NOT NULL columns (no default) that the models no longer fill (left over from an older layout).
+    One catalogue query, so it costs a single round trip."""
+    from .. import models  # noqa: F401  (makes sure every model is registered on Base.metadata)
+
+    schema = Base.metadata.schema
+    with engine.connect() as conn:
+        rows = conn.execute(
+            text(
+                "SELECT table_name, column_name, is_nullable, column_default, is_identity "
+                "FROM information_schema.columns WHERE table_schema = :schema"
+            ),
+            {"schema": schema},
+        ).all()
+    existing: dict[str, dict[str, tuple]] = {}
+    for table, column, nullable, default, identity in rows:
+        existing.setdefault(table, {})[column] = (nullable, default, identity)
+
+    problems: list[str] = []
+    for table in Base.metadata.sorted_tables:
+        have = existing.get(table.name)
+        if have is None:
+            problems.append(f"table {table.name} does not exist")
+            continue
+        missing = [c.name for c in table.columns if c.name not in have]
+        if missing:
+            problems.append(f"{table.name}: missing column(s) {', '.join(missing)}")
+        known = {c.name for c in table.columns}
+        stale = [
+            name for name, (nullable, default, identity) in have.items()
+            if name not in known and nullable == "NO" and default is None and identity != "YES"
+        ]
+        if stale:
+            problems.append(f"{table.name}: old required column(s) {', '.join(stale)} that the app no longer fills")
+    return problems
+
+
+def check_schema() -> None:
+    """Called once at startup, after the connection check. Stops the app with one readable message when the database
+    is still in an older layout, instead of a different 'column does not exist' error on every request and job."""
+    problems = schema_problems()
+    if not problems:
+        return
+    shown = "\n  - ".join(problems[:25])
+    more = f"\n  ... and {len(problems) - 25} more" if len(problems) > 25 else ""
+    message = (
+        f"The database schema '{_settings.db_schema}' does not match the application's models:\n  - {shown}{more}\n"
+        "Run the scripts in backend/sql_change_scripts/09-12-2026/ (01, 02, 03 in order; see its README.md) "
+        "on an existing database, or `python -m app.setup_db` on a new one."
+    )
+    log.error(message)
+    raise RuntimeError(message)
 
 
 def get_read_db() -> Iterator[Session]:
@@ -96,15 +184,6 @@ def get_read_db() -> Iterator[Session]:
         yield db
     finally:
         db.close()
-
-
-def kanvas_schema() -> str:
-    return get_settings().db_schema
-
-
-def kfk(target: str) -> str:
-    """Foreign-key target inside the Kanvas schema, e.g. kfk("tenants.id")."""
-    return fk(kanvas_schema(), target)
 
 
 def get_db() -> Iterator[Session]:

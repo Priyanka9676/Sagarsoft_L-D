@@ -18,7 +18,7 @@ class BrandFeaturePoint(CamelModel):
 
 
 class BrandLoginPage(CamelModel):
-    """The sign-in page's layout and extra wording. Empty strings mean "not shown" (or the tenant app's default)."""
+    """The sign-in page's layout and extra wording. Empty strings mean "not shown" (or the web app's default)."""
 
     # bold: big headline on the accent colour, numbered points; centered ("Glass" on the Branding page): the headline and
     # the form on a see-through panel, centred over a full-page background (its card is always in the centre)
@@ -41,26 +41,26 @@ class BrandLoginPage(CamelModel):
 
 
 class BrandOut(CamelModel):
-    """What a tenant's login page needs to theme itself. Public (no auth), so only presentation fields and the brand's
+    """What the login page needs to theme itself. Public (no auth), so only presentation fields and the brand's
     id (which is what the brand image routes take): never the timestamps. `is_user_domain_active` False means the
     domain is unknown or switched off (the page shows "page not found") and every other field is None."""
 
     is_user_domain_active: bool
-    brand_id: int | None = None  # None when the tenant has no brand yet
+    brand_id: int | None = None  # None when no brand is saved yet
     host: str | None = None
-    tenant_name: str | None = None  # the tenant the domain belongs to; None for a KANVAS_CORS_ORIGINS host with no tenant row
+    tenant_name: str | None = None  # the organisation's name
     display_name: str | None = None
     short_name: str | None = None
     logo_url: str | None = None
     favicon_url: str | None = None
-    primary_color: str | None = None  # None when there is no brand row: a tenant without one, or a KANVAS_CORS_ORIGINS host
+    primary_color: str | None = None  # None when there is no brand row yet
     secondary_color: str | None = None
     accent_color: str | None = None
     login_hero_image_url: str | None = None
     login_headline: str | None = None
     login_tagline: str | None = None
     login_feature_points: list | dict | None = None  # returned exactly as stored (JSON array or {"1": "...", ...})
-    login_page: BrandLoginPage | None = None  # the sign-in layout and extra wording; None: the tenant app's default layout
+    login_page: BrandLoginPage | None = None  # the sign-in layout and extra wording; None: the web app's default layout
     support_email: str | None = None
 
 
@@ -78,8 +78,8 @@ def _blank_to_none(value):
 
 
 class BrandIn(CamelModel):
-    """A brand's Save on the Branding page: everything a tenant's sign-in page and workspace take their look from. The
-    domain is not part of it (it is the tenant's). Empty strings mean "not set" (the tenant app then shows the KANVAS
+    """A brand's Save on the Branding page: everything the sign-in page and workspace take their look from.
+    Empty strings mean "not set" (the web app then shows the KANVAS
     default for that part)."""
 
     display_name: Text120
@@ -93,9 +93,9 @@ class BrandIn(CamelModel):
     login_headline: Annotated[str, StringConstraints(strip_whitespace=True, max_length=35)] | None = None  # brands.login_headline
     login_tagline: Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)] | None = None
     login_feature_points: list[BrandFeaturePoint] = Field(default_factory=list, max_length=4)
-    login_page: BrandLoginPage | None = None  # None: the tenant app's default layout
+    login_page: BrandLoginPage | None = None  # None: the web app's default layout
     support_email: EmailStr | None = None
-    is_active: bool = True  # an inactive brand can't be picked for a tenant; tenants already on it keep it
+    is_active: bool = True  # the application uses the first active brand
 
     @field_validator("logo_url", "favicon_url", "secondary_color", "accent_color", "login_hero_image_url",
                      "login_headline", "login_tagline", "support_email", mode="before")
@@ -138,16 +138,8 @@ class BrandIn(CamelModel):
         return [p for p in value if p.title or p.text]
 
 
-class BrandTenantOut(CamelModel):
-    """A tenant that uses a brand."""
-
-    id: int
-    name: str
-    domain: str
-
-
 class BrandAdminOut(CamelModel):
-    """A brand on the Branding page, with the tenants that use it (a change to it restyles all of them)."""
+    """A brand on the Branding page."""
 
     id: int
     display_name: str
@@ -163,8 +155,8 @@ class BrandAdminOut(CamelModel):
     login_feature_points: list[BrandFeaturePoint]
     support_email: str | None
     is_active: bool
-    login_page: BrandLoginPage | None = None  # None: never saved (the tenant app's default layout)
-    tenants: list[BrandTenantOut] = []
+    login_page: BrandLoginPage | None = None  # None: never saved (the web app's default layout)
+    tenants: list[dict] = []  # always empty; the web app still reads the key
 
 
 class BrandImageOut(CamelModel):

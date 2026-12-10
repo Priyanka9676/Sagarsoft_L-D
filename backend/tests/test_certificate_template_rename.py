@@ -27,9 +27,9 @@ CID = {i: uuid.UUID(int=i) for i in range(1, 5)}  # each template's certificate_
 def templates(db, world):
     """Kanvas: Gold, and the default; Acme's own: Acme Award; Beta's own: Beta Badge."""
     db.add_all([
-        m.CertificateTemplate(id=GOLD, certificate_id=CID[GOLD], name="Gold", tenant_id=world.acme, is_tenant_creation=True, colors=COLORS, status="Active", signatures=[], signature_details=[], layout="modern"),
-        m.CertificateTemplate(id=ACME_AWARD, certificate_id=CID[ACME_AWARD], name="Acme Award", colors=COLORS, status="Active", signatures=[], signature_details=[], tenant_id=world.acme, is_tenant_creation=True),
-        m.CertificateTemplate(id=BETA_BADGE, certificate_id=CID[BETA_BADGE], name="Beta Badge", colors=COLORS, status="Active", signatures=[], signature_details=[], tenant_id=world.beta, is_tenant_creation=True),
+        m.CertificateTemplate(id=GOLD, certificate_id=CID[GOLD], name="Gold", colors=COLORS, status="Active", signatures=[], signature_details=[], layout="modern"),
+        m.CertificateTemplate(id=ACME_AWARD, certificate_id=CID[ACME_AWARD], name="Acme Award", colors=COLORS, status="Active", signatures=[], signature_details=[]),
+        m.CertificateTemplate(id=BETA_BADGE, certificate_id=CID[BETA_BADGE], name="Beta Badge", colors=COLORS, status="Active", signatures=[], signature_details=[]),
         m.CertificateTemplate(id=4, certificate_id=CID[4], name=DEFAULT, colors=COLORS, status="Active", signatures=[], signature_details=[]),
     ])
     db.commit()
@@ -51,8 +51,8 @@ def test_the_kanvas_page_renames_a_template_as_a_new_version(api, world, templat
     assert r.status_code == 200 and body["name"] == "Gold Standard"
     assert body["certificateId"] == str(CID[GOLD]) and body["version"] == 2 and body["id"] != GOLD
     old, new = versions(db, GOLD)
-    assert (old.id, old.name, old.is_active) == (GOLD, "Gold", False)  # the old version is kept, as it was, but switched off
-    assert (new.id, new.name, new.is_active) == (body["id"], "Gold Standard", True)
+    assert (old.id, old.name, old.is_current) == (GOLD, "Gold", False)  # the old version is kept, as it was, but switched off
+    assert (new.id, new.name, new.is_current) == (body["id"], "Gold Standard", True)
 
 
 def test_the_name_is_trimmed(api, world, templates):
@@ -69,7 +69,7 @@ def test_a_name_sent_as_null_or_left_out_keeps_the_name(api, world, templates):
 def add_template(db, id: int, name: str, **kw) -> int:
     """One more template (CID is extended for it), beside the ones the `templates` fixture makes."""
     CID[id] = uuid.UUID(int=id)
-    db.add(m.CertificateTemplate(id=id, certificate_id=CID[id], name=name, colors=COLORS, status="Active", signatures=[], signature_details=[], **{"tenant_id": 1, "is_tenant_creation": True, **kw}))
+    db.add(m.CertificateTemplate(id=id, certificate_id=CID[id], name=name, colors=COLORS, status="Active", signatures=[], signature_details=[], **kw))
     db.commit()
     return id
 
@@ -82,7 +82,7 @@ def test_a_name_another_kanvas_template_has_is_refused(api, world, templates, db
 
 
 def test_an_inactive_kanvas_templates_name_is_free(api, world, templates, db):
-    add_template(db, 5, "Silver", is_active=False)
+    add_template(db, 5, "Silver", is_current=False)
     assert rename(api(world.admin_id), GOLD, "Silver").status_code == 200
 
 
@@ -106,7 +106,7 @@ def test_the_default_template_can_be_renamed_and_keeps_its_mark(api, world, temp
     db.commit()
     assert rename(api(world.admin_id), 4, "Standard").json()["name"] == "Standard"
     assert rename(api(world.admin_id), 4, DEFAULT).status_code == 200  # and back to the reserved name, which is its own
-    assert [(t.version, t.is_active, t.is_default) for t in versions(db, 4)] == [(1, False, False), (2, False, False), (3, True, True)]
+    assert [(t.version, t.is_current, t.is_default) for t in versions(db, 4)] == [(1, False, False), (2, False, False), (3, True, True)]
 
 
 def test_a_blank_name_is_refused(api, world, templates):
@@ -129,14 +129,14 @@ def test_a_tenant_renames_its_own_template_and_its_course_follows(learner, world
 
 @pytest.mark.parametrize("name,status", [("acme honours", 409), (DEFAULT, 422), ("  ", 422)])
 def test_a_tenant_cannot_take_a_used_or_reserved_name(learner, world, templates, db, name, status):
-    add_template(db, 5, "Acme Honours", tenant_id=world.acme, is_tenant_creation=True)  # another of Acme's own, active
+    add_template(db, 5, "Acme Honours")  # another of Acme's own, active
     with pytest.raises(HTTPException) as e:
         tenant_service.update(learner(world.learner_a), None, CID[ACME_AWARD], CertificateTemplateUpdate(name=name))
     assert e.value.status_code == status
 
 
 def test_a_tenant_may_take_the_name_of_its_own_inactive_template(learner, world, templates, db):
-    add_template(db, 5, "Acme Honours", tenant_id=world.acme, is_tenant_creation=True, is_active=False)
+    add_template(db, 5, "Acme Honours", is_current=False)
     assert tenant_service.update(learner(world.learner_a), None, CID[ACME_AWARD], CertificateTemplateUpdate(name="Acme Honours")).name == "Acme Honours"
 
 

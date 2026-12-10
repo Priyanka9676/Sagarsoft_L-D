@@ -22,7 +22,7 @@ from ...core.config import get_settings
 from ...core.enums import NotificationChannel, NotificationEvent, NotificationStatus, RecipientGroup
 from ...models import LmsUser, NotificationLog, UserNotification
 from ...repositories import notification_audience as audience_repo, notifications as repo, users as user_repo
-from .. import pii
+from ..branding import organization_name
 from . import catalog, config, render
 from .catalog import EventSpec
 from .delivery import deliver_emails
@@ -45,7 +45,6 @@ class Learner:
 class Notice:
     """One occurrence of a notification type."""
     event: NotificationEvent
-    tenant_id: int
     learners: Sequence[Learner]
     values: Mapping[str, object] = field(default_factory=dict)  # the same for every learner
     entity_type: str | None = None
@@ -93,22 +92,22 @@ def notify(db: Session, notice: Notice, background: BackgroundTasks | None = Non
 
 # ------------------------------------------------------------------------------------------------ internals
 def _queue(db: Session, notice: Notice) -> Outcome:
-    cfg = config.resolve(db, notice.tenant_id, notice.event)
+    cfg = config.resolve(db, notice.event)
     if not cfg.sends_anything:
         return Outcome()
     deliveries = _audience(db, notice, cfg.spec, set(cfg.recipient_groups))
     if not deliveries:
         return Outcome()
     keys = [_dedupe_key(notice, cfg.spec, d) for d in deliveries]
-    already = repo.existing_dedupe(db, notice.tenant_id, {k for k in keys if k})
-    tenant_name = str(notice.values.get("tenant_name") or audience_repo.tenant_name(db, notice.tenant_id))
+    already = repo.existing_dedupe(db, {k for k in keys if k})
+    tenant_name = str(notice.values.get("tenant_name") or organization_name(db))
     smtp_ready = bool(get_settings().lms_smtp_host)
     email_on = get_settings().lms_email_notifications  # off: in-app only, no e-mail is even recorded
     entity_id = None if notice.entity_id is None else str(notice.entity_id)
     log_entity_id = notice.entity_id if isinstance(notice.entity_id, int) else None
     base = dict(
-        tenant_id=notice.tenant_id, event_type=notice.event.value, template_key=notice.event.value,
-        entity_type=notice.entity_type, entity_id=log_entity_id, created_by=notice.actor_id, updated_by=notice.actor_id,
+        event_type=notice.event.value, template_key=notice.event.value,
+        entity_type=notice.entity_type, entity_id=log_entity_id, created_by=notice.actor_id, modified_by=notice.actor_id,
     )
 
     inbox: list[tuple[UserNotification, str | None]] = []
@@ -119,11 +118,11 @@ def _queue(db: Session, notice: Notice) -> Outcome:
         if cfg.inapp_enabled and (d.recipient.id, NotificationChannel.IN_APP.value, key) not in already:
             inbox.append((
                 UserNotification(
-                    tenant_id=notice.tenant_id, user_id=d.recipient.id, event_type=notice.event.value,
+                    user_id=d.recipient.id, event_type=notice.event.value,
                     title=render.single_line(prefix + render.render(cfg.inapp_title, values, escape=False), TITLE_MAX),
                     message=render.render(cfg.inapp_body, values, escape=False).strip()[:MESSAGE_MAX],
                     link=None if d.is_copy else d.entry.link, entity_type=notice.entity_type, entity_id=entity_id,
-                    created_by=notice.actor_id, updated_by=notice.actor_id,
+                    created_by=notice.actor_id, modified_by=notice.actor_id,
                 ),
                 key,
             ))
@@ -161,14 +160,13 @@ def _queue(db: Session, notice: Notice) -> Outcome:
 
 def _audience(db: Session, notice: Notice, spec: EventSpec, groups: set[RecipientGroup]) -> list[_Delivery]:
     """Learners first (so a learner who is also someone's manager gets their own message, not a copy), then copies."""
-    tid = notice.tenant_id
-    learners = {u.id: u for u in user_repo.users_by_ids(db, tid, {e.user_id for e in notice.learners}, active_only=True)}
+    learners = {u.id: u for u in user_repo.users_by_ids(db, {e.user_id for e in notice.learners}, active_only=True)}
     managers: dict[int, LmsUser] = {}
     if G.REPORTING_MANAGER in groups:
         manager_ids = {u.manager_user_id for u in learners.values() if u.manager_user_id}
         if manager_ids:
-            managers = {u.id: u for u in user_repo.users_by_ids(db, tid, manager_ids, active_only=True)}
-    staff = audience_repo.users_with_roles(db, tid, [g.value for g in (G.ADMIN, G.HR) if g in groups])
+            managers = {u.id: u for u in user_repo.users_by_ids(db, manager_ids, active_only=True)}
+    staff = audience_repo.users_with_roles(db, [g.value for g in (G.ADMIN, G.HR) if g in groups])
 
     out: list[_Delivery] = []
     seen: set = set()
@@ -219,4 +217,4 @@ def _dedupe_key(notice: Notice, spec: EventSpec, d: _Delivery) -> str | None:
 
 
 def email_of(user: LmsUser) -> str | None:
-    return user.email or pii.decrypt_email(user.email_enc)
+    return user.email

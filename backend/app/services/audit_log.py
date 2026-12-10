@@ -37,12 +37,12 @@ def page(
     ctx: AuthContext, *, q: str | None, entity_type: str | None, date_from: date | None, date_to: date | None, p: PageParams,
 ) -> AuditPageOut:
     found, total = repo.page(
-        ctx.db, ctx.tenant_id, q=q, entity_type=entity_type, date_range=_range(date_from, date_to),
+        ctx.db, q=q, entity_type=entity_type, date_range=_range(date_from, date_to),
         limit=p.page_size, offset=p.offset,
     )
     return AuditPageOut(
         items=[_entry(row, name) for row, name in found], total=total, page=p.page, page_size=p.page_size,
-        entity_types=repo.entity_types(ctx.db, ctx.tenant_id),
+        entity_types=repo.entity_types(ctx.db),
     )
 
 
@@ -51,7 +51,7 @@ def export(
     date_to: date | None,
 ) -> Response:
     found = repo.for_export(
-        ctx.db, ctx.tenant_id, q=q, entity_type=entity_type, date_range=_range(date_from, date_to), limit=EXPORT_LIMIT,
+        ctx.db, q=q, entity_type=entity_type, date_range=_range(date_from, date_to), limit=EXPORT_LIMIT,
     )
     grid: list[list] = [COLUMNS]
     for row, name in found:
@@ -61,7 +61,7 @@ def export(
             json.dumps(row.details, ensure_ascii=False) if row.details else "", row.ip_address or "",
         ])
     audit.record(
-        ctx.db, request, action="audit_log_exported", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        ctx.db, request, action="audit_log_exported", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="audit_log", details={"format": fmt, "entries": len(found)},
     )
     ctx.db.commit()

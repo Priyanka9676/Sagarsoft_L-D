@@ -1,7 +1,7 @@
 # Sagarsoft L&D LMS — Backend
 
 FastAPI service of the Sagarsoft Learning & Development LMS: one organisation, one application (no separate Super Admin app).
-The web app that talks to this API is `kanvas_tenant_lms_frontend-develop`. (Internal package and variable names still say
+The web app that talks to this API is the web app (the `frontend/` folder). (Internal package and variable names still say
 `kanvas`; everything a user sees says Sagarsoft.)
 
 Code structure (routes → services → repositories, and where validation goes): [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -73,41 +73,34 @@ Open `.env` and fill in the values below. `.env` holds secrets and is gitignored
 | Variable | What to put |
 |---|---|
 | `KANVAS_DATABASE_URL` | `postgresql://<user>:<password>@localhost:5432/kanvas_db` |
-| `KANVAS_DB_SCHEMA` / `KANVAS_LMS_SCHEMA` | schema names (default `lms_ss` for both — they may be the same) |
-| `KANVAS_LMS_JWT_SECRET` | **required**, at least 32 random characters. The app will not start without it |
-| `KANVAS_LMS_PII_ENCRYPTION_KEY` | a Fernet key (command below) |
-| `KANVAS_LMS_PII_HASH_KEY` | a long random value (command below) |
+| `KANVAS_DB_SCHEMA` | the one schema every table lives in (e.g. `lms_ss`) |
+| `KANVAS_LMS_JWT_SECRET` | **required**, at least 32 random characters. The one secret that signs every token. The app will not start without it |
 | `KANVAS_CORS_ORIGINS` | JSON list of the web app's addresses, e.g. `["http://localhost:5173","http://localhost:5174"]` |
 | `KANVAS_LMS_COOKIE_SECURE` | `false` for plain-http local development (keep `true` in production) |
 | `KANVAS_LMS_REFRESH_COOKIE_SAMESITE` | `lax` for local development (`none` always sends the cookie as Secure, which needs https) |
 
-Generate the secrets:
+Generate the secret:
 
 ```bash
-# JWT secret and hash key (run twice, one value each)
 python -c "import secrets; print(secrets.token_urlsafe(48))"
-
-# PII encryption key (Fernet)
-python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 ```
 
-> Set the PII keys once and keep them. Changing them later makes already-stored user e-mails unreadable.
+User e-mails are stored as plain, lower-cased text, so there are no encryption or hashing keys to keep.
 
 Everything else in `.env.example` (file folders, SMTP e-mail, cookie and token options) is optional and commented in the file.
 
 ### Step 5 — Set up the database (first time only)
 
 ```bash
-python -m app.setup_db --tenant-name Sagarsoft --tenant-code SAGARSOFT --domain localhost:5174
+python -m app.setup_db
 ```
 
 This creates the schema and tables, loads the reference data (roles, privileges, notification types, default certificate
-template), and creates the organisation plus two first users: a **Super Admin** (`SUPERADMIN001`) and an **Admin**
+template), and creates two first users: a **Super Admin** (`SUPERADMIN001`) and an **Admin**
 (`ADMIN001`). **Each user's temporary password is printed once in the terminal — copy it now.** The command is safe to
 re-run; what already exists is left alone.
 
-`--domain` is the address the web app is opened on. Optional flags: `--admin-code`, `--admin-name`, `--super-admin-code`,
-`--super-admin-name`.
+Optional flags: `--admin-code`, `--admin-name`, `--super-admin-code`, `--super-admin-name`.
 
 ### Step 6 — Start the API
 
@@ -124,8 +117,7 @@ Stop it with `Ctrl + C`. After editing `.env`, restart it — settings are read 
 
 ### Step 7 — Start the web app
 
-Run `kanvas_tenant_lms_frontend-develop` (see its own README), point it at `http://localhost:8000`, open it on the
-`--domain` you used in Step 5 (e.g. http://localhost:5174) and sign in with employee code `ADMIN001` and the temporary
+Run the web app in `frontend/` (see its own README), point it at `http://localhost:8000`, open it (e.g. http://localhost:5174) and sign in with employee code `ADMIN001` and the temporary
 password from Step 5.
 
 ---
@@ -143,7 +135,7 @@ python -m app.setup_db                             # re-run setup (adds anything
 Reset a user's password (prints a new temporary password once):
 
 ```bash
-python -m app.seed.create_tenant_admin --tenant-code SAGARSOFT --employee-code ADMIN001 --name "Sagarsoft Admin"
+python -m app.seed.create_user --employee-code ADMIN001 --name "Sagarsoft Admin"
 # other roles: add --role super_admin | admin | l_and_d | hr | manager | employee
 ```
 
@@ -191,9 +183,8 @@ page. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | App exits at start, complains about `KANVAS_LMS_JWT_SECRET` | Set it in `.env` to at least 32 characters |
 | `connection refused` / `password authentication failed` | PostgreSQL is not running, or `KANVAS_DATABASE_URL` is wrong. The API checks the database at startup and stops on a bad config |
 | `relation ... does not exist` | Run `python -m app.setup_db` (Step 5) |
-| `still the Super Admin's table` during setup | An older database: run `sql_change_scripts/02-12-2026/single_tenant_drop_super_admin_tables.sql` first (it stops if any of those tables holds data) |
+| An existing database still has `tenant_id`, `status` or `email_enc` columns | Run the scripts in `sql_change_scripts/09-12-2026/` named `single_schema_*`, in order, first |
 | Login works in Swagger but not in the web app | Add the web app's address to `KANVAS_CORS_ORIGINS`; locally set `KANVAS_LMS_COOKIE_SECURE=false` and `KANVAS_LMS_REFRESH_COOKIE_SAMESITE=lax` |
-| User e-mails unreadable after changing keys | The PII keys must stay the same once data exists |
 | Port 8000 already in use | `uvicorn app.main:app --port 8001` |
 | No e-mails arrive | Set `KANVAS_LMS_EMAIL_NOTIFICATIONS=true` and the `KANVAS_LMS_SMTP_*` values (see Notifications) |
 
@@ -236,9 +227,8 @@ The repo includes a `Dockerfile` and `railway.json`, so Railway builds and runs 
 3. Set the service variables listed in `.env.example`. At minimum:
    - `KANVAS_DATABASE_URL=postgresql://${{Postgres.PGUSER}}:${{Postgres.PGPASSWORD}}@${{Postgres.PGHOST}}:${{Postgres.PGPORT}}/kanvas_db`
      (Railway fills in the references; traffic stays on the private network)
-   - `KANVAS_DB_SCHEMA`, `KANVAS_LMS_SCHEMA`, `KANVAS_LMS_JWT_SECRET`, `KANVAS_LMS_PII_ENCRYPTION_KEY`,
-     `KANVAS_LMS_PII_HASH_KEY`, `KANVAS_CORS_ORIGINS`
-4. Once deployed, run the setup once against that database (`railway ssh`, then `python -m app.setup_db --domain <your web address>`).
+   - `KANVAS_DB_SCHEMA`, `KANVAS_LMS_JWT_SECRET`, `KANVAS_CORS_ORIGINS`
+4. Once deployed, run the setup once against that database (`railway ssh`, then `python -m app.setup_db`).
 5. Keep the service at **one replica**. Each instance runs the housekeeping loop, and the volume can only attach to one instance.
 
 Railway checks `GET /health` before switching traffic to a new deploy.
@@ -257,7 +247,7 @@ app/
   routers/         the routes (URL, allowed roles)
   services/        the business rules
   repositories/    the database queries
-  seed/            create_tenant_admin.py (create / reset a user)
+  seed/            create_user.py (create / reset a user)
 sql_change_scripts/  dated SQL scripts for upgrading an older database; initial_data/ = roles and privileges
 tests/             pytest suite (in-memory SQLite)
 docs/              ARCHITECTURE.md

@@ -1,4 +1,4 @@
-"""A notification type's configuration as it applies to a tenant: the tenant's row, else the default row, else the built-in
+"""A notification type's configuration: the saved row, else the default row, else the built-in
 default (catalog.py), field by field for the in-app texts and the delivery settings (a NULL column = the default)."""
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ class TypeConfig:
 
     @property
     def is_customized(self) -> bool:
-        """The tenant has its own row (it changed something)."""
-        return self.row is not None and self.row.tenant_id is not None
+        """A row was saved from the Admin Panel (something was changed)."""
+        return self.row is not None and not self.row.is_default
 
     @property
     def sends_anything(self) -> bool:
@@ -74,17 +74,17 @@ def effective(spec: EventSpec, row: NotificationTemplate | None) -> TypeConfig:
     )
 
 
-def _in_effect(rows: list[NotificationTemplate], tenant_id: int) -> NotificationTemplate | None:
-    return next((r for r in rows if r.tenant_id == tenant_id), None) or next((r for r in rows if r.tenant_id is None), None)
+def _in_effect(rows: list[NotificationTemplate]) -> NotificationTemplate | None:
+    return next((r for r in rows if not r.is_default), None) or next((r for r in rows if r.is_default), None)
 
 
-def resolve(db: Session, tenant_id: int, event: NotificationEvent) -> TypeConfig:
-    return effective(catalog.SPECS[event], _in_effect(repo.template_rows(db, tenant_id, event.value), tenant_id))
+def resolve(db: Session, event: NotificationEvent) -> TypeConfig:
+    return effective(catalog.SPECS[event], _in_effect(repo.template_rows(db, event.value)))
 
 
-def resolve_all(db: Session, tenant_id: int) -> dict[NotificationEvent, TypeConfig]:
+def resolve_all(db: Session) -> dict[NotificationEvent, TypeConfig]:
     """Every type, in catalog order, from one query."""
     by_key: dict[str, list[NotificationTemplate]] = {}
-    for r in repo.visible_templates(db, tenant_id):
+    for r in repo.all_templates(db):
         by_key.setdefault(r.template_key, []).append(r)
-    return {e: effective(s, _in_effect(by_key.get(e.value, []), tenant_id)) for e, s in catalog.SPECS.items()}
+    return {e: effective(s, _in_effect(by_key.get(e.value, []))) for e, s in catalog.SPECS.items()}

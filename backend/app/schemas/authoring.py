@@ -1,4 +1,4 @@
-"""Request/response models for tenant course authoring (create course, modules, quiz)."""
+"""Request/response models for course authoring (create course, modules, quiz)."""
 from uuid import UUID
 
 from pydantic import Field
@@ -17,9 +17,9 @@ class CertificateTemplateChoice(CamelModel):
 
 class AuthoringOptionsOut(CamelModel):
     """The choice-lists the course form is built from: its Category select, and its Certificate Template select (the
-    tenant's own active templates). Each choice carries its id, which is what a course is saved with. The catalog
+    active templates). Each choice carries its id, which is what a course is saved with. The catalog
     fields: the fixed levels and delivery modes, and as suggestions the languages, bands, grades and keywords the
-    tenant's courses already use (any other value may be typed)."""
+    courses already use (any other value may be typed)."""
     category_types: list[str]
     certificate_template_options: list[CertificateTemplateChoice] = []
     levels: list[str] = []
@@ -93,7 +93,7 @@ class TenantCourseOut(CamelModel):
 
 
 class TenantModuleIn(_ModuleRules, CamelModel):
-    """One module of a tenant course. The course comes from the URL; status is always Active."""
+    """One module of a course. The course comes from the URL; status is always Active."""
     order: int = Field(default=1, ge=1, le=9999)
     title: str = Field(min_length=1, max_length=200)
     type: ModuleType = "text"

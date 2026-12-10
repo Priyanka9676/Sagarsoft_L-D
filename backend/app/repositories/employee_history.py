@@ -1,5 +1,5 @@
 """Employee Training History queries: the employees with the totals of their trainings, and the full learning record of
-one employee over their tenure. EVERY query is filtered by the caller's tenant_id before anything else.
+one employee over their tenure. Read-only.
 
 A training is an active enrolment (a removed or reassigned one is not); the period filters `enrollments.created_at`,
 as in the other reports. Former (deactivated) employees keep their history and are listed too.
@@ -27,12 +27,12 @@ def _certificate_join():
 
 def _batch_join():
     return (
-        (Batch.tenant_id == Enrollment.tenant_id) & (Batch.batch_id == Enrollment.batch_id) & (Batch.user_id == Enrollment.user_id)
+        (Batch.batch_id == Enrollment.batch_id) & (Batch.user_id == Enrollment.user_id)
     )
 
 
 # ----------------------------------------------------------------------------------------------------- the list
-def _training_totals(tenant_id: int, rng: DateRange):
+def _training_totals(rng: DateRange):
     """Per employee: trainings, completed, in progress, hours of the completed courses, certificates, last completion."""
     done = Enrollment.status == EnrollmentStatus.COMPLETED
     stmt = (
@@ -48,7 +48,7 @@ def _training_totals(tenant_id: int, rng: DateRange):
         .select_from(Enrollment)
         .join(Course, Course.id == Enrollment.course_id)
         .outerjoin(LmsCertificate, _certificate_join())
-        .where(Enrollment.tenant_id == tenant_id, Enrollment.is_active.is_(True))
+        .where(Enrollment.is_active.is_(True))
         .group_by(Enrollment.user_id)
     )
     return rng.apply(stmt, Enrollment.created_at).subquery("totals")
@@ -73,10 +73,10 @@ def _employee_filters(stmt, *, q: str | None, department: str | None, location: 
 
 
 def employee_rows(
-    db: Session, tenant_id: int, rng: DateRange, *, offset: int | None, limit: int | None, **filters
+    db: Session, rng: DateRange, *, offset: int | None, limit: int | None, **filters
 ) -> list:
-    """One row per employee of the tenant, by name: the profile fields and the totals of their trainings (0 when none)."""
-    t = _training_totals(tenant_id, rng)
+    """One row per employee, by name: the profile fields and the totals of their trainings (0 when none)."""
+    t = _training_totals(rng)
     stmt = (
         select(
             LmsUser.id.label("user_id"), LmsUser.employee_code, LmsUser.name, LmsUser.email, LmsUser.department,
@@ -86,7 +86,6 @@ def employee_rows(
             func.coalesce(t.c.certificates, 0).label("certificates"), t.c.last_completed_at,
         )
         .outerjoin(t, t.c.user_id == LmsUser.id)
-        .where(LmsUser.tenant_id == tenant_id)
     )
     stmt = _employee_filters(stmt, **filters).order_by(func.lower(LmsUser.name), LmsUser.id)
     if offset is not None:
@@ -96,9 +95,9 @@ def employee_rows(
     return db.execute(stmt).all()
 
 
-def employee_totals(db: Session, tenant_id: int, rng: DateRange, **filters):
+def employee_totals(db: Session, rng: DateRange, **filters):
     """(employees, employees with a training, trainings, completed, hours, certificates) over the WHOLE filter."""
-    t = _training_totals(tenant_id, rng)
+    t = _training_totals(rng)
     stmt = (
         select(
             func.count(LmsUser.id), func.count(t.c.user_id), func.coalesce(func.sum(t.c.trainings), 0),
@@ -106,33 +105,31 @@ def employee_totals(db: Session, tenant_id: int, rng: DateRange, **filters):
             func.coalesce(func.sum(t.c.certificates), 0),
         )
         .outerjoin(t, t.c.user_id == LmsUser.id)
-        .where(LmsUser.tenant_id == tenant_id)
     )
     return db.execute(_employee_filters(stmt, **filters)).one()
 
 
-def employee_places(db: Session, tenant_id: int) -> tuple[list[str], list[str]]:
-    """(locations, departments) of the tenant's employees, trimmed, blanks left out, sorted."""
+def employee_places(db: Session) -> tuple[list[str], list[str]]:
+    """(locations, departments) of the employees, trimmed, blanks left out, sorted."""
     loc, dept = func.trim(LmsUser.location), func.trim(LmsUser.department)
-    users = LmsUser.tenant_id == tenant_id
-    locations = [r[0] for r in db.execute(select(loc).where(users, loc != "").distinct().order_by(loc))]
-    departments = [r[0] for r in db.execute(select(dept).where(users, dept != "").distinct().order_by(dept))]
+    locations = [r[0] for r in db.execute(select(loc).where(loc != "").distinct().order_by(loc))]
+    departments = [r[0] for r in db.execute(select(dept).where(dept != "").distinct().order_by(dept))]
     return locations, departments
 
 
 # ------------------------------------------------------------------------------------------- one employee
-def profile(db: Session, tenant_id: int, user_id: int):
-    """(user, role name, manager's name) of an employee of the tenant (former ones included), or None."""
+def profile(db: Session, user_id: int):
+    """(user, role name, manager's name) of an employee (former ones included), or None."""
     manager = aliased(LmsUser)
     return db.execute(
         select(LmsUser, Role.name, manager.name)
         .outerjoin(Role, Role.id == LmsUser.role_id)
-        .outerjoin(manager, (manager.tenant_id == LmsUser.tenant_id) & (manager.id == LmsUser.manager_user_id))
-        .where(LmsUser.tenant_id == tenant_id, LmsUser.id == user_id)
+        .outerjoin(manager, manager.id == LmsUser.manager_user_id)
+        .where(LmsUser.id == user_id)
     ).first()
 
 
-def trainings(db: Session, tenant_id: int, user_id: int, rng: DateRange) -> list:
+def trainings(db: Session, user_id: int, rng: DateRange) -> list:
     """Every active enrolment of the employee in the period, newest first, with its course, batch, final-assessment
     score and attempts, and certificate."""
     shown, attempts = final_assessment_columns()
@@ -150,7 +147,7 @@ def trainings(db: Session, tenant_id: int, user_id: int, rng: DateRange) -> list
         .join(Course, Course.id == Enrollment.course_id)
         .outerjoin(Batch, _batch_join())
         .outerjoin(LmsCertificate, _certificate_join())
-        .where(Enrollment.tenant_id == tenant_id, Enrollment.user_id == user_id, Enrollment.is_active.is_(True))
+        .where(Enrollment.user_id == user_id, Enrollment.is_active.is_(True))
     )
     stmt = rng.apply(stmt, Enrollment.created_at).order_by(Enrollment.created_at.desc(), Enrollment.id.desc())
     return db.execute(stmt).all()

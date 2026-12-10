@@ -1,4 +1,4 @@
-"""Courses assigned to the caller's tenant, the course catalog search and the read-only LMS Content page."""
+"""The courses, the course catalog search and the read-only LMS Content page."""
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
@@ -68,10 +68,10 @@ def get_course(course_id: int, ctx: AuthContext = Depends(require_any_privilege(
 @router.get("/content/courses", response_model=list[ContentCourseOut])
 def content_courses(
     status_filter: str | None = Query(None, alias="status", description="Active | Inactive | All (default All)"),
-    is_tenant_creation: bool = Query(False, alias="isTenantCreation", description="true = only the courses this tenant created"),
+    is_tenant_creation: bool = Query(False, alias="isTenantCreation", description="kept for the web app; every course counts as created here"),
     ctx: AuthContext = Depends(require_privilege("content.view")),
 ):
-    """Every course assigned to or created by the caller's tenant, Active and Inactive. `?status=Active` / `Inactive`
+    """Every course, Active and Inactive. `?status=Active` / `Inactive`
     narrows by course status (`All` or no value = both); `?isTenantCreation=true` narrows to the ones the tenant created
     itself - the ones it can add modules and quiz questions to. Each course carries its `isTenantCreation` flag."""
     return service.content_courses(ctx, created_only=is_tenant_creation, status_filter=status_filter)

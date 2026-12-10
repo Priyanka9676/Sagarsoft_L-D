@@ -54,8 +54,8 @@ def _deliver_chunk(ids: list[int]) -> dict[int, NotificationStatus]:
 
 
 def _render(db: Session, rows: list[NotificationLog]) -> tuple[list[mailer.Mail], dict]:
-    configs: dict[tuple[int, str], config.TypeConfig] = {}
-    brands: dict[int, layout.EmailBrand] = {}
+    configs: dict[str, config.TypeConfig] = {}
+    brand = layout.brand_for(db)
     mails: list[mailer.Mail] = []
     results: dict[int, tuple[NotificationStatus, str | None]] = {}
     for row in rows:
@@ -63,14 +63,12 @@ def _render(db: Session, rows: list[NotificationLog]) -> tuple[list[mailer.Mail]
             results[row.id] = (NotificationStatus.SKIPPED_NO_RECIPIENT, None)
             continue
         try:
-            key = (row.tenant_id, row.event_type or "")
+            key = row.event_type or ""
             if key not in configs:
-                configs[key] = config.resolve(db, row.tenant_id, NotificationEvent(row.event_type))
-            if row.tenant_id not in brands:
-                brands[row.tenant_id] = layout.brand_for(db, row.tenant_id)
+                configs[key] = config.resolve(db, NotificationEvent(row.event_type))
             content = email_body(configs[key].body_html, row.context or {})
             mails.append(branded_mail(
-                row.id, row.to_addrs, row.subject or "", content, brands[row.tenant_id],
+                row.id, row.to_addrs, row.subject or "", content, brand,
                 title=row.subject or "", label=type_name(row.event_type),
             ))
         except Exception as exc:  # noqa: BLE001 - e.g. a retired notification type

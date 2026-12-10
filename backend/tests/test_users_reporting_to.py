@@ -1,11 +1,10 @@
 """The optional "Reporting to" of a user: the dropdown list (GET /lms/users/reporting-to) and the rule that manager_user_id,
-when given, is an active admin, HR or manager of the tenant."""
+when given, is an active admin, HR or manager."""
 from __future__ import annotations
 
 import json
 
 import pytest
-from cryptography.fernet import Fernet
 from fastapi import HTTPException
 from starlette.requests import Request
 
@@ -18,7 +17,7 @@ from app.services import users as service
 from .conftest import World as W
 
 EMPLOYEE, ADMIN, HR, MANAGER = 10, 11, 12, 13  # lms.roles ids seeded below
-AL, ADA, HAL, MIA, INA, EVE, BEA = 2001, 2002, 2003, 2004, 2005, 2006, 2007
+AL, ADA, HAL, MIA, INA, EVE = 2001, 2002, 2003, 2004, 2005, 2006
 
 
 def _request() -> Request:
@@ -28,10 +27,8 @@ def _request() -> Request:
 @pytest.fixture(autouse=True)
 def settings(monkeypatch):
     st = get_settings()
-    monkeypatch.setattr(st, "lms_pii_encryption_key", Fernet.generate_key().decode())
-    monkeypatch.setattr(st, "lms_pii_hash_key", "h" * 32)
     monkeypatch.setattr(st, "bcrypt_rounds", 4)
-    monkeypatch.setattr(service.repo, "lock_tenant_users", lambda *a, **k: None)  # SQLite has no advisory locks
+    monkeypatch.setattr(service.repo, "lock_users", lambda *a, **k: None)  # SQLite has no advisory locks
 
 
 @pytest.fixture()
@@ -41,8 +38,8 @@ def people(db, world):
         lm.Role(id=HR, code="hr", name="HR"), lm.Role(id=MANAGER, code="manager", name="Manager"),
     ])
 
-    def user(id_, name, role, tenant=W.acme, **kw):
-        db.add(lm.LmsUser(id=id_, tenant_id=tenant, name=name, password_hash="x", role_id=role, employee_code=f"U{id_}", **kw))
+    def user(id_, name, role, **kw):
+        db.add(lm.LmsUser(id=id_, name=name, password_hash="x", role_id=role, employee_code=f"U{id_}", **kw))
 
     user(AL, "Al Admin", ADMIN)
     user(ADA, "Ada Admin", ADMIN)
@@ -50,7 +47,6 @@ def people(db, world):
     user(MIA, "Mia Manager", MANAGER)
     user(INA, "Ina Inactive", MANAGER, is_active=False)
     user(EVE, "Eve Employee", EMPLOYEE)
-    user(BEA, "Bea Beta", MANAGER, tenant=W.beta)
     db.commit()
 
 
@@ -66,13 +62,13 @@ def _status(call):
 
 
 class TestReportingToOptions:
-    def test_lists_the_active_admins_hr_and_managers_of_the_tenant_by_name(self, people, learner):
+    def test_lists_the_active_admins_hr_and_managers_by_name(self, people, learner):
         out = service.reporting_to_options(learner(W.learner_a))
         assert [(o.name, o.role_code, o.role_name) for o in out] == [
             ("Ada Admin", "admin", "Admin"), ("Al Admin", "admin", "Admin"), ("hal hr", "hr", "HR"),
             ("Mia Manager", "manager", "Manager"),
         ]
-        assert [o.id for o in out] == [ADA, AL, HAL, MIA]  # no employees, nobody inactive, nobody from another tenant
+        assert [o.id for o in out] == [ADA, AL, HAL, MIA]  # no employees, nobody inactive
 
     def test_the_response_is_camel_case(self, people, learner):
         out = service.reporting_to_options(learner(W.learner_a))
@@ -96,8 +92,8 @@ class TestReportingToOnCreate:
     def test_an_employee_cannot_be_reported_to(self, people, learner):
         assert _status(lambda: _create(learner, manager_user_id=EVE)) == 422
 
-    def test_an_inactive_user_or_one_of_another_tenant_or_nobody_is_not_found(self, people, learner):
-        for manager in (INA, BEA, 999999):
+    def test_an_inactive_user_or_nobody_is_not_found(self, people, learner):
+        for manager in (INA, 999999):
             assert _status(lambda: _create(learner, manager_user_id=manager)) == 404
 
 

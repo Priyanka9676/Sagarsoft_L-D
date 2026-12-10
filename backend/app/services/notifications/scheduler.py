@@ -22,6 +22,7 @@ from ...core.database import SessionLocal
 from ...core.utils import utcnow
 from ...core.enums import NotificationEvent as E
 from ...repositories import notification_audience as audience_repo, notifications as repo
+from ..branding import organization_name
 from ..learning_progress import FINAL_CATEGORY
 from . import catalog, config
 from .delivery import deliver_emails
@@ -37,17 +38,14 @@ def run_scheduled_notifications(today: date | None = None) -> dict[str, int]:
     """One scheduler run (`today`: the organisation's date, by default). Returns counts for the log."""
     today = today or local_today()
     totals: defaultdict[str, int] = defaultdict(int)
-    with SessionLocal() as db:
-        tenants = audience_repo.active_tenants(db)
-    for tenant_id, tenant_name in tenants:
-        try:
-            with SessionLocal() as db:
-                email_ids = _queue_reminders(db, tenant_id, tenant_name, today, totals)
-                db.commit()
-            for status, n in deliver_emails(email_ids).items():
-                totals[f"email_{status}"] += n
-        except Exception:  # noqa: BLE001 - one tenant's problem must not stop the others
-            log.exception("notification scheduler failed for tenant %s", tenant_id)
+    try:
+        with SessionLocal() as db:
+            email_ids = _queue_reminders(db, organization_name(db), today, totals)
+            db.commit()
+        for status, n in deliver_emails(email_ids).items():
+            totals[f"email_{status}"] += n
+    except Exception:  # noqa: BLE001 - the reminders failing must not stop the resend below
+        log.exception("notification scheduler could not queue the reminders")
     try:
         for status, n in resend_interrupted().items():
             totals[f"email_{status}"] += n
@@ -70,14 +68,14 @@ def resend_interrupted() -> dict[str, int]:
     return deliver_emails(ids)
 
 
-def _queue_reminders(db: Session, tenant_id: int, tenant_name: str, today: date, totals) -> list[int]:
+def _queue_reminders(db: Session, org_name: str, today: date, totals) -> list[int]:
     email_ids: list[int] = []
     for event, job in ((E.CLASS_UPCOMING, _class_upcoming), (E.ASSESSMENT_DEADLINE, _assessment_deadline)):
-        cfg = config.resolve(db, tenant_id, event)
+        cfg = config.resolve(db, event)
         if not cfg.sends_anything or not cfg.reminder_days:
             continue
-        for notice in job(db, tenant_id, today, cfg.reminder_days):
-            notice.values = {**notice.values, "tenant_name": tenant_name}
+        for notice in job(db, today, cfg.reminder_days):
+            notice.values = {**notice.values, "tenant_name": org_name}
             outcome = notify(db, notice)
             totals[event.value] += outcome.recipients
             email_ids += outcome.email_log_ids
@@ -88,10 +86,10 @@ def _reminder_values(days_left: int) -> dict[str, str]:
     return {"days_left": str(days_left), "when": catalog.when_text(days_left)}
 
 
-def _class_upcoming(db: Session, tenant_id: int, today: date, days: tuple[int, ...]) -> list[Notice]:
+def _class_upcoming(db: Session, today: date, days: tuple[int, ...]) -> list[Notice]:
     """One notice per batch whose start is due for a reminder."""
     batches: dict = defaultdict(list)
-    for r in audience_repo.upcoming_batch_starts(db, tenant_id, today, today + timedelta(days=max(days))):
+    for r in audience_repo.upcoming_batch_starts(db, today, today + timedelta(days=max(days))):
         batches[(r.batch_id, r.start_date)].append(r)
     notices = []
     for (batch_id, start), rows in batches.items():
@@ -101,7 +99,7 @@ def _class_upcoming(db: Session, tenant_id: int, today: date, days: tuple[int, .
             continue
         first = rows[0]
         notices.append(Notice(
-            E.CLASS_UPCOMING, tenant_id, [Learner(r.user_id, link=course_link(r.enrollment_id)) for r in rows],
+            E.CLASS_UPCOMING, [Learner(r.user_id, link=course_link(r.enrollment_id)) for r in rows],
             {
                 "course_name": first.course_name, "batch_name": first.batch_name, "start_date": fmt_date(start),
                 "end_date": fmt_date(first.end_date), **_reminder_values(days_left),
@@ -111,11 +109,11 @@ def _class_upcoming(db: Session, tenant_id: int, today: date, days: tuple[int, .
     return notices
 
 
-def _assessment_deadline(db: Session, tenant_id: int, today: date, days: tuple[int, ...]) -> list[Notice]:
+def _assessment_deadline(db: Session, today: date, days: tuple[int, ...]) -> list[Notice]:
     """One notice per batch whose assessment deadline is due for a reminder (its learners who have not passed yet)."""
     batches: dict = defaultdict(list)
     rows = audience_repo.assessment_deadlines(
-        db, tenant_id, today, today + timedelta(days=max(days)), final_category=FINAL_CATEGORY
+        db, today, today + timedelta(days=max(days)), final_category=FINAL_CATEGORY
     )
     for r in rows:
         batches[(r.batch_id, r.deadline)].append(r)
@@ -127,7 +125,7 @@ def _assessment_deadline(db: Session, tenant_id: int, today: date, days: tuple[i
             continue
         first = rows[0]
         notices.append(Notice(
-            E.ASSESSMENT_DEADLINE, tenant_id, [Learner(r.user_id, link=course_link(r.enrollment_id)) for r in rows],
+            E.ASSESSMENT_DEADLINE, [Learner(r.user_id, link=course_link(r.enrollment_id)) for r in rows],
             {
                 "course_name": first.course_name, "batch_name": first.batch_name, "due_date": fmt_date(deadline),
                 **_reminder_values(days_left),

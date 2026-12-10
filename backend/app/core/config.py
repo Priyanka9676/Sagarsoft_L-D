@@ -1,8 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
-from urllib.parse import quote_plus
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_SECRET = "dev-only-secret-change-me-before-deploying-0123456789"
@@ -14,22 +13,13 @@ class Settings(BaseSettings):
 
     model_config = SettingsConfigDict(env_file=".env", env_prefix="KANVAS_", extra="ignore")
 
-    # Postgres only - no SQLite fallback. Either set this directly, or (preferred) set db_username +
-    # db_password below and leave this unset; _build_database_url assembles it from those. Building the
-    # URL from separate parts keeps the host/db name (not secret) out of the credentials: only
-    # KANVAS_DB_USERNAME / KANVAS_DB_PASSWORD need to stay in `.env` (gitignored) or your host's secret store.
-    database_url: str | None = None
-    db_username: str | None = None
-    db_password: str | None = None
-    db_host: str = "ep-gentle-pond-b45p1943-pooler.c-6.us-east-2.aws.neon.tech"
-    db_name: str = "kanvas_db"
-    # The Postgres schema every connection uses (search_path) - see database.py. Lets tests run against
-    # their own schema (kanvas_test) on the same database, isolated from this schema's real data.
+    # Postgres connection string, e.g. postgresql://user:password@host:5432/dbname (sslmode=require for a hosted database).
+    # Required: the app does not start without it.
+    database_url: str
+    # The one Postgres schema every table lives in (core/database.py puts it on every table).
     db_schema: str = "public"
-    # Schema of the tables that inherit LmsBase in database.py. It may be the same schema as db_schema.
-    lms_schema: str = "lms"
 
-    # Origins that may call the API. The tenant's own domain (tenants.domain) is allowed too (app/cors.py).
+    # Origins that may call the API (the web app). Nothing else is allowed.
     # JSON list in the env var, e.g. KANVAS_CORS_ORIGINS='["http://localhost:5173"]'
     cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
@@ -64,7 +54,7 @@ class Settings(BaseSettings):
     lms_refresh_token_days: int = Field(7, ge=1, le=60)
     # how long a launched course stays open in the player unused (the launch cookie; every request is re-authorised)
     lms_launch_token_minutes: int = Field(120, ge=5, le=480)
-    # strict | lax | none. "none" (default) is what a tenant on its own domain needs: the player iframe is cross-site
+    # strict | lax | none. "none" (default) is what the web app on its own domain needs: the player iframe is cross-site
     # there, and it is always sent as Secure (browsers drop SameSite=None cookies without it).
     lms_launch_cookie_samesite: str = "none"
     # Refresh cookie SameSite: strict | lax | none. "none" always sends the cookie as Secure
@@ -72,11 +62,7 @@ class Settings(BaseSettings):
     lms_refresh_cookie_samesite: str = "none"
     # KANVAS_LMS_COOKIE_SECURE=false for plain-http local development only
     lms_cookie_secure: bool = True
-    lms_content_root: str | None = None  # default: scorm_dir
     lms_hr_policy_dir: str = "hr-policy"  # General Policy Documents: <policy id>/<version>/<file>
-    # Fernet key (urlsafe base64, 32 bytes) for lms.users.email_enc / HMAC key for lms.users.email_hash
-    lms_pii_encryption_key: str = ""
-    lms_pii_hash_key: str = ""
     lms_max_login_attempts: int = 5
     lms_lockout_minutes: int = 15
     # Password of every user CREATED by a bulk upload, for now. Existing users keep their password. It does not meet the
@@ -111,8 +97,8 @@ class Settings(BaseSettings):
         return v
 
     @property
-    def lms_content_path(self) -> Path:
-        return Path(self.lms_content_root or self.scorm_dir).resolve()
+    def scorm_path(self) -> Path:
+        return Path(self.scorm_dir).resolve()
 
     @property
     def lms_hr_policy_path(self) -> Path:
@@ -127,24 +113,6 @@ class Settings(BaseSettings):
             problems.append("KANVAS_CORS_ORIGINS must list explicit origins (no '*')")
         if problems:
             raise RuntimeError("Invalid LMS configuration - " + "; ".join(problems))
-
-    @model_validator(mode="after")
-    def _build_database_url(self) -> "Settings":
-        """Postgres is required: either KANVAS_DATABASE_URL is set explicitly (an escape hatch for a URL
-        this username/password/host/name shape can't express, e.g. a different provider - it always wins
-        over the parts below), or both KANVAS_DB_USERNAME and KANVAS_DB_PASSWORD are set and this builds
-        the URL from them. Neither set is a startup error, not a silent SQLite fallback."""
-        if "database_url" in self.model_fields_set:
-            return self
-        if self.db_username and self.db_password:
-            self.database_url = (
-                f"postgresql://{quote_plus(self.db_username)}:{quote_plus(self.db_password)}"
-                f"@{self.db_host}/{self.db_name}?sslmode=require&channel_binding=require"
-            )
-            return self
-        raise ValueError(
-            "No database configured: set KANVAS_DATABASE_URL, or KANVAS_DB_USERNAME + KANVAS_DB_PASSWORD, in .env"
-        )
 
 
 @lru_cache

@@ -30,7 +30,7 @@ class UserOut(CamelModel):
 
 
 class ReportingToOut(CamelModel):
-    """One entry of the "Reporting to" dropdown: an active admin, HR or manager of the tenant."""
+    """One entry of the "Reporting to" dropdown: an active admin, HR or manager."""
     id: int
     name: str
     role_code: str

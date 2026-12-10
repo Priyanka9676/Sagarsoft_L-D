@@ -1,5 +1,5 @@
 """The notification types: what each one is, its placeholders, and its built-in defaults (texts, channels, recipients,
-reminder intervals). Pure data, no database. A tenant's changes are stored per type in lms.notification_templates and
+reminder intervals). Pure data, no database. Changes are stored per type in notification_templates and
 overlay these defaults (config.py)."""
 from __future__ import annotations
 
@@ -281,7 +281,7 @@ SPECS: dict[E, EventSpec] = {
     )
 }
 
-# What the preview renders with (the tenant's own name replaces tenant_name).
+# What the preview renders with (the organisation's name replaces tenant_name).
 SAMPLE: dict[str, str] = {
     "recipient_name": "Asha Rao", "learner_name": "Asha Rao", "tenant_name": "Sagarsoft",
     "course_name": "Workplace Safety Essentials", "batch_name": "Batch A - October", "start_date": "01 Oct 2026",

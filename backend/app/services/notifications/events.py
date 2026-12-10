@@ -44,15 +44,15 @@ def _pct(value: Decimal | float | int) -> str:
 
 
 def course_enrolled(
-    db: Session, background: BackgroundTasks | None, *, tenant_id: int, course: Course, batch: Batch,
+    db: Session, background: BackgroundTasks | None, *, course: Course, batch: Batch,
     user_ids: Sequence[int], actor_id: int | None,
 ) -> Outcome:
     """The learners got a new enrolment in the batch."""
     if not user_ids:
         return Outcome()
-    enrollment_of = audience_repo.enrollment_ids(db, tenant_id, course.id, batch.batch_id, user_ids)
+    enrollment_of = audience_repo.enrollment_ids(db, course.id, batch.batch_id, user_ids)
     return notify(db, Notice(
-        E.COURSE_ENROLLED, tenant_id,
+        E.COURSE_ENROLLED,
         [Learner(uid, link=course_link(enrollment_of[uid]) if uid in enrollment_of else "/my-learning") for uid in user_ids],
         {
             "course_name": course.name, "batch_name": batch.name, "start_date": fmt_date(batch.start_date),
@@ -67,7 +67,7 @@ def assignment_submitted(
     score_pct: Decimal | float, pass_score: float, passed: bool, attempt_no: int,
 ) -> Outcome:
     return notify(db, Notice(
-        E.ASSIGNMENT_SUBMITTED, user.tenant_id, [Learner(user.id, link=course_link(enrollment.id))],
+        E.ASSIGNMENT_SUBMITTED, [Learner(user.id, link=course_link(enrollment.id))],
         {
             "course_name": course.name, "score": _pct(score_pct), "pass_score": _pct(pass_score),
             "result": "Passed" if passed else "Not passed", "attempt_no": str(attempt_no), "submitted_on": today_text(),
@@ -81,7 +81,7 @@ def certificate_issued(
     certificate: LmsCertificate,
 ) -> Outcome:
     return notify(db, Notice(
-        E.CERTIFICATE_ISSUED, user.tenant_id, [Learner(user.id, link=course_link(enrollment.id))],
+        E.CERTIFICATE_ISSUED, [Learner(user.id, link=course_link(enrollment.id))],
         {
             "course_name": course.name, "completed_on": fmt_date(enrollment.completed_at or utcnow()),
             "certificate_number": certificate.number, "valid_until": fmt_date(certificate.valid_until) or "No expiry",
@@ -91,16 +91,16 @@ def certificate_issued(
 
 
 def course_updated(
-    db: Session, background: BackgroundTasks | None, *, tenant_id: int, course: Course, summary: str, actor_id: int | None,
+    db: Session, background: BackgroundTasks | None, *, course: Course, summary: str, actor_id: int | None,
 ) -> Outcome:
     """The learners still taking the course, at most once a day per course (the first change of the day is described)."""
-    if course.status != "Active":
+    if not course.is_active:
         return Outcome()
     # whether an assignment is still open is decided on the UTC date, like everywhere else in the LMS
-    learners = audience_repo.course_learners(db, tenant_id, course.id, utcnow().date(), include_completed=False)
+    learners = audience_repo.course_learners(db, course.id, utcnow().date(), include_completed=False)
     today = local_today()
     return notify(db, Notice(
-        E.COURSE_UPDATED, tenant_id, [Learner(uid, link=course_link(eid)) for eid, uid in learners],
+        E.COURSE_UPDATED, [Learner(uid, link=course_link(eid)) for eid, uid in learners],
         {"course_name": course.name, "update_summary": summary, "updated_on": fmt_date(today)},
         entity_type="course", entity_id=course.id, dedupe_key=f"course_updated:{course.id}:{today:%Y%m%d}", actor_id=actor_id,
     ), background)
@@ -112,7 +112,7 @@ def course_announcement(
 ) -> Outcome:
     """`learners` are (enrolment id, user id) pairs."""
     return notify(db, Notice(
-        E.COURSE_ANNOUNCEMENT, announcement.tenant_id, [Learner(uid, link=course_link(eid)) for eid, uid in learners],
+        E.COURSE_ANNOUNCEMENT, [Learner(uid, link=course_link(eid)) for eid, uid in learners],
         {
             "course_name": course.name, "announcement_title": announcement.title,
             "announcement_message": announcement.message, "posted_by": posted_by, "posted_on": today_text(),
@@ -122,23 +122,23 @@ def course_announcement(
 
 
 def calendar_event(
-    db: Session, background: BackgroundTasks | None, kind: E, *, tenant_id: int, event_id: int,
+    db: Session, background: BackgroundTasks | None, kind: E, *, event_id: int,
     values: Mapping[str, object], learners: Iterable[tuple[int, Mapping[str, object], str]], actor_id: int | None,
 ) -> Outcome:
     """A calendar event was scheduled, rescheduled, updated or cancelled. `learners` are (user id, the values written in
     their own time zone, the link to the event on their calendar)."""
     return notify(db, Notice(
-        kind, tenant_id, [Learner(uid, own, link) for uid, own, link in learners], values,
+        kind, [Learner(uid, own, link) for uid, own, link in learners], values,
         entity_type="calendar_event", entity_id=event_id, actor_id=actor_id,
     ), background)
 
 
 def training_reminders(
-    db: Session, background: BackgroundTasks | None, *, tenant_id: int, pending: Iterable[tuple], actor_id: int | None,
+    db: Session, background: BackgroundTasks | None, *, pending: Iterable[tuple], actor_id: int | None,
 ) -> Outcome:
     """`pending` rows are (enrolment id, user id, course name, due date, end date): one reminder each."""
     learners = [
         Learner(uid, {"course_name": cname, "due_date": fmt_date(due or end), "end_date": fmt_date(end)}, course_link(eid))
         for eid, uid, cname, due, end in pending
     ]
-    return notify(db, Notice(E.TRAINING_REMINDER, tenant_id, learners, entity_type="enrollment", actor_id=actor_id), background)
+    return notify(db, Notice(E.TRAINING_REMINDER, learners, entity_type="enrollment", actor_id=actor_id), background)

@@ -1,5 +1,5 @@
 """General Policy Documents through the real routes, with real access tokens: who may call what, the review workflow,
-acknowledgement, tenant isolation, the dashboard and reports, and how many statements the read routes run."""
+acknowledgement, the dashboard and reports, and how many statements the read routes run."""
 from __future__ import annotations
 
 import pytest
@@ -28,7 +28,7 @@ DEFAULTS = {
     "policy.admin": {"admin", "hr"},
     "policy.approve": {"admin", "manager"},
 }
-ADMIN, HR, MANAGER, EMPLOYEE, OTHER_PLACE, INACTIVE, BETA_ADMIN = 3001, 3002, 3003, 3004, 3005, 3006, 3007
+ADMIN, HR, MANAGER, EMPLOYEE, OTHER_PLACE, INACTIVE = 3001, 3002, 3003, 3004, 3005, 3006
 BASE = "/lms/hr-policies"
 PDF = b"%PDF-1.4 policy"
 
@@ -42,19 +42,17 @@ def storage(tmp_path, monkeypatch):
 
 @pytest.fixture()
 def people(db, world):
-    for tenant_id in (W.acme, W.beta):
-        db.get(m.Tenant, tenant_id).enable_hr_policies = True
     db.add_all([lm.Role(id=i, code=c, name=c.title()) for c, i in ROLES.items()])
     for pid, (code, holders) in enumerate(DEFAULTS.items(), start=1):
         db.add(lm.Privilege(id=pid, code=code, name=code, module="policies"))
-        db.add_all([lm.RolePrivilege(role_id=ROLES[role], privilege_id=pid) for role in holders])
+        db.add_all([lm.RolePrivilege(role_id=ROLES[role], privilege_id=pid, is_default=True) for role in holders])
     # one privilege outside the module, which the switch must not touch
     db.add(lm.Privilege(id=50, code="dashboard.view", name="View Dashboard", module="dashboard"))
-    db.add_all([lm.RolePrivilege(role_id=i, privilege_id=50) for i in ROLES.values()])
+    db.add_all([lm.RolePrivilege(role_id=i, privilege_id=50, is_default=True) for i in ROLES.values()])
 
-    def user(id_, role, tenant=W.acme, department="Sales", location="Pune", **kw):
+    def user(id_, role, department="Sales", location="Pune", **kw):
         db.add(lm.LmsUser(
-            id=id_, tenant_id=tenant, name=f"User {id_}", password_hash="x", role_id=ROLES[role],
+            id=id_, name=f"User {id_}", password_hash="x", role_id=ROLES[role],
             employee_code=f"U{id_}", department=department, location=location, **kw,
         ))
 
@@ -64,7 +62,6 @@ def people(db, world):
     user(EMPLOYEE, "employee", department=" sales ", location="PUNE")  # matched ignoring case and spaces
     user(OTHER_PLACE, "employee", location="Delhi")
     user(INACTIVE, "employee", is_active=False)
-    user(BETA_ADMIN, "admin", tenant=W.beta)
     db.commit()
 
 
@@ -161,27 +158,10 @@ class TestAccess:
             else:
                 assert code == 403, (role, code)
 
-    @pytest.mark.parametrize("method,path,allowed", ROUTES)
-    def test_everything_is_refused_while_the_tenant_has_it_off(self, call, db, method, path, allowed):
-        db.get(m.Tenant, W.acme).enable_hr_policies = False
-        db.commit()
-        for user in USER_OF.values():
-            assert call(user, method, path).status_code == 403
-
-    @pytest.mark.parametrize("enabled", [True, False])
-    def test_me_returns_the_policy_privileges_only_while_on(self, call, db, Session, enabled):
-        db.get(m.Tenant, W.acme).enable_hr_policies = enabled
-        db.commit()
-        for role, user in USER_OF.items():
-            got = set(_me(Session, user)["privileges"])
-            mine = {code for code, holders in DEFAULTS.items() if role in holders} if enabled else set()
-            assert got == mine | {"dashboard.view"}, role
-
-    def test_a_tenant_override_grants_and_revokes(self, call, db):
-        db.execute(text(f'DROP INDEX "{get_settings().lms_schema}".ux_rolepriv_default'))  # partial only on PostgreSQL
+    def test_an_override_grants_and_revokes(self, call, db):
         approve = list(DEFAULTS).index("policy.approve") + 1
         for role, active in (("hr", True), ("manager", False)):
-            db.add(lm.RolePrivilege(tenant_id=W.acme, role_id=ROLES[role], privilege_id=approve, is_active=active))
+            db.add(lm.RolePrivilege(role_id=ROLES[role], privilege_id=approve, is_default=False, is_active=active))
         db.commit()
         assert call(HR, "POST", "/versions/1/approve").status_code == 404  # allowed in; there is no such version
         assert call(MANAGER, "POST", "/versions/1/approve").status_code == 403
@@ -191,27 +171,6 @@ class TestAccess:
         call(HR, "DELETE", f"/{pid}")
         assert call(HR, "POST", f"/{pid}/restore").status_code == 403
         assert call(ADMIN, "POST", f"/{pid}/restore").status_code == 200
-
-    @pytest.mark.parametrize("enabled", [True, False])
-    def test_the_roles_page_shows_the_module_only_while_on(self, call, db, Session, enabled, monkeypatch):
-        db.get(m.Tenant, W.acme).enable_hr_policies = enabled
-        db.commit()
-        monkeypatch.setattr(role_service.repo, "lock_tenant_roles", lambda *a, **k: None)  # no advisory locks in SQLite
-        with Session() as s:
-            user, tenant, role = load_active_user(s, ADMIN, W.acme)
-            ctx = AuthContext(
-                user=user, tenant_id=tenant.id, tenant_code=tenant.code, tenant_name=tenant.name, role_id=role.id,
-                role_code=role.code, claims={}, db=s, enable_hr_policies=tenant.enable_hr_policies,
-            )
-            assert any(p.module == "policies" for p in role_service.list_privileges(ctx)) is enabled
-            employee = next(r for r in role_service.list_roles(ctx) if r.code == "employee")
-            assert ("policy.acknowledge" in employee.privileges) is enabled
-            if not enabled:  # saving a role must not switch the hidden privileges off for later
-                request = Request({"type": "http", "method": "PUT", "path": "/", "headers": [], "client": ("x", 1), "query_string": b""})
-                body = RolePrivilegesIn(privileges=["dashboard.view"])
-                role_service.set_role_privileges(ctx, request, ROLES["employee"], body)
-                assert s.query(lm.RolePrivilege).filter(lm.RolePrivilege.tenant_id.is_not(None)).count() == 0
-
 
 def _me(Session, user_id):
     with Session() as s:
@@ -248,8 +207,7 @@ class TestAuthoring:
         assert (again.status_code, again.json()["detail"]) == (409, "That Policy Number is already in use.")
         same_name = create(call, number="HR-2", policyName=" policy hr-1 ")
         assert (same_name.status_code, same_name.json()["detail"]) == (409, "That Policy Name is already in use.")
-        assert create(call, user=BETA_ADMIN).status_code == 201  # numbers are unique per tenant only
-        assert len(list(storage.rglob("*.pdf"))) == 2
+        assert len(list(storage.rglob("*.pdf"))) == 1
 
     def test_update_keeps_the_number_and_remove_restore(self, call):
         pid = create(call).json()["id"]
@@ -396,25 +354,6 @@ class TestAcknowledgement:
         assert call(HR, "GET", f"/versions/{pdf}/file?download=true").headers["content-disposition"].startswith("attachment")
 
 
-class TestTenantIsolation:
-    def test_another_tenant_sees_nothing(self, call):
-        body = create(call).json()
-        pid, vid = body["id"], body["currentVersionId"]
-        publish(call, vid)
-        for method, path, kw in (
-            ("GET", f"/{pid}", {}), ("DELETE", f"/{pid}", {}), ("PUT", f"/{pid}", {"json": {"policyName": "x"}}),
-            ("POST", f"/versions/{vid}/archive", {}), ("GET", f"/versions/{vid}/file", {}), ("POST", f"/view/{vid}", {}),
-            ("GET", f"/view/{vid}/file", {}), ("POST", f"/view/{vid}/acknowledge", {"json": {"confirm": True}}),
-            ("GET", f"/reports/pending?versionId={vid}", {}),
-        ):
-            assert call(BETA_ADMIN, method, path, **kw).status_code == 404, path
-        for path in ("/admin", "/my", "/reports/employee-status", "/reports/version-history"):
-            assert call(BETA_ADMIN, "GET", path).json()["total"] == 0, path
-        assert call(BETA_ADMIN, "GET", "/dashboard").json() == {
-            "totalPublished": 0, "mandatoryPublished": 0, "pendingReview": 0, "totalAcknowledgements": 0,
-        }
-
-
 class TestReports:
     @pytest.fixture()
     def sales(self, call):
@@ -463,7 +402,7 @@ class TestReports:
             assert call(ADMIN, "GET", path.format(v=sales)).status_code == 200
         finally:
             event.remove(engine, "before_cursor_execute", record)
-        # `call` reads the user to sign the token; signing in loads user + tenant + role and the tenant's course links
-        # (an existing eager relationship), then the one privilege query. Exactly one statement is left for the route.
-        assert len(seen) == 5, seen
-        assert "tenant_courses" in seen[2] and "role_privileges" in seen[3]
+        # `call` reads the user to sign the token; signing in loads user + role, then the one privilege query. Exactly
+        # one statement is left for the route.
+        assert len(seen) == 4, seen
+        assert "role_privileges" in seen[2]

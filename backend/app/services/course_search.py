@@ -61,14 +61,14 @@ def _hit_dict(hit: repo.CourseHit) -> dict:
     return {
         "id": c.id, "code": c.code, "name": c.name, "category": c.category, "level": c.level,
         "description": c.description or "", "duration_hours": c.duration_hours, "cover_image_url": cover_url(c.cover_image),
-        "module_count": hit.module_count, "is_tenant_creation": bool(c.is_tenant_creation), **catalog_fields(c),
+        "module_count": hit.module_count, "is_tenant_creation": True, **catalog_fields(c),
         "rating": round(hit.rating, 1) if hit.rating is not None else None, "rating_count": hit.rating_count,
         "learner_count": hit.learner_count, "my_enrollment_id": hit.my_enrollment_id,
     }
 
 
 def search_courses(ctx: AuthContext, search: repo.CourseSearch, p: PageParams) -> dict:
-    hits, total = repo.search(ctx.db, ctx.tenant_id, ctx.user_id, search, limit=p.page_size, offset=p.offset)
+    hits, total = repo.search(ctx.db, ctx.user_id, search, limit=p.page_size, offset=p.offset)
     return paged([_hit_dict(h) for h in hits], total, p)
 
 
@@ -92,7 +92,7 @@ def _fixed_then_others(fixed: list[str], present) -> list[str]:
 
 
 def search_options(ctx: AuthContext) -> dict:
-    rows = repo.facet_rows(ctx.db, ctx.tenant_id)
+    rows = repo.facet_rows(ctx.db)
     durations = [float(r[7]) for r in rows if r[7] is not None]
     return {
         "categories": _fixed_then_others(list(CATEGORY_TYPES), (r[0] for r in rows)),
@@ -106,8 +106,8 @@ def search_options(ctx: AuthContext) -> dict:
 
 
 def tag_suggestions(ctx: AuthContext) -> dict:
-    """The languages, bands, grades and keywords the tenant's courses already use: the course form offers them."""
-    rows = repo.tenant_course_tags(ctx.db, ctx.tenant_id)
+    """The languages, bands, grades and keywords the courses already use: the course form offers them."""
+    rows = repo.course_tags(ctx.db)
     return {
         "language_options": distinct_values(r[0] for r in rows),
         "band_options": distinct_values(v for r in rows for v in (r[1] or [])),

@@ -117,7 +117,7 @@ class TestAssessmentRequired:
 class TestCompleteGate:
     def _seed(self, db, world, suspend):
         db.add(lm.LmsScormProgress(
-            tenant_id=world.acme, enrollment_id=world.enr_a, package_id=PACKAGE_ID, sco_id="", lesson_status="completed",
+            enrollment_id=world.enr_a, package_id=PACKAGE_ID, sco_id="", lesson_status="completed",
             suspend_data=suspend,
         ))
         db.commit()

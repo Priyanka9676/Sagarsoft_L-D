@@ -4,7 +4,7 @@ from __future__ import annotations
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import Course, CourseCategory, TenantCourse
+from ..models import Course, CourseCategory
 
 
 def all_categories(db: Session) -> list[CourseCategory]:
@@ -22,13 +22,10 @@ def name_taken(db: Session, name: str, exclude_id: int | None = None) -> bool:
     return db.scalar(stmt) is not None
 
 
-def course_counts(db: Session, tenant_id: int) -> dict[str, int]:
+def course_counts(db: Session) -> dict[str, int]:
     """{category type: number of courses tagged with it}."""
     rows = db.execute(
-        select(Course.category, func.count())
-        .join(TenantCourse, TenantCourse.course_id == Course.id)
-        .where(TenantCourse.tenant_id == tenant_id)
-        .group_by(Course.category)
+        select(Course.category, func.count()).group_by(Course.category)
     )
     return {category: int(n) for category, n in rows}
 

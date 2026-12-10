@@ -5,12 +5,12 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
-from ..models import Course, CourseModule, ScormPackage, Tenant, TenantCourse, Enrollment, LmsScormProgress, LmsUser
+from ..models import Course, CourseModule, ScormPackage, Enrollment, LmsScormProgress, LmsUser
 
 
 def active_module(db: Session, course_id: int, module_id: int) -> CourseModule | None:
     return db.scalars(
-        select(CourseModule).where(CourseModule.id == module_id, CourseModule.course_id == course_id, CourseModule.status == "Active")
+        select(CourseModule).where(CourseModule.id == module_id, CourseModule.course_id == course_id, CourseModule.is_active.is_(True))
     ).first()
 
 
@@ -18,46 +18,42 @@ def scorm_package(db: Session, package_id: str) -> ScormPackage | None:
     return db.get(ScormPackage, package_id)
 
 
-def grant_row(db: Session, *, course_id: int, user_id: int, tenant_id: int, epoch: int, enrollment_id: int, package_id: str):
+def grant_row(db: Session, *, course_id: int, user_id: int, epoch: int, enrollment_id: int, package_id: str):
     """(LmsUser, Enrollment, Course, ScormPackage) when the launch grant still holds: user active with the same token
-    epoch, tenant Active, enrolment active for this course, course assigned + Active, package belongs to the course."""
+    epoch, enrolment active for this course, course Active, package belongs to the course."""
     module_of_package = exists().where(
-        CourseModule.course_id == Course.id, CourseModule.status == "Active", CourseModule.scorm_package_id == ScormPackage.id
+        CourseModule.course_id == Course.id, CourseModule.is_active.is_(True), CourseModule.scorm_package_id == ScormPackage.id
     )
     return db.execute(
         select(LmsUser, Enrollment, Course, ScormPackage)
         .select_from(LmsUser)
-        .join(Tenant, Tenant.id == LmsUser.tenant_id)
-        .join(Enrollment, (Enrollment.tenant_id == LmsUser.tenant_id) & (Enrollment.user_id == LmsUser.id))
-        .join(TenantCourse, (TenantCourse.tenant_id == Enrollment.tenant_id) & (TenantCourse.course_id == Enrollment.course_id))
+        .join(Enrollment, Enrollment.user_id == LmsUser.id)
         .join(Course, Course.id == Enrollment.course_id)
         .join(ScormPackage, ScormPackage.id == package_id)
         .where(
-            LmsUser.id == user_id, LmsUser.tenant_id == tenant_id, LmsUser.is_active.is_(True),
-            LmsUser.token_epoch == epoch, Tenant.status == "Active",
+            LmsUser.id == user_id, LmsUser.is_active.is_(True),
+            LmsUser.token_epoch == epoch,
             Enrollment.id == enrollment_id, Enrollment.course_id == course_id, Enrollment.is_active.is_(True),
-            Course.status == "Active", or_(Course.scorm_package_id == ScormPackage.id, module_of_package),
+            Course.is_active.is_(True), or_(Course.scorm_package_id == ScormPackage.id, module_of_package),
         )
     ).first()
 
 
-def preview_grant_row(db: Session, *, course_id: int, user_id: int, tenant_id: int, epoch: int, package_id: str):
-    """(LmsUser, Course, ScormPackage) when a preview grant still holds: user active with the same token epoch, tenant
-    Active, course assigned to the tenant + Active, package belongs to the course. No enrolment is involved."""
+def preview_grant_row(db: Session, *, course_id: int, user_id: int, epoch: int, package_id: str):
+    """(LmsUser, Course, ScormPackage) when a preview grant still holds: user active with the same token epoch, course
+    Active, package belongs to the course. No enrolment is involved."""
     module_of_package = exists().where(
-        CourseModule.course_id == Course.id, CourseModule.status == "Active", CourseModule.scorm_package_id == ScormPackage.id
+        CourseModule.course_id == Course.id, CourseModule.is_active.is_(True), CourseModule.scorm_package_id == ScormPackage.id
     )
     return db.execute(
         select(LmsUser, Course, ScormPackage)
         .select_from(LmsUser)
-        .join(Tenant, Tenant.id == LmsUser.tenant_id)
-        .join(TenantCourse, (TenantCourse.tenant_id == LmsUser.tenant_id) & (TenantCourse.course_id == course_id))
         .join(Course, Course.id == course_id)
         .join(ScormPackage, ScormPackage.id == package_id)
         .where(
-            LmsUser.id == user_id, LmsUser.tenant_id == tenant_id, LmsUser.is_active.is_(True),
-            LmsUser.token_epoch == epoch, Tenant.status == "Active",
-            Course.status == "Active", or_(Course.scorm_package_id == ScormPackage.id, module_of_package),
+            LmsUser.id == user_id, LmsUser.is_active.is_(True),
+            LmsUser.token_epoch == epoch,
+            Course.is_active.is_(True), or_(Course.scorm_package_id == ScormPackage.id, module_of_package),
         )
     ).first()
 
@@ -67,7 +63,7 @@ def module_package_ids(db: Session, course_id: int) -> list[str]:
     return list(
         db.scalars(
             select(CourseModule.scorm_package_id).where(
-                CourseModule.course_id == course_id, CourseModule.status == "Active", CourseModule.scorm_package_id.is_not(None)
+                CourseModule.course_id == course_id, CourseModule.is_active.is_(True), CourseModule.scorm_package_id.is_not(None)
             ).order_by(CourseModule.order, CourseModule.id)
         )
     )
@@ -134,7 +130,3 @@ def progress_rows_by_package(db: Session, enrollment_id: int, package_ids: list[
         out[r.package_id].append(r)
     return out
 
-
-def tenant_domain(db: Session, tenant_id: int) -> str | None:
-    """The domain (`host[:port]`) the tenant's LMS is served from, if it has one."""
-    return db.scalar(select(Tenant.domain).where(Tenant.id == tenant_id))

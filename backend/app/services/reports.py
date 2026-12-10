@@ -1,4 +1,4 @@
-"""Report use-case rules on top of repositories/reports.py (which owns every query and filters it by tenant before any
+"""Report use-case rules on top of repositories/reports.py (which owns every query and filters it before any
 aggregation): shaping rows into report dictionaries and the rate / average maths.
 
 Definitions (as in the Flask LMS): participant = active user with at least one completed enrolment; group report
@@ -62,9 +62,9 @@ def status_label(status: str, attempts: int) -> str:
 
 
 def completion_report(
-    db: Session, tenant_id: int, rng: DateRange, *, offset: int | None, limit: int | None, **filters
+    db: Session, rng: DateRange, *, offset: int | None, limit: int | None, **filters
 ) -> tuple[list[dict], int, dict]:
-    rows = repo.completion_rows(db, tenant_id, rng, offset=offset, limit=limit, **filters)
+    rows = repo.completion_rows(db, rng, offset=offset, limit=limit, **filters)
     items = []
     for r in rows:
         status = r.status.value
@@ -85,7 +85,7 @@ def completion_report(
                 "certificateId": r.certificate_id, "certificateNumber": r.certificate_number,
             }
         )
-    c = repo.completion_counts(db, tenant_id, rng, utcnow().date(), **filters)
+    c = repo.completion_counts(db, rng, utcnow().date(), **filters)
     summary = {
         "total": c["total"], "completed": c["completed"], "inProgress": c["in_progress"], "enrolled": c["enrolled"],
         "completionRate": round(c["completed"] / c["total"] * 100, 2) if c["total"] else 0,
@@ -94,8 +94,8 @@ def completion_report(
     return items, c["total"], summary
 
 
-def completion_filter_options(db: Session, tenant_id: int) -> dict:
-    o = repo.completion_filter_options(db, tenant_id)
+def completion_filter_options(db: Session) -> dict:
+    o = repo.completion_filter_options(db)
     course_locations: dict[int, set[str]] = {}
     for course_id, location in o["enrolled"]:
         course_locations.setdefault(course_id, set()).add(location)
@@ -108,11 +108,11 @@ def completion_filter_options(db: Session, tenant_id: int) -> dict:
 
 
 # ------------------------------------------------------------------------------------- group / category
-def group_training_report(db: Session, tenant_id: int, rng: DateRange) -> tuple[list[dict], dict]:
+def group_training_report(db: Session, rng: DateRange) -> tuple[list[dict], dict]:
     """One row per location (every location with active employees, plus any with enrolments) and a TOTAL row that is
     the column sums."""
-    employees = repo.employees_by_location(db, tenant_id)
-    agg = {r.grp: r for r in repo.participation_by_location(db, tenant_id, rng)}
+    employees = repo.employees_by_location(db)
+    agg = {r.grp: r for r in repo.participation_by_location(db, rng)}
     rows = []
     for name in sorted(set(employees) | set(agg)):
         a = agg.get(name)
@@ -133,9 +133,9 @@ def group_training_report(db: Session, tenant_id: int, rng: DateRange) -> tuple[
     return rows, totals
 
 
-def category_report(db: Session, tenant_id: int, rng: DateRange) -> tuple[list[dict], dict]:
+def category_report(db: Session, rng: DateRange) -> tuple[list[dict], dict]:
     rows = []
-    for a in sorted(repo.participation_by_category(db, tenant_id, rng), key=lambda r: r.grp):
+    for a in sorted(repo.participation_by_category(db, rng), key=lambda r: r.grp):
         hours = round(float(a.hours), 1)
         rows.append(
             {
@@ -156,9 +156,9 @@ def category_report(db: Session, tenant_id: int, rng: DateRange) -> tuple[list[d
 
 # ------------------------------------------------------------------------------- participation drill-down
 def participation_report(
-    db: Session, tenant_id: int, dim: str, key: str | None, view: str, rng: DateRange, *, offset: int, limit: int
+    db: Session, dim: str, key: str | None, view: str, rng: DateRange, *, offset: int, limit: int
 ) -> dict:
-    rows, total = repo.participation_detail(db, tenant_id, dim, key, view, rng, offset=offset, limit=limit)
+    rows, total = repo.participation_detail(db, dim, key, view, rng, offset=offset, limit=limit)
     today = utcnow().date()
     items = [
         {
@@ -170,8 +170,8 @@ def participation_report(
         for r in rows
     ]
     return {
-        "items": items, "total": total, "keys": repo.participation_keys(db, tenant_id, dim),
-        "pendingEmployees": repo.participation_pending_employees(db, tenant_id, dim, key, rng),
+        "items": items, "total": total, "keys": repo.participation_keys(db, dim),
+        "pendingEmployees": repo.participation_pending_employees(db, dim, key, rng),
     }
 
 
@@ -186,17 +186,17 @@ def _empty_feedback(courses: list[dict]) -> dict:
     }
 
 
-def feedback_report(db: Session, tenant_id: int, rng: DateRange, course_id: int | None) -> dict:
+def feedback_report(db: Session, rng: DateRange, course_id: int | None) -> dict:
     """Ratings of ONE course (the first course with feedback when `course_id` is not given), as the source report."""
-    courses = [{"id": cid, "name": name, "responses": n} for cid, name, n in repo.feedback_courses(db, tenant_id, rng)]
+    courses = [{"id": cid, "name": name, "responses": n} for cid, name, n in repo.feedback_courses(db, rng)]
     if not courses:
         return _empty_feedback(courses)
     chosen = next((c for c in courses if c["id"] == course_id), None) if course_id is not None else None
     if chosen is None and course_id is not None:
         chosen = {"id": course_id, "name": "", "responses": 0}  # a course without feedback: an empty report for it
     chosen = chosen or courses[0]
-    rows = repo.feedback_rows(db, tenant_id, rng, chosen["id"])
-    completed = repo.completed_enrollment_count(db, tenant_id, chosen["id"])
+    rows = repo.feedback_rows(db, rng, chosen["id"])
+    completed = repo.completed_enrollment_count(db, chosen["id"])
 
     def rating(ratings: dict | None, key: str) -> int | None:
         v = (ratings or {}).get(key)
@@ -236,12 +236,12 @@ def feedback_report(db: Session, tenant_id: int, rng: DateRange, course_id: int 
 
 
 # ------------------------------------------------------------------------------------------ score report
-def score_report(db: Session, tenant_id: int, enrollment_id: int) -> dict | None:
-    """The final-assessment attempts of an enrolment with every question reviewed (None: not the tenant's enrolment)."""
-    head = repo.score_report_header(db, tenant_id, enrollment_id)
+def score_report(db: Session, enrollment_id: int) -> dict | None:
+    """The final-assessment attempts of an enrolment with every question reviewed (None: no such enrolment)."""
+    head = repo.score_report_header(db, enrollment_id)
     if head is None:
         return None
-    attempts = repo.final_attempts(db, tenant_id, enrollment_id)
+    attempts = repo.final_attempts(db, enrollment_id)
     questions = repo.questions_by_id(db, sorted({int(q) for a in attempts for q in (a.question_ids or [])}))
     out = []
     for a in attempts:

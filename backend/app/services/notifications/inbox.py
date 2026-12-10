@@ -27,20 +27,20 @@ def item_out(n: UserNotification) -> InboxItemOut:
 
 
 def _own(ctx: AuthContext, notification_id: int) -> UserNotification:
-    row = repo.own_notification(ctx.db, ctx.tenant_id, ctx.user_id, notification_id)
+    row = repo.own_notification(ctx.db, ctx.user_id, notification_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
     return row
 
 
 def _unread(ctx: AuthContext) -> int:
-    return repo.unread_count(ctx.db, ctx.tenant_id, ctx.user_id)
+    return repo.unread_count(ctx.db, ctx.user_id)
 
 
 def page(ctx: AuthContext, *, read_filter: ReadFilter, event_type: str | None, p: PageParams) -> InboxPageOut:
     is_read = {"all": None, "unread": False, "read": True}[read_filter]
     rows, total = repo.inbox_page(
-        ctx.db, ctx.tenant_id, ctx.user_id, is_read=is_read, event_type=event_type, limit=p.page_size, offset=p.offset
+        ctx.db, ctx.user_id, is_read=is_read, event_type=event_type, limit=p.page_size, offset=p.offset
     )
     return InboxPageOut(
         items=[item_out(n) for n in rows], total=total, page=p.page, page_size=p.page_size, unread_count=_unread(ctx)
@@ -54,13 +54,13 @@ def unread_count(ctx: AuthContext) -> UnreadCountOut:
 def set_read(ctx: AuthContext, notification_id: int, is_read: bool) -> InboxItemOut:
     row = _own(ctx, notification_id)
     if row.is_read != is_read:
-        row.is_read, row.read_at, row.updated_by = is_read, utcnow() if is_read else None, ctx.user_id
+        row.is_read, row.read_at, row.modified_by = is_read, utcnow() if is_read else None, ctx.user_id
         ctx.db.commit()
     return item_out(row)
 
 
 def read_all(ctx: AuthContext) -> UpdatedCountOut:
-    updated = repo.mark_all_read(ctx.db, ctx.tenant_id, ctx.user_id, now=utcnow())
+    updated = repo.mark_all_read(ctx.db, ctx.user_id, now=utcnow())
     ctx.db.commit()
     return UpdatedCountOut(updated=updated, unread_count=_unread(ctx))
 
@@ -68,5 +68,5 @@ def read_all(ctx: AuthContext) -> UpdatedCountOut:
 def dismiss(ctx: AuthContext, notification_id: int) -> None:
     """Removes it from the inbox (the history keeps it)."""
     row = _own(ctx, notification_id)
-    row.is_active, row.updated_by = False, ctx.user_id
+    row.is_active, row.modified_by = False, ctx.user_id
     ctx.db.commit()

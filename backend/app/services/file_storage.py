@@ -1,6 +1,6 @@
 """Where LMS files live on disk, and the one rule that keeps every path inside its root.
 
-Two roots: the extracted SCORM packages (`lms_content_path / <package id>`) and General Policy Documents
+Two roots: the extracted SCORM packages (`scorm_path / <package id>`) and General Policy Documents
 (`lms_hr_policy_path`). A relative path that is absolute, contains a NUL or a backslash, or resolves outside the
 root (`../`, encoded traversal, symlinks) is refused: callers get `None`, never a path, never a reason.
 """
@@ -22,7 +22,7 @@ def _confined(root: Path, rel: str) -> Path | None:
 
 def package_file_path(package_id: str, rel: str) -> Path | None:
     """An existing file inside the package folder, or None (missing, a directory, or outside the folder)."""
-    root = (get_settings().lms_content_path / package_id).resolve()
+    root = (get_settings().scorm_path / package_id).resolve()
     target = _confined(root, rel)
     return target if target is not None and target.is_file() else None
 

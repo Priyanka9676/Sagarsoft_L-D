@@ -1,4 +1,4 @@
-"""lms.notification_templates / notification_log / user_notifications queries. Every function filters on the tenant."""
+"""notification_templates / notification_log / user_notifications queries."""
 from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
@@ -14,32 +14,27 @@ from ..schemas.notifications import LogFilter
 
 
 # ------------------------------------------------------------------------------------------------ templates
-def _visible(tenant_id: int):
-    return (NotificationTemplate.tenant_id == tenant_id) | NotificationTemplate.tenant_id.is_(None)
+def all_templates(db: Session) -> list[NotificationTemplate]:
+    """The default rows and the saved (overriding) ones."""
+    return list(db.scalars(select(NotificationTemplate)))
 
 
-def visible_templates(db: Session, tenant_id: int) -> list[NotificationTemplate]:
-    """Default rows (tenant_id IS NULL) and the tenant's own overrides."""
-    return list(db.scalars(select(NotificationTemplate).where(_visible(tenant_id))))
-
-
-def tenant_override(db: Session, tenant_id: int, template_key: str) -> NotificationTemplate | None:
+def saved_template(db: Session, template_key: str) -> NotificationTemplate | None:
+    """The row saved from the Admin Panel for a type (is_default false), if any."""
     return db.scalars(
         select(NotificationTemplate).where(
-            NotificationTemplate.tenant_id == tenant_id, NotificationTemplate.template_key == template_key
+            NotificationTemplate.template_key == template_key, NotificationTemplate.is_default.is_(False)
         )
     ).first()
 
 
-def template_rows(db: Session, tenant_id: int, template_key: str) -> list[NotificationTemplate]:
-    """The tenant's override and/or the default row (tenant_id IS NULL) of one template key."""
-    return list(
-        db.scalars(select(NotificationTemplate).where(NotificationTemplate.template_key == template_key, _visible(tenant_id)))
-    )
+def template_rows(db: Session, template_key: str) -> list[NotificationTemplate]:
+    """The saved row and/or the default row of one template key."""
+    return list(db.scalars(select(NotificationTemplate).where(NotificationTemplate.template_key == template_key)))
 
 
 def default_template_keys(db: Session) -> set[str]:
-    return set(db.scalars(select(NotificationTemplate.template_key).where(NotificationTemplate.tenant_id.is_(None))))
+    return set(db.scalars(select(NotificationTemplate.template_key).where(NotificationTemplate.is_default.is_(True))))
 
 
 def add_template(db: Session, template: NotificationTemplate) -> None:
@@ -51,14 +46,14 @@ def delete_template(db: Session, template: NotificationTemplate) -> None:
 
 
 # ------------------------------------------------------------------------------------------------ history
-def _log_query(tenant_id: int, f: LogFilter, *columns):
+def _log_query(f: LogFilter, *columns):
     """The history rows with the recipient's name and, for in-app rows, when they were read."""
     stmt = (
         select(*columns)
         .select_from(NotificationLog)
-        .outerjoin(LmsUser, (LmsUser.tenant_id == NotificationLog.tenant_id) & (LmsUser.id == NotificationLog.recipient_user_id))
+        .outerjoin(LmsUser, LmsUser.id == NotificationLog.recipient_user_id)
         .outerjoin(UserNotification, UserNotification.id == NotificationLog.notification_id)
-        .where(NotificationLog.tenant_id == tenant_id, NotificationLog.is_active.is_(True))
+        .where(NotificationLog.is_active.is_(True))
     )
     if f.event_type:
         stmt = stmt.where(NotificationLog.event_type == f.event_type)
@@ -81,31 +76,31 @@ def _log_query(tenant_id: int, f: LogFilter, *columns):
 _LOG_COLUMNS = (NotificationLog, LmsUser.name, UserNotification.read_at)
 
 
-def search_logs(db: Session, tenant_id: int, f: LogFilter, *, limit: int, offset: int):
+def search_logs(db: Session, f: LogFilter, *, limit: int, offset: int):
     """(rows of (log, recipient name, read_at), total)."""
-    stmt = _log_query(tenant_id, f, *_LOG_COLUMNS)
+    stmt = _log_query(f, *_LOG_COLUMNS)
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     rows = db.execute(stmt.order_by(NotificationLog.sent_at.desc(), NotificationLog.id.desc()).limit(limit).offset(offset)).all()
     return rows, total
 
 
-def logs_for_export(db: Session, tenant_id: int, f: LogFilter, *, limit: int):
-    stmt = _log_query(tenant_id, f, *_LOG_COLUMNS)
+def logs_for_export(db: Session, f: LogFilter, *, limit: int):
+    stmt = _log_query(f, *_LOG_COLUMNS)
     return db.execute(stmt.order_by(NotificationLog.sent_at.desc(), NotificationLog.id.desc()).limit(limit)).all()
 
 
-def log_counts(db: Session, tenant_id: int, f: LogFilter) -> list[tuple[str, str, int, int]]:
+def log_counts(db: Session, f: LogFilter) -> list[tuple[str, str, int, int]]:
     """(channel, status, rows, rows read) of the filtered history, in one query."""
     read = func.count(UserNotification.read_at)  # read_at is set exactly while an inbox row is read
-    stmt = _log_query(tenant_id, f, NotificationLog.channel, NotificationLog.status, func.count(), read)
+    stmt = _log_query(f, NotificationLog.channel, NotificationLog.status, func.count(), read)
     stmt = stmt.group_by(NotificationLog.channel, NotificationLog.status)
     return [(str(c), str(s), int(n), int(r or 0)) for c, s, n, r in db.execute(stmt)]
 
 
-def tenant_log(db: Session, tenant_id: int, log_id: int) -> NotificationLog | None:
+def active_log(db: Session, log_id: int) -> NotificationLog | None:
     return db.scalars(
         select(NotificationLog).where(
-            NotificationLog.tenant_id == tenant_id, NotificationLog.id == log_id, NotificationLog.is_active.is_(True)
+            NotificationLog.id == log_id, NotificationLog.is_active.is_(True)
         )
     ).first()
 
@@ -114,13 +109,13 @@ def add_all(db: Session, rows: Iterable) -> None:
     db.add_all(list(rows))
 
 
-def existing_dedupe(db: Session, tenant_id: int, keys: set[str]) -> set[tuple[int, str, str]]:
+def existing_dedupe(db: Session, keys: set[str]) -> set[tuple[int, str, str]]:
     """(recipient, channel, dedupe key) already in the history among `keys`."""
     if not keys:
         return set()
     rows = db.execute(
         select(NotificationLog.recipient_user_id, NotificationLog.channel, NotificationLog.dedupe_key).where(
-            NotificationLog.tenant_id == tenant_id, NotificationLog.dedupe_key.in_(sorted(keys))
+            NotificationLog.dedupe_key.in_(sorted(keys))
         )
     )
     return {(int(r), str(c), k) for r, c, k in rows}
@@ -185,16 +180,16 @@ def give_up_stale(db: Session, cutoff: datetime, max_attempts: int, now: datetim
 
 
 # ------------------------------------------------------------------------------------------------ inbox
-def _inbox(tenant_id: int, user_id: int):
+def _inbox(user_id: int):
     return (
-        UserNotification.tenant_id == tenant_id, UserNotification.user_id == user_id, UserNotification.is_active.is_(True),
+        UserNotification.user_id == user_id, UserNotification.is_active.is_(True),
     )
 
 
 def inbox_page(
-    db: Session, tenant_id: int, user_id: int, *, is_read: bool | None, event_type: str | None, limit: int, offset: int,
+    db: Session, user_id: int, *, is_read: bool | None, event_type: str | None, limit: int, offset: int,
 ) -> tuple[list[UserNotification], int]:
-    stmt = select(UserNotification).where(*_inbox(tenant_id, user_id))
+    stmt = select(UserNotification).where(*_inbox(user_id))
     if is_read is not None:
         stmt = stmt.where(UserNotification.is_read.is_(is_read))
     if event_type:
@@ -204,35 +199,35 @@ def inbox_page(
     return list(rows), total
 
 
-def unread_count(db: Session, tenant_id: int, user_id: int) -> int:
+def unread_count(db: Session, user_id: int) -> int:
     return db.scalar(
-        select(func.count()).select_from(UserNotification).where(*_inbox(tenant_id, user_id), UserNotification.is_read.is_(False))
+        select(func.count()).select_from(UserNotification).where(*_inbox(user_id), UserNotification.is_read.is_(False))
     ) or 0
 
 
-def own_notification(db: Session, tenant_id: int, user_id: int, notification_id: int) -> UserNotification | None:
-    return db.scalars(select(UserNotification).where(*_inbox(tenant_id, user_id), UserNotification.id == notification_id)).first()
+def own_notification(db: Session, user_id: int, notification_id: int) -> UserNotification | None:
+    return db.scalars(select(UserNotification).where(*_inbox(user_id), UserNotification.id == notification_id)).first()
 
 
-def mark_all_read(db: Session, tenant_id: int, user_id: int, *, now: datetime) -> int:
+def mark_all_read(db: Session, user_id: int, *, now: datetime) -> int:
     """Marks every unread notification of the user read. Returns how many changed."""
     return db.execute(
         update(UserNotification)
-        .where(*_inbox(tenant_id, user_id), UserNotification.is_read.is_(False))
-        .values(is_read=True, read_at=now, modified_at=now, updated_by=user_id)
+        .where(*_inbox(user_id), UserNotification.is_read.is_(False))
+        .values(is_read=True, read_at=now, modified_at=now, modified_by=user_id)
         .execution_options(synchronize_session=False)
     ).rowcount or 0
 
 
-def withdraw_entity(db: Session, tenant_id: int, entity_type: str, entity_id: str, now: datetime, actor_id: int) -> int:
+def withdraw_entity(db: Session, entity_type: str, entity_id: str, now: datetime, actor_id: int) -> int:
     """Removes every inbox notification about one entity (e.g. a withdrawn announcement). Returns how many."""
     return db.execute(
         update(UserNotification)
         .where(
-            UserNotification.tenant_id == tenant_id, UserNotification.entity_type == entity_type,
+            UserNotification.entity_type == entity_type,
             UserNotification.entity_id == entity_id, UserNotification.is_active.is_(True),
         )
-        .values(is_active=False, modified_at=now, updated_by=actor_id)
+        .values(is_active=False, modified_at=now, modified_by=actor_id)
         .execution_options(synchronize_session=False)
     ).rowcount or 0
 

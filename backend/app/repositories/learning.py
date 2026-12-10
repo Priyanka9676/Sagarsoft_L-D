@@ -11,7 +11,7 @@ from ..models import (
 from ..core.utils import utcnow
 
 
-def my_learning_rows(db: Session, tenant_id: int, user_id: int):
+def my_learning_rows(db: Session, user_id: int):
     feedback_done = exists().where(CourseFeedback.enrollment_id == Enrollment.id).correlate(Enrollment)
     return db.execute(
         select(
@@ -22,18 +22,18 @@ def my_learning_rows(db: Session, tenant_id: int, user_id: int):
         .join(Course, Course.id == Enrollment.course_id)
         .outerjoin(
             Batch,
-            (Batch.tenant_id == Enrollment.tenant_id) & (Batch.batch_id == Enrollment.batch_id) & (Batch.user_id == Enrollment.user_id),
+            (Batch.batch_id == Enrollment.batch_id) & (Batch.user_id == Enrollment.user_id),
         )
         .outerjoin(LmsCertificate, (LmsCertificate.enrollment_id == Enrollment.id) & (LmsCertificate.is_active.is_(True)))
-        .where(Enrollment.tenant_id == tenant_id, Enrollment.user_id == user_id, Enrollment.is_active.is_(True))
+        .where(Enrollment.user_id == user_id, Enrollment.is_active.is_(True))
         .order_by(Enrollment.id.desc())
     ).all()
 
 
-def tenant_certificate(db: Session, tenant_id: int, certificate_id: int) -> LmsCertificate | None:
+def active_certificate(db: Session, certificate_id: int) -> LmsCertificate | None:
     return db.scalars(
         select(LmsCertificate).where(
-            LmsCertificate.id == certificate_id, LmsCertificate.tenant_id == tenant_id, LmsCertificate.is_active.is_(True)
+            LmsCertificate.id == certificate_id, LmsCertificate.is_active.is_(True)
         )
     ).first()
 
@@ -52,10 +52,10 @@ def add_feedback(db: Session, feedback: CourseFeedback) -> None:
     db.add(feedback)
 
 
-def lock_own_enrollment(db: Session, tenant_id: int, user_id: int, enrollment_id: int) -> Enrollment:
+def lock_own_enrollment(db: Session, user_id: int, enrollment_id: int) -> Enrollment:
     return db.scalars(
         select(Enrollment)
-        .where(Enrollment.id == enrollment_id, Enrollment.tenant_id == tenant_id, Enrollment.user_id == user_id)
+        .where(Enrollment.id == enrollment_id, Enrollment.user_id == user_id)
         .with_for_update()
         .execution_options(populate_existing=True)
     ).one()
@@ -65,7 +65,7 @@ def lock_own_enrollment(db: Session, tenant_id: int, user_id: int, enrollment_id
 def course_active_modules(db: Session, course_id: int) -> list[CourseModule]:
     return list(
         db.scalars(
-            select(CourseModule).where(CourseModule.course_id == course_id, CourseModule.status == "Active")
+            select(CourseModule).where(CourseModule.course_id == course_id, CourseModule.is_active.is_(True))
             .order_by(CourseModule.order, CourseModule.id)
         )
     )
@@ -74,7 +74,7 @@ def course_active_modules(db: Session, course_id: int) -> list[CourseModule]:
 def course_module(db: Session, course_id: int, module_id: int) -> CourseModule | None:
     """The module, only if it is an Active module of this course."""
     return db.scalars(
-        select(CourseModule).where(CourseModule.id == module_id, CourseModule.course_id == course_id, CourseModule.status == "Active")
+        select(CourseModule).where(CourseModule.id == module_id, CourseModule.course_id == course_id, CourseModule.is_active.is_(True))
     ).first()
 
 
@@ -101,8 +101,8 @@ def upsert_module_progress(db: Session, enrollment: Enrollment, module_id: int, 
     db.execute(
         pg_insert(ModuleProgress.__table__)
         .values(
-            tenant_id=enrollment.tenant_id, enrollment_id=enrollment.id, module_id=module_id, is_active=True,
-            created_at=now, modified_at=now, created_by=actor_id, updated_by=actor_id,
+            enrollment_id=enrollment.id, module_id=module_id, is_active=True,
+            created_at=now, modified_at=now, created_by=actor_id, modified_by=actor_id,
         )
         .on_conflict_do_nothing(index_elements=["enrollment_id", "module_id"])
     )

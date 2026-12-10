@@ -1,8 +1,8 @@
 """Notification configuration for administrators (`notification_template.manage`): every type's texts, its channels,
 recipient groups and reminder intervals; preview; a test send to oneself; reset to the defaults.
 
-A change is saved on the tenant's own row of the type (created from the row in effect on the first change), so the default
-row stays untouched and a reset simply deletes the tenant's row.
+A change is saved on the type's own row (is_default false) (created from the row in effect on the first change), so the default
+row stays untouched and a reset simply deletes that row.
 """
 from __future__ import annotations
 
@@ -52,25 +52,25 @@ def type_out(cfg: TypeConfig) -> NotificationTypeOut:
 # --------------------------------------------------------------------------------------------- types
 def get_config(ctx: AuthContext) -> NotificationConfigOut:
     return NotificationConfigOut(
-        types=[type_out(c) for c in config.resolve_all(ctx.db, ctx.tenant_id).values()],
+        types=[type_out(c) for c in config.resolve_all(ctx.db).values()],
         recipient_groups=[RecipientGroupOut(code=g.group, name=g.name, description=g.description) for g in catalog.GROUPS.values()],
         email_notifications=get_settings().lms_email_notifications, email_configured=mailer.configured(), max_reminders=catalog.MAX_REMINDERS, max_reminder_days=catalog.MAX_REMINDER_DAYS,
     )
 
 
 def _own_row(ctx: AuthContext, cfg: TypeConfig) -> NotificationTemplate:
-    """The tenant's row of the type, created from the row in effect (or the built-in defaults) when there is none."""
-    row = repo.tenant_override(ctx.db, ctx.tenant_id, cfg.event.value)
+    """The type's own row, created from the row in effect (or the built-in defaults) when there is none."""
+    row = repo.saved_template(ctx.db, cfg.event.value)
     if row is not None:
         return row
     src, s = cfg.row, cfg.spec
     row = NotificationTemplate(
-        tenant_id=ctx.tenant_id, template_key=s.event.value, name=s.name,
+        template_key=s.event.value, name=s.name,
         subject=src.subject if src else s.subject, body_html=src.body_html if src else s.body_html,
         inapp_title=src.inapp_title if src else None, inapp_body=src.inapp_body if src else None,
         email_enabled=src.email_enabled if src else None, inapp_enabled=src.inapp_enabled if src else None,
         recipient_groups=src.recipient_groups if src else None, reminder_days=src.reminder_days if src else None,
-        is_active=src.is_active if src else True, created_by=ctx.user_id, updated_by=ctx.user_id,
+        is_active=src.is_active if src else True, created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     repo.add_template(ctx.db, row)
     return row
@@ -96,7 +96,7 @@ def _check_delivery(cfg: TypeConfig, data: dict) -> None:
 def update_type(ctx: AuthContext, request: Request, event: NotificationEvent, body: NotificationTypeIn) -> NotificationTypeOut:
     """Partial: only the fields sent (and not null) change."""
     data = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
-    cfg = config.resolve(ctx.db, ctx.tenant_id, event)
+    cfg = config.resolve(ctx.db, event)
     if not data:
         return type_out(cfg)
     _check_delivery(cfg, data)
@@ -110,10 +110,10 @@ def update_type(ctx: AuthContext, request: Request, event: NotificationEvent, bo
         row.recipient_groups = [g.value for g in cfg.spec.allowed_groups if g in data["recipient_groups"]]
     if "is_enabled" in data:
         row.is_active = data["is_enabled"]
-    row.updated_by = ctx.user_id
+    row.modified_by = ctx.user_id
     ctx.db.flush()
     audit.record(
-        ctx.db, request, action="notification_type_updated", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        ctx.db, request, action="notification_type_updated", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="notification_template", entity_id=row.id,
         details={"type": event.value, "fields": sorted(data)},
     )
@@ -123,19 +123,19 @@ def update_type(ctx: AuthContext, request: Request, event: NotificationEvent, bo
 
 def reset_type(ctx: AuthContext, request: Request, event: NotificationEvent) -> NotificationTypeOut:
     """Back to the defaults: the tenant's row of the type is deleted."""
-    row = repo.tenant_override(ctx.db, ctx.tenant_id, event.value)
+    row = repo.saved_template(ctx.db, event.value)
     if row is not None:
         repo.delete_template(ctx.db, row)
         audit.record(
-            ctx.db, request, action="notification_type_reset", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+            ctx.db, request, action="notification_type_reset", actor_user_id=ctx.user_id,
             actor_role=ctx.role_code, entity_type="notification_template", entity_id=row.id, details={"type": event.value},
         )
         ctx.db.commit()
-    return type_out(config.resolve(ctx.db, ctx.tenant_id, event))
+    return type_out(config.resolve(ctx.db, event))
 
 
 def _sample(ctx: AuthContext) -> dict[str, str]:
-    return {**catalog.SAMPLE, "tenant_name": ctx.tenant_name}
+    return {**catalog.SAMPLE, "tenant_name": ctx.org_name}
 
 
 def _rendered(
@@ -157,11 +157,11 @@ def _rendered(
 
 def preview_type(ctx: AuthContext, event: NotificationEvent, body: NotificationPreviewIn) -> NotificationPreviewOut:
     """The texts sent (else the saved ones) rendered with sample values. Nothing is saved or sent."""
-    cfg = config.resolve(ctx.db, ctx.tenant_id, event)
+    cfg = config.resolve(ctx.db, event)
     sent = body.model_dump(exclude_none=True)
     return _rendered(
         event.value, _sample(ctx), **{f: sent.get(f, getattr(cfg, f)) for f in _TEXT_FIELDS},
-        brand=layout.brand_for(ctx.db, ctx.tenant_id),
+        brand=layout.brand_for(ctx.db),
     )
 
 
@@ -169,16 +169,16 @@ def test_send(ctx: AuthContext, request: Request, event: NotificationEvent) -> T
     """Sends the type's saved texts, with sample values, to the caller: to their inbox, and by e-mail right away (so the
     mail server settings can be checked). Recorded in the history like any notification; the switches do not apply."""
     db = ctx.db
-    cfg = config.resolve(db, ctx.tenant_id, event)
+    cfg = config.resolve(db, event)
     values = {**_sample(ctx), "recipient_name": ctx.user.name, "learner_name": ctx.user.name}
     out = _rendered(event.value, values, **{f: getattr(cfg, f) for f in _TEXT_FIELDS})
     base = dict(
-        tenant_id=ctx.tenant_id, event_type=event.value, template_key=event.value, entity_type="test",
-        recipient_user_id=ctx.user_id, created_by=ctx.user_id, updated_by=ctx.user_id,
+        event_type=event.value, template_key=event.value, entity_type="test",
+        recipient_user_id=ctx.user_id, created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     inbox = UserNotification(
-        tenant_id=ctx.tenant_id, user_id=ctx.user_id, event_type=event.value, title=f"[Test] {out.inapp_title}"[:200],
-        message=out.inapp_body, entity_type="test", created_by=ctx.user_id, updated_by=ctx.user_id,
+        user_id=ctx.user_id, event_type=event.value, title=f"[Test] {out.inapp_title}"[:200],
+        message=out.inapp_body, entity_type="test", created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     repo.add(db, inbox)
     db.flush()
@@ -187,7 +187,7 @@ def test_send(ctx: AuthContext, request: Request, event: NotificationEvent) -> T
         status=NotificationStatus.SENT,
     ))
     audit.record(
-        db, request, action="notification_test_sent", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        db, request, action="notification_test_sent", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="notification_template", details={"type": event.value},
     )
     db.commit()  # before talking to the mail server, which can take a while
@@ -200,7 +200,7 @@ def test_send(ctx: AuthContext, request: Request, event: NotificationEvent) -> T
         email_status = NotificationStatus.SKIPPED_NO_RECIPIENT
     else:
         mail = branded_mail(
-            0, to_addr, subject, out.html, layout.brand_for(db, ctx.tenant_id), title=out.subject,
+            0, to_addr, subject, out.html, layout.brand_for(db), title=out.subject,
             label=type_name(event.value),
         )
         email_status, error = mailer.send_all([mail])[0]

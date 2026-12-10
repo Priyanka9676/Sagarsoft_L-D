@@ -20,7 +20,6 @@ def record(
     request: Request | None,
     *,
     action: str,
-    tenant_id: int | None,
     actor_user_id: int | None = None,
     actor_role: str | None = None,
     entity_type: str | None = None,
@@ -31,7 +30,7 @@ def record(
     repo.add(
         db,
         LmsAuditLog(
-            tenant_id=tenant_id,
+            
             actor_user_id=actor_user_id,
             actor_role=actor_role,
             action=action[:80],

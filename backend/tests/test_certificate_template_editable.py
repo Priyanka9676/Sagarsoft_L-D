@@ -1,5 +1,5 @@
 """Only the active version of a template can be edited (a replaced one is not found), and there is no per-template edit flag;
-a template that is not active (is_active false) is left out of the lists but whatever already points at it keeps working."""
+a template that is not active (is_current false) is left out of the lists but whatever already points at it keeps working."""
 from __future__ import annotations
 
 import uuid
@@ -20,13 +20,12 @@ CID = {i: uuid.UUID(int=i) for i in range(1, 5)}  # each template's certificate_
 
 @pytest.fixture()
 def templates(db, world):
-    """Kanvas: two templates. Acme's own: two templates. All active."""
-    own = {"tenant_id": world.acme, "is_tenant_creation": True}
+    """Four templates, all active."""
     db.add_all([
-        m.CertificateTemplate(id=KANVAS_ONE, certificate_id=CID[KANVAS_ONE], name="Kanvas One", tenant_id=world.acme, is_tenant_creation=True, colors=COLORS, status="Active", signatures=[], signature_details=[]),
-        m.CertificateTemplate(id=KANVAS_TWO, certificate_id=CID[KANVAS_TWO], name="Kanvas Two", tenant_id=world.acme, is_tenant_creation=True, colors=COLORS, status="Active", signatures=[], signature_details=[]),
-        m.CertificateTemplate(id=ACME_ONE, certificate_id=CID[ACME_ONE], name="Acme One", colors=COLORS, status="Active", signatures=[], signature_details=[], **own),
-        m.CertificateTemplate(id=ACME_TWO, certificate_id=CID[ACME_TWO], name="Acme Two", colors=COLORS, status="Active", signatures=[], signature_details=[], **own),
+        m.CertificateTemplate(id=KANVAS_ONE, certificate_id=CID[KANVAS_ONE], name="Kanvas One", colors=COLORS, status="Active", signatures=[], signature_details=[]),
+        m.CertificateTemplate(id=KANVAS_TWO, certificate_id=CID[KANVAS_TWO], name="Kanvas Two", colors=COLORS, status="Active", signatures=[], signature_details=[]),
+        m.CertificateTemplate(id=ACME_ONE, certificate_id=CID[ACME_ONE], name="Acme One", colors=COLORS, status="Active", signatures=[], signature_details=[]),
+        m.CertificateTemplate(id=ACME_TWO, certificate_id=CID[ACME_TWO], name="Acme Two", colors=COLORS, status="Active", signatures=[], signature_details=[]),
     ])
     db.commit()
 
@@ -52,7 +51,7 @@ def test_a_tenant_can_change_its_own_template(learner, world, templates):
 
 def test_a_template_that_is_not_active_is_not_found_when_edited(api, learner, world, templates, db):
     for template_id in (KANVAS_ONE, ACME_ONE):
-        db.get(m.CertificateTemplate, template_id).is_active = False
+        db.get(m.CertificateTemplate, template_id).is_current = False
     db.commit()
     assert api(world.admin_id).put(f"/lms/certificate-templates/{CID[KANVAS_ONE]}", json={"layout": "sidebar"}).status_code == 404
     with pytest.raises(HTTPException) as e:
@@ -68,7 +67,7 @@ def test_an_edit_leaves_only_the_new_version_active(api, world, templates, db):
     rows = db.scalars(
         select(m.CertificateTemplate).where(m.CertificateTemplate.certificate_id == CID[KANVAS_TWO]).order_by(m.CertificateTemplate.version)
     ).all()
-    assert [(t.version, t.is_active) for t in rows] == [(1, False), (2, False), (3, True)]
+    assert [(t.version, t.is_current) for t in rows] == [(1, False), (2, False), (3, True)]
 
 
 def test_a_view_only_flag_sent_in_the_body_is_ignored(api, world, templates, db):
@@ -84,10 +83,10 @@ def test_a_template_can_still_be_picked_for_a_course(learner, world, templates, 
     assert course.certificate_id == CID[ACME_ONE]
 
 
-# ------------------------------------------------------------------ is_active
+# ------------------------------------------------------------------ is_current (a replaced version)
 def test_a_template_that_is_not_active_is_left_out_of_the_lists(api, learner, world, templates, db):
     for template_id in (KANVAS_TWO, ACME_TWO):
-        db.get(m.CertificateTemplate, template_id).is_active = False
+        db.get(m.CertificateTemplate, template_id).is_current = False
     db.commit()
     assert "Kanvas Two" not in [t["name"] for t in api(world.admin_id).get("/lms/certificate-templates").json()]
     ctx = learner(world.learner_a)

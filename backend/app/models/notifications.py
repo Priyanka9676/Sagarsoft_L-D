@@ -9,43 +9,29 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import (
-    BigInteger, Boolean, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, text,
-)
+from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ..core.config import get_settings
 from ..core.utils import utcnow
 from ..core import enums
-from ..core.database import LmsBase, kfk
-from .identity import _SCHEMA, lfk
-
-_ACTIVE = dict(default=True, server_default=text("true"))
-_K = get_settings().db_schema
+from ..core.database import AuditedBase
 
 
-class NotificationTemplate(LmsBase):
-    """One notification type of a tenant: its e-mail and in-app texts and how it is delivered.
+class NotificationTemplate(AuditedBase):
+    """One notification type: its e-mail and in-app texts and how it is delivered.
 
-    tenant_id NULL = the default row; a tenant row overrides it as a whole. `is_active` is the type's master switch. A NULL
+    is_default true = the built-in default row; the row saved from the Admin Panel (is_default false) overrides it as a
+    whole. `is_active` is the type's master switch. A NULL
     in-app text or delivery column means "the built-in default" (services/notifications/catalog.py), so defaults can
     improve without touching rows an admin never changed."""
     __tablename__ = "notification_templates"
     __table_args__ = (
-        Index(
-            "ux_tpl_tenant", "tenant_id", "template_key", unique=True,
-            postgresql_where=text("tenant_id IS NOT NULL"), sqlite_where=text("tenant_id IS NOT NULL"),
-        ),
-        Index(
-            "ux_tpl_default", "template_key", unique=True,
-            postgresql_where=text("tenant_id IS NULL"), sqlite_where=text("tenant_id IS NULL"),
-        ),
-        _SCHEMA,
+        Index("ux_tpl_key", "template_key", "is_default", unique=True),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    tenant_id: Mapped[int | None] = mapped_column(ForeignKey(kfk("tenants.id")), nullable=True)
+    is_default: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     template_key: Mapped[str] = mapped_column(String(60))  # a NotificationEvent value
     name: Mapped[str] = mapped_column(String(120))
     subject: Mapped[str] = mapped_column(String(300))  # e-mail subject (plain text)
@@ -56,10 +42,9 @@ class NotificationTemplate(LmsBase):
     inapp_enabled: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
     recipient_groups: Mapped[list[str] | None] = mapped_column(JSONB, nullable=True)  # RecipientGroup values
     reminder_days: Mapped[list[int] | None] = mapped_column(JSONB, nullable=True)  # days before the date (reminder types)
-    is_active: Mapped[bool] = mapped_column(Boolean, **_ACTIVE)
 
 
-class NotificationLog(LmsBase):
+class NotificationLog(AuditedBase):
     """The notification history: one row per recipient and channel.
 
     E-mail rows are written as `pending` in the same transaction as the event that caused them and sent after it commits
@@ -68,21 +53,19 @@ class NotificationLog(LmsBase):
     scheduled reminder go out once per recipient and channel however often the scheduler runs."""
     __tablename__ = "notification_log"
     __table_args__ = (
-        Index("ix_notif_tenant_sent", "tenant_id", "sent_at"),
-        Index("ix_notif_recipient", "tenant_id", "recipient_user_id"),
+        Index("ix_notif_sent", "sent_at"),
+        Index("ix_notif_recipient", "recipient_user_id"),
         Index(
-            "ux_notif_dedupe", "tenant_id", "recipient_user_id", "channel", "dedupe_key", unique=True,
+            "ux_notif_dedupe", "recipient_user_id", "channel", "dedupe_key", unique=True,
             postgresql_where=text("dedupe_key IS NOT NULL"), sqlite_where=text("dedupe_key IS NOT NULL"),
         ),
         Index(
             "ix_notif_pending", "status", "modified_at",
             postgresql_where=text("status = 'pending'"), sqlite_where=text("status = 'pending'"),
         ),
-        _SCHEMA,
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    tenant_id: Mapped[int] = mapped_column(ForeignKey(kfk("tenants.id")))
     event_type: Mapped[str | None] = mapped_column(String(60), nullable=True)
     template_key: Mapped[str | None] = mapped_column(String(60), nullable=True)
     channel: Mapped[enums.NotificationChannel] = mapped_column(
@@ -101,27 +84,23 @@ class NotificationLog(LmsBase):
     dedupe_key: Mapped[str | None] = mapped_column(String(160), nullable=True)
     context: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
-    is_active: Mapped[bool] = mapped_column(Boolean, **_ACTIVE)
     sent_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)  # queued, then the moment it was sent
 
 
-class UserNotification(LmsBase):
+class UserNotification(AuditedBase):
     """One in-app notification in a user's inbox. `is_active` false = dismissed by the user (or withdrawn)."""
     __tablename__ = "user_notifications"
     __table_args__ = (
-        ForeignKeyConstraint(["tenant_id", "user_id"], [lfk("users.tenant_id"), lfk("users.id")], ondelete="CASCADE"),
-        Index("ix_unotif_user_time", "tenant_id", "user_id", "created_at"),
+        Index("ix_unotif_user_time", "user_id", "created_at"),
         Index(
-            "ix_unotif_user_unread", "tenant_id", "user_id",
+            "ix_unotif_user_unread", "user_id",
             postgresql_where=text("is_read = false AND is_active = true"), sqlite_where=text("is_read = 0 AND is_active = 1"),
         ),
-        Index("ix_unotif_entity", "tenant_id", "entity_type", "entity_id"),
-        _SCHEMA,
+        Index("ix_unotif_entity", "entity_type", "entity_id"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    tenant_id: Mapped[int] = mapped_column(Integer)
-    user_id: Mapped[int] = mapped_column(BigInteger)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     event_type: Mapped[str] = mapped_column(String(60))
     title: Mapped[str] = mapped_column(String(200))
     message: Mapped[str] = mapped_column(Text)
@@ -130,24 +109,19 @@ class UserNotification(LmsBase):
     entity_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    is_active: Mapped[bool] = mapped_column(Boolean, **_ACTIVE)
 
 
-class CourseAnnouncement(LmsBase):
+class CourseAnnouncement(AuditedBase):
     """An announcement posted to the learners of a course (or of one batch of it). The learners get it as a
     `course_announcement` notification; withdrawing it removes it from their inboxes."""
     __tablename__ = "course_announcements"
     __table_args__ = (
-        ForeignKeyConstraint(["tenant_id", "course_id"], [f"{_K}.tenant_courses.tenant_id", f"{_K}.tenant_courses.course_id"]),
-        Index("ix_announce_course", "tenant_id", "course_id", "created_at"),
-        _SCHEMA,
+        Index("ix_announce_course", "course_id", "created_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    tenant_id: Mapped[int] = mapped_column(Integer)
-    course_id: Mapped[int] = mapped_column(Integer)
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"))
     batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)  # NULL = every batch
     title: Mapped[str] = mapped_column(String(200))
     message: Mapped[str] = mapped_column(Text)
     recipient_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))
-    is_active: Mapped[bool] = mapped_column(Boolean, **_ACTIVE)  # false = withdrawn

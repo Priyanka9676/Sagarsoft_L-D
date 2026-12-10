@@ -1,7 +1,6 @@
-"""Course catalog search: the published courses of a tenant, filtered, sorted and paged in SQL.
+"""Course catalog search: the published courses, filtered, sorted and paged in SQL.
 
-Published and accessible: the course is assigned to the tenant (kan.tenant_courses, which also holds the courses the
-tenant created), Active, and approved. Keywords, bands and grades are JSON lists of strings; they are searched in
+Published and accessible: the course is Active. Keywords, bands and grades are JSON lists of strings; they are searched in
 their JSON text, a value matched with its quotes so a filter for band "B1" does not also match "B10". Every query
 here runs on PostgreSQL and on the tests' SQLite.
 """
@@ -10,10 +9,10 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 
-from sqlalchemy import Text, and_, case, cast, distinct, func, or_, select
+from sqlalchemy import Text, case, cast, distinct, func, or_, select
 from sqlalchemy.orm import Session, lazyload
 
-from ..models import Course, CourseModule, TenantCourse, CourseFeedback, Enrollment
+from ..models import Course, CourseModule, CourseFeedback, Enrollment
 from ..core.enums import OverallRating
 
 # An overall rating as a number, for the average: excellent 5 ... very poor 1.
@@ -50,12 +49,8 @@ class CourseHit:
     my_enrollment_id: int | None
 
 
-def _published(tenant_id: int):
-    return (
-        select(Course)
-        .join(TenantCourse, and_(TenantCourse.course_id == Course.id, TenantCourse.tenant_id == tenant_id))
-        .where(Course.status == "Active", Course.approval_status == "approved")
-    )
+def _published():
+    return select(Course).where(Course.is_active.is_(True))
 
 
 def _json_text(column):
@@ -111,34 +106,34 @@ def _last_if_null(column):
 
 
 def search(
-    db: Session, tenant_id: int, user_id: int, s: CourseSearch, *, limit: int, offset: int
+    db: Session, user_id: int, s: CourseSearch, *, limit: int, offset: int
 ) -> tuple[list[CourseHit], int]:
     """One page of the matching courses, and how many match in all."""
-    base = _filtered(_published(tenant_id), s)
+    base = _filtered(_published(), s)
     total = db.scalar(select(func.count()).select_from(base.with_only_columns(Course.id).subquery())) or 0
 
     score = case(*((CourseFeedback.overall_rating == r, n) for r, n in RATING_SCORES.items()), else_=None)
     ratings = (
         select(CourseFeedback.course_id.label("course_id"), func.avg(score).label("rating"), func.count(CourseFeedback.id).label("n"))
-        .where(CourseFeedback.tenant_id == tenant_id, CourseFeedback.is_active.is_(True))
+        .where(CourseFeedback.is_active.is_(True))
         .group_by(CourseFeedback.course_id)
         .subquery()
     )
     learners = (
         select(Enrollment.course_id.label("course_id"), func.count(distinct(Enrollment.user_id)).label("n"))
-        .where(Enrollment.tenant_id == tenant_id, Enrollment.is_active.is_(True))
+        .where(Enrollment.is_active.is_(True))
         .group_by(Enrollment.course_id)
         .subquery()
     )
     mine = (
         select(Enrollment.course_id.label("course_id"), func.max(Enrollment.id).label("enrollment_id"))
-        .where(Enrollment.tenant_id == tenant_id, Enrollment.user_id == user_id, Enrollment.is_active.is_(True))
+        .where(Enrollment.user_id == user_id, Enrollment.is_active.is_(True))
         .group_by(Enrollment.course_id)
         .subquery()
     )
     module_count = (
         select(func.count(CourseModule.id))
-        .where(CourseModule.course_id == Course.id, CourseModule.status == "Active")
+        .where(CourseModule.course_id == Course.id, CourseModule.is_active.is_(True))
         .correlate(Course)
         .scalar_subquery()
     )
@@ -176,20 +171,17 @@ def search(
     return hits, int(total)
 
 
-def facet_rows(db: Session, tenant_id: int) -> list[tuple]:
-    """(category, level, delivery mode, language, bands, grades, keywords, duration hours) of every published course
-    of the tenant: what the filter choices are built from."""
-    stmt = _published(tenant_id).with_only_columns(
+def facet_rows(db: Session) -> list[tuple]:
+    """(category, level, delivery mode, language, bands, grades, keywords, duration hours) of every published course:
+    what the filter choices are built from."""
+    stmt = _published().with_only_columns(
         Course.category, Course.level, Course.delivery_mode, Course.language, Course.bands, Course.grades,
         Course.keywords, Course.duration_hours,
     )
     return [tuple(r) for r in db.execute(stmt).all()]
 
 
-def tenant_course_tags(db: Session, tenant_id: int) -> list[tuple]:
-    """(language, bands, grades, keywords) of every course of the tenant, any status: the course form's suggestions."""
-    stmt = (
-        select(Course.language, Course.bands, Course.grades, Course.keywords)
-        .join(TenantCourse, and_(TenantCourse.course_id == Course.id, TenantCourse.tenant_id == tenant_id))
-    )
+def course_tags(db: Session) -> list[tuple]:
+    """(language, bands, grades, keywords) of every course, any status: the course form's suggestions."""
+    stmt = select(Course.language, Course.bands, Course.grades, Course.keywords)
     return [tuple(r) for r in db.execute(stmt).all()]

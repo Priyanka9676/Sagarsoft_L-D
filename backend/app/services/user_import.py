@@ -1,4 +1,4 @@
-"""Bulk user upload (user.manage): validates the rows of the filled Excel template, matches them to the tenant's users and
+"""Bulk user upload (user.manage): validates the rows of the filled Excel template, matches them to the existing users and
 creates or updates them. The file is all or nothing: every row problem is collected as a message, and if there is even one
 the whole file is rejected (ExcelValidationException listing every problem) and nothing is saved.
 
@@ -22,7 +22,8 @@ from ..core.exceptions import ExcelValidationException
 from ..repositories import auth_tokens, users as repo
 from ..schemas.admin import UserImportOut
 from ..core.security import AuthContext, hash_password
-from . import audit, pii, user_excel
+from . import audit, user_excel
+from .emails import normalize_email
 from .names import CODE_RULE, EMAIL_MAX, NAME_RULE, PLACE_RULE, is_employee_code, is_person_name, is_place
 
 # Letters, digits and hyphens, as the create-user API allows. No "@": an identifier with one is taken for an email at login.
@@ -32,7 +33,6 @@ _STATUSES = {"active": True, "inactive": False}
 H_NAME, H_CODE, H_EMAIL, H_LOCATION, H_DEPARTMENT, H_DESIGNATION, H_GENDER, H_STATUS = user_excel.HEADERS
 
 MISMATCH = "Employee Code and email do not match the existing employee; they cannot be changed from Excel"
-LIMIT = "The tenant's user limit is exceeded: the file has {count} {noun} over the limit"
 
 Problems = list[tuple[int, str]]  # (Excel row number, message)
 
@@ -82,7 +82,7 @@ def _parse(number: int, cells: tuple, problems: Problems) -> _Row:
         try:
             if len(email) > EMAIL_MAX:
                 raise ValueError
-            normalised = pii.normalize_email(str(_EMAIL.validate_python(email)))
+            normalised = normalize_email(str(_EMAIL.validate_python(email)))
         except ValueError:
             _bad(problems, number, f"{H_EMAIL} is not a valid email address")
     if not (code or email):
@@ -125,12 +125,9 @@ def _repeats(parsed: list[_Row]) -> Problems:
     return found
 
 
-def _rejected(problems: Problems, over_limit: int = 0) -> ExcelValidationException:
-    """The whole file refused: every problem, in row order (a row with several problems appears several times), then one
-    message for the user limit when the file asks for more active users than it allows."""
+def _rejected(problems: Problems) -> ExcelValidationException:
+    """The whole file refused: every problem, in row order (a row with several problems appears several times)."""
     errors = [m for _, m in sorted(problems, key=lambda p: p[0])]
-    if over_limit:
-        errors.append(LIMIT.format(count=over_limit, noun="user" if over_limit == 1 else "users"))
     return ExcelValidationException(errors, "The file has errors, so nothing was imported")
 
 
@@ -139,15 +136,13 @@ class _Lookups:
     """What the rows are matched against, read from the database once."""
     employee: Any  # the Employee role
     admin: Any  # the Admin role, None if there is none
-    by_code: dict  # this tenant's users only: codes and emails are unique per tenant, another tenant may use the same ones
+    by_code: dict  # codes and emails are unique
     by_email: dict
 
 
 @dataclass
 class _Plan:
     """What the file will do, built row by row in memory. Nothing is written until every row has been accepted."""
-    limit: int  # the tenant's user limit, 0 for none
-    active_total: int  # active users now, moved up and down as the rows are decided
     active_admins: int
     problems: Problems
     new_users: list[dict] = field(default_factory=list)
@@ -157,22 +152,11 @@ class _Plan:
     handled: dict[int, int] = field(default_factory=dict)  # existing user id -> the row that already covered them
     default_hash: str | None = None
 
-    over_limit: int = 0  # active users the file asks for beyond the limit; reported once, not per row
-
-    def take_seat(self, number: int) -> bool:
-        """Count one more active user. False when the tenant's limit is already reached; the row is only counted, because
-        the limit is one problem of the whole file, not of any one row."""
-        if self.limit > 0 and self.active_total >= self.limit:
-            self.over_limit += 1
-            return False
-        self.active_total += 1
-        return True
-
 
 def _load(ctx: AuthContext, rows: list[_Row], problems: Problems) -> tuple[_Lookups, _Plan]:
     """The lookups: a fixed number of queries, whatever the number of rows."""
-    db, tenant_id = ctx.db, ctx.tenant_id
-    repo.lock_tenant_users(db, tenant_id)
+    db = ctx.db
+    repo.lock_users(db)
     roles = repo.roles_by_codes(db, [RoleCode.EMPLOYEE.value, ADMIN])
     employee, admin = roles.get(RoleCode.EMPLOYEE.value), roles.get(ADMIN)
     if employee is None:
@@ -180,20 +164,18 @@ def _load(ctx: AuthContext, rows: list[_Row], problems: Problems) -> tuple[_Look
     emails = {r.email for r in rows if r.email}
     look = _Lookups(
         employee, admin,
-        by_code={u.employee_code: u for u in repo.users_by_employee_codes(db, tenant_id, {r.code for r in rows if r.code})},
-        by_email={u.email: u for u in repo.users_by_emails(db, tenant_id, emails)},
+        by_code={u.employee_code: u for u in repo.users_by_employee_codes(db, {r.code for r in rows if r.code})},
+        by_email={u.email: u for u in repo.users_by_emails(db, emails)},
     )
     plan = _Plan(
-        limit=repo.tenant_user_limit(db, tenant_id),
-        active_total=repo.count_active_users(db, tenant_id),
-        active_admins=repo.count_active_with_role(db, tenant_id, admin.id) if admin else 0,
+        active_admins=repo.count_active_with_role(db, admin.id) if admin else 0,
         problems=problems,
     )
     return look, plan
 
 
 def _match(r: _Row, look: _Lookups, problems: Problems) -> tuple[bool, Any]:
-    """(can the row go on, the existing user of this tenant it refers to or None for a new employee). A code and email
+    """(can the row go on, the existing user it refers to or None for a new employee). A code and email
     that name two different users stop the row: it is never updated or created."""
     by_c = look.by_code.get(r.code) if r.code else None
     by_e = look.by_email.get(r.email) if r.email else None
@@ -205,17 +187,11 @@ def _match(r: _Row, look: _Lookups, problems: Problems) -> tuple[bool, Any]:
 
 def _add_new(r: _Row, ctx: AuthContext, look: _Lookups, plan: _Plan) -> None:
     """A new employee (location, department, designation and gender may stay empty)."""
-    if r.active and not plan.take_seat(r.number):
-        return
-    enc = email_hash = None
-    if r.email:
-        enc, email_hash = pii.encrypt_email(r.email)
     plan.default_hash = plan.default_hash or hash_password(get_settings().lms_bulk_import_default_password)  # once per upload
     plan.new_users.append({
-        "tenant_id": ctx.tenant_id, "employee_code": r.code, "name": r.name, "email": r.email, "email_enc": enc,
-        "email_hash": email_hash, "password_hash": plan.default_hash, "role_id": look.employee.id,
+        "employee_code": r.code, "name": r.name, "email": r.email, "password_hash": plan.default_hash, "role_id": look.employee.id,
         "designation": r.designation, "location": r.location, "department": r.department, "gender": r.gender,
-        "is_active": r.active, "created_by": ctx.user_id, "updated_by": ctx.user_id,
+        "is_active": r.active, "created_by": ctx.user_id, "modified_by": ctx.user_id,
     })
 
 
@@ -225,21 +201,18 @@ def _change_status(r: _Row, user, look: _Lookups, plan: _Plan) -> bool:
         return True
     is_admin = look.admin is not None and user.role_id == look.admin.id
     if r.active:  # reactivated
-        if not plan.take_seat(r.number):
-            return False
         plan.active_admins += is_admin
     else:  # deactivated
         if is_admin and plan.active_admins <= 1:
             _bad(plan.problems, r.number, "The last active admin cannot be deactivated")
             return False
-        plan.active_total -= 1
         plan.active_admins -= is_admin
         plan.deactivated.append(user.id)
     return True
 
 
 def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Plan, now) -> None:
-    """An existing employee of this tenant: name, designation, location, department, gender and status change, and a
+    """An existing employee: name, designation, location, department, gender and status change, and a
     missing Employee Code or email can be added; one that is already set can never be changed."""
     if (r.code and user.employee_code and user.employee_code != r.code) or (r.email and user.email and user.email != r.email):
         _bad(plan.problems, r.number, MISMATCH)
@@ -256,16 +229,13 @@ def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Pla
         "department": r.department or user.department, "gender": r.gender or user.gender, "is_active": r.active,
         "employee_code": user.employee_code or r.code, "email": user.email or r.email,
     }
-    email_enc, email_hash = user.email_enc, user.email_hash
-    if not user.email and r.email:  # an email is being added to a user who had none
-        email_enc, email_hash = pii.encrypt_email(r.email)
     plan.handled[user.id] = r.number
     if all(getattr(user, field_name) == value for field_name, value in values.items()):
         plan.unchanged += 1
         return
     plan.updates.append({
         "b_id": user.id, **{f"b_{field_name}": value for field_name, value in values.items()},
-        "b_email_enc": email_enc, "b_email_hash": email_hash, "b_updated_by": ctx.user_id, "b_modified_at": now,
+        "b_modified_by": ctx.user_id, "b_modified_at": now,
     })
 
 
@@ -282,7 +252,7 @@ def _decide(r: _Row, ctx: AuthContext, look: _Lookups, plan: _Plan, now) -> None
 
 def _save(ctx: AuthContext, request: Request, plan: _Plan, now) -> None:
     """Write everything: one statement per kind of change, then commit."""
-    db, tenant_id = ctx.db, ctx.tenant_id
+    db = ctx.db
     try:
         repo.add_many(db, plan.new_users)
     except IntegrityError:  # another request took one of the codes / emails after we looked
@@ -290,11 +260,11 @@ def _save(ctx: AuthContext, request: Request, plan: _Plan, now) -> None:
         raise HTTPException(
             status.HTTP_409_CONFLICT, "An Employee Code or email was taken by another account while the file was processed; upload again"
         )
-    repo.update_many(db, tenant_id, plan.updates)
-    repo.bump_token_epoch(db, tenant_id, plan.deactivated)
-    auth_tokens.revoke_users_tokens(db, tenant_id, plan.deactivated, now)
+    repo.update_many(db, plan.updates)
+    repo.bump_token_epoch(db, plan.deactivated)
+    auth_tokens.revoke_users_tokens(db, plan.deactivated, now)
     audit.record(
-        db, request, action="users_imported", tenant_id=tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action="users_imported", actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="user",
         details={"created": len(plan.new_users), "updated": len(plan.updates), "unchanged": plan.unchanged},
     )
@@ -314,9 +284,9 @@ def import_users(ctx: AuthContext, request: Request, upload: UploadFile) -> User
     for r in rows:
         _decide(r, ctx, look, plan, now)
 
-    if problems or plan.over_limit:  # something only the database could show (a mismatch, the limit): save nothing
-        ctx.db.rollback()  # nothing has been written yet; this ends the transaction and releases the tenant lock
-        raise _rejected(problems, plan.over_limit)
+    if problems:  # something only the database could show (a mismatch): save nothing
+        ctx.db.rollback()  # nothing has been written yet; this ends the transaction and releases the lock
+        raise _rejected(problems)
     _save(ctx, request, plan, now)
     return UserImportOut(
         file_name=PurePath((upload.filename or "").replace("\\", "/")).name, rows_processed=len(raw),

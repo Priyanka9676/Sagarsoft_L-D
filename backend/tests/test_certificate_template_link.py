@@ -96,14 +96,9 @@ def test_the_default_is_the_marked_row_only_never_found_by_name(api, world, temp
 
 
 # ------------------------------------------------------------------ certificate number prefix
-def test_a_certificate_number_starts_with_the_tenants_code(db, world):
-    assert service.number_prefix(db, world.acme) == "ACME"  # upper case
+def test_a_certificate_number_starts_with_the_organisation_code():
+    assert service.number_prefix() == "SAGARSOFT"  # upper case
 
 
-def test_a_long_tenant_code_is_never_cut_and_the_longest_number_fits_the_column(db, world):
-    code = "A" * 40  # the longest a tenant code can be (tenants.code is varchar(40))
-    db.get(m.Tenant, world.acme).code = code.lower()
-    db.commit()
-    prefix = service.number_prefix(db, world.acme)
-    assert prefix == code
-    assert len(f"{prefix}-{2_147_483_647}-202611-{2_147_483_647}") <= 80  # the widest tenant id and certificate id
+def test_the_longest_number_fits_the_column():
+    assert len(f"{service.number_prefix()}-202611-{2_147_483_647}") <= 80  # the widest certificate id

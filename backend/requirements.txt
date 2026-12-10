@@ -8,7 +8,6 @@ bcrypt>=4.2
 python-multipart>=0.0.9
 tzdata>=2024.1
 defusedxml>=0.7
-psycopg2-binary>=2.9  # Postgres driver, used when KANVAS_DB_USERNAME/KANVAS_DB_PASSWORD (or KANVAS_DATABASE_URL) point at Postgres
+psycopg2-binary>=2.9  # PostgreSQL driver (KANVAS_DATABASE_URL)
 # --- LMS ---
-cryptography>=43.0  # Fernet for lms.users.email_enc
 openpyxl>=3.1  # XLSX report export

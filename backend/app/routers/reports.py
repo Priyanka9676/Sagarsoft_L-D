@@ -1,4 +1,4 @@
-"""Reports (+ CSV/XLSX export) and training reminders. Every report is tenant-filtered before aggregation."""
+"""Reports (+ CSV/XLSX export) and training reminders. Every report is filtered before aggregation."""
 from __future__ import annotations
 
 from typing import Literal

@@ -1,4 +1,4 @@
-"""/lms/certificate-templates: the certificate templates the tenant made in its LMS (Admin Panel > Certificate; Kanvas's
+"""/lms/certificate-templates: the certificate templates (Admin Panel > Certificate; Kanvas's
 own templates are kept apart). Admin and HR make, change and list them (the list also fills the course form's
 certificate template dropdown).
 The pictures are served by the public routes the Kanvas page uses (/certificate-templates/<certificate_id>/images/<name>,

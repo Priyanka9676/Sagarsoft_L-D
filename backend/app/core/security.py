@@ -25,7 +25,7 @@ from ..repositories import roles as role_repo
 from ..repositories.users import load_active_user
 from .enums import RoleCode
 from .config import get_settings
-from .database import get_db
+from .database import ACTOR_KEY, get_db
 
 
 # ---- Tokens --------------------------------------------------------------------------------------------------------
@@ -155,7 +155,7 @@ def _refresh_attrs(s) -> tuple[str, bool]:
 
 
 def _launch_attrs(s) -> tuple[str, bool]:
-    """The SCORM player is an iframe of the API origin inside the SPA, so on a tenant's own domain the launch cookie is
+    """The SCORM player is an iframe of the API origin inside the SPA, so on the web app's own domain the launch cookie is
     third-party: a Strict one is neither stored from the launch response nor sent with the player request."""
     return _cookie_attrs(s.lms_launch_cookie_samesite, s.lms_cookie_secure, "none")
 
@@ -194,9 +194,8 @@ def clear_content_cookies(response: Response) -> None:
 
 # ---- Roles and privileges ------------------------------------------------------------------------------------------
 # Six roles (RoleCode) may sign in. What each role may do is a set of privileges kept in the database and edited on the
-# Admin Panel's Roles & Privileges page: the default rows (role_privileges.tenant_id NULL) overlaid by the tenant's own
-# override rows (is_active true grants, false revokes). Routes are guarded by privilege (require_privilege), never by
-# role name. The `policies` module counts only while the tenant has General Policy Documents switched on.
+# Admin Panel's Roles & Privileges page: the default rows (role_privileges.is_default) overlaid by the saved rows
+# (is_active true grants, false revokes). Routes are guarded by privilege (require_privilege), never by role name.
 
 ALL_ROLES = (
     RoleCode.SUPER_ADMIN, RoleCode.ADMIN, RoleCode.L_AND_D, RoleCode.HR, RoleCode.MANAGER, RoleCode.EMPLOYEE,
@@ -207,33 +206,33 @@ ROLE_NAMES = {
 }
 
 
-def overlay(rows: list[tuple[str, int | None, bool]]) -> set[str]:
-    """rows = (privilege_code, tenant_id_or_None, is_active): the defaults, then the tenant's overrides on top."""
+def overlay(rows: list[tuple[str, bool, bool]]) -> set[str]:
+    """rows = (privilege_code, is_default, is_active): the defaults, then the saved changes on top."""
     granted: set[str] = set()
-    for code, tenant_id, active in rows:
-        if tenant_id is None and active:
+    for code, is_default, active in rows:
+        if is_default and active:
             granted.add(code)
-    for code, tenant_id, active in rows:
-        if tenant_id is not None:
+    for code, is_default, active in rows:
+        if not is_default:
             (granted.add if active else granted.discard)(code)
     return granted
 
 
-def effective_privileges(db: Session, tenant_id: int, role_id: int, *, policies: bool = False) -> set[str]:
-    return overlay(role_repo.privilege_rows(db, tenant_id, role_id, policies=policies))
+def effective_privileges(db: Session, role_id: int) -> set[str]:
+    return overlay(role_repo.privilege_rows(db, role_id))
 
 
-def effective_privileges_all_roles(db: Session, tenant_id: int, *, policies: bool = False) -> dict[int, set[str]]:
+def effective_privileges_all_roles(db: Session) -> dict[int, set[str]]:
     """One query for every role: {role_id: {privilege codes}}."""
-    per_role: dict[int, list[tuple[str, int | None, bool]]] = defaultdict(list)
-    for role_id, code, t, a in role_repo.privilege_rows_all_roles(db, tenant_id, policies=policies):
-        per_role[role_id].append((code, t, a))
+    per_role: dict[int, list[tuple[str, bool, bool]]] = defaultdict(list)
+    for role_id, code, d, a in role_repo.privilege_rows_all_roles(db):
+        per_role[role_id].append((code, d, a))
     return {rid: overlay(r) for rid, r in per_role.items()}
 
 
 # ---- Request authentication (FastAPI dependencies) -----------------------------------------------------------------
 # `current_user` validates the bearer token and then re-checks, on EVERY request, against the database: the user exists
-# and is active, the tenant is Active, `ep` equals `token_epoch` and the role is active. `require_privilege(...)`
+# and is active, `ep` equals `token_epoch` and the role is active. `require_privilege(...)`
 # guards a route by privilege.
 
 _bearer = HTTPBearer(auto_error=False)
@@ -244,14 +243,10 @@ _FORBIDDEN = "You do not have permission to perform this action"
 @dataclass
 class AuthContext:
     user: LmsUser
-    tenant_id: int
-    tenant_code: str
-    tenant_name: str
     role_id: int
     role_code: str
     claims: dict
     db: Session = field(repr=False)
-    enable_hr_policies: bool = False  # the tenant's General Policy Documents switch
     _privileges: set[str] | None = field(default=None, repr=False)
 
     @property
@@ -264,17 +259,23 @@ class AuthContext:
 
     @property
     def privileges(self) -> set[str]:
-        """Effective privileges of the user's role in the user's tenant (one query, cached for this request)."""
+        """Effective privileges of the user's role (one query, cached for this request)."""
         if self._privileges is None:
-            self._privileges = effective_privileges(self.db, self.tenant_id, self.role_id, policies=self.enable_hr_policies)
+            self._privileges = effective_privileges(self.db, self.role_id)
         return self._privileges
+
+    @property
+    def org_name(self) -> str:
+        """The organisation's name (the brand's display name), for exports and e-mails."""
+        from ..services.branding import organization_name  # a function-level import: services import this module
+        return organization_name(self.db)
 
     def has(self, code: str) -> bool:
         return code in self.privileges
 
 
-def user_from_token(db: Session, token: str | None) -> tuple[dict, LmsUser, object, object] | None:
-    """(claims, user, tenant, role) when `token` is a valid access token of a user who is still active with the same
+def user_from_token(db: Session, token: str | None) -> tuple[dict, LmsUser, object] | None:
+    """(claims, user, role) when `token` is a valid access token of a user who is still active with the same
     token epoch (a password change or sign-out everywhere ends every token); None otherwise."""
     if not token:
         return None
@@ -297,11 +298,9 @@ def current_user(
     found = user_from_token(db, creds.credentials)
     if found is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired token", headers=_UNAUTH)
-    claims, user, tenant, role = found
-    return AuthContext(
-        user=user, tenant_id=user.tenant_id, tenant_code=tenant.code, tenant_name=tenant.name,
-        role_id=role.id, role_code=role.code, claims=claims, db=db, enable_hr_policies=tenant.enable_hr_policies,
-    )
+    claims, user, role = found
+    db.info[ACTOR_KEY] = user.id  # created_by / modified_by of every row this request writes
+    return AuthContext(user=user, role_id=role.id, role_code=role.code, claims=claims, db=db)
 
 
 def require_privilege(*codes: str, any_of: bool = False, role: str | tuple[str, ...] | None = None):

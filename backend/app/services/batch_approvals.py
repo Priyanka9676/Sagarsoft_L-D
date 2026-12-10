@@ -10,7 +10,7 @@ from ..core.security import AuthContext
 
 def list_approvals(ctx: AuthContext, *, course_id: int | None, batch_status: BatchStatus | None, p: PageParams) -> dict:
     rows, total = repo.list_rows(
-        ctx.db, ctx.tenant_id, course_id=course_id, status=batch_status, limit=p.page_size, offset=p.offset
+        ctx.db, course_id=course_id, status=batch_status, limit=p.page_size, offset=p.offset
     )
     items = [
         BatchApprovalOut(

@@ -35,7 +35,7 @@ def _out(c: CourseCategory, counts: dict[str, int]) -> CategoryOut:
 
 
 def list_all(ctx: AuthContext) -> list[CategoryOut]:
-    counts = repo.course_counts(ctx.db, ctx.tenant_id)
+    counts = repo.course_counts(ctx.db)
     return [_out(c, counts) for c in sorted(repo.all_categories(ctx.db), key=_order)]
 
 
@@ -50,18 +50,18 @@ def _save(ctx: AuthContext, request: Request | None, category: CourseCategory, a
         ctx.db.rollback()
         raise _conflict(details["name"])
     audit.record(
-        ctx.db, request, action=action, tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        ctx.db, request, action=action, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="course_category", entity_id=category.id, details=details,
     )
     ctx.db.commit()
-    return _out(category, repo.course_counts(ctx.db, ctx.tenant_id))
+    return _out(category, repo.course_counts(ctx.db))
 
 
 def create(ctx: AuthContext, request: Request | None, body: CategoryIn) -> CategoryOut:
     if repo.name_taken(ctx.db, body.name):
         raise _conflict(body.name)
     category = CourseCategory(
-        name=body.name, type=body.type, code=body.code or None, description=body.description or None, status="Active",
+        name=body.name, type=body.type, code=body.code or None, description=body.description or None, is_active=True,
     )
     repo.add(ctx.db, category)
     return _save(ctx, request, category, "course_category_created", {"name": body.name, "type": body.type})
@@ -78,9 +78,11 @@ def update(ctx: AuthContext, request: Request | None, category_id: int, body: Ca
     }
     if "name" in changes and repo.name_taken(ctx.db, changes["name"], exclude_id=category_id):
         raise _conflict(changes["name"])
+    if "status" in changes:  # the API's Active / Inactive switch is the is_active column
+        changes["is_active"] = changes.pop("status") == "Active"
     changed = {f: v for f, v in changes.items() if getattr(category, f) != v}
     if not changed:
-        return _out(category, repo.course_counts(ctx.db, ctx.tenant_id))
+        return _out(category, repo.course_counts(ctx.db))
     for field, value in changed.items():
         setattr(category, field, value)
     return _save(ctx, request, category, "course_category_updated", {"name": category.name, "changed": sorted(changed)})

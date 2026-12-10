@@ -1,7 +1,7 @@
 """SCORM delivery use cases. Launch (Bearer) puts two HttpOnly cookies scoped to /lms/content: the user's access token
 (the same JWT the web app sends; the player is an iframe and cannot send an Authorization header) and which launch the
 player shows (enrolment + package, or a preview). The player, every package file and the player's progress saves are
-authorised from the access token, and EVERY such request re-checks user, tenant, enrolment, course assignment and
+authorised from the access token, and EVERY such request re-checks user, enrolment, course assignment and
 package ownership in the database. The access token is renewed on the way out once half its lifetime has passed, and
 the player pings /session every few minutes, so a long lesson keeps its session while the account stays valid."""
 from __future__ import annotations
@@ -24,7 +24,7 @@ from .scorm_player import inject_api_bridge, player_template
 from ..core.utils import utcnow
 from ..core.enums import BatchStatus, EnrollmentStatus
 from ..repositories import content as repo, learning as learning_repo
-from ..repositories.scope import assigned_course, can_review, enrollment_batch, is_expired, own_enrollment
+from ..repositories.scope import find_course, can_review, enrollment_batch, is_expired, own_enrollment
 from ..schemas.learning import LaunchIn, LaunchOut, PreviewIn, ProgressIn
 from ..core.security import (
     CONTENT_TOKEN_COOKIE, effective_privileges, LAUNCH_COOKIE, AuthContext, create_access_token, remaining_seconds, set_content_token_cookie,
@@ -81,14 +81,14 @@ def launch(ctx: AuthContext, request: Request, response: Response, course_id: in
     enrollment = own_enrollment(db, ctx.user, body.enrollment_id)
     if enrollment is None or enrollment.course_id != course_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Enrollment not found")
-    course = assigned_course(db, ctx.tenant_id, course_id)
+    course = find_course(db, course_id)
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     check_enrollment_open(db, enrollment)
     pkg = resolve_package(db, course, body.module_id)
     ttl = _open_player(ctx, response, f"{enrollment.id}:{pkg.id}")
     audit.record(
-        db, request, action="course_launched", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id, actor_role=ctx.role_code,
+        db, request, action="course_launched", actor_user_id=ctx.user_id, actor_role=ctx.role_code,
         entity_type="enrollment", entity_id=enrollment.id,
     )
     db.commit()
@@ -99,7 +99,7 @@ def preview(ctx: AuthContext, request: Request, response: Response, course_id: i
     """Authoring preview (LMS Content, `content.view`): plays a package of an assigned course WITHOUT an enrolment and
     without recording anything - the grant carries no enrolment and the player's saving is switched off."""
     db = ctx.db
-    course = assigned_course(db, ctx.tenant_id, course_id)
+    course = find_course(db, course_id)
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     pkg = resolve_package(db, course, body.module_id)
@@ -135,13 +135,13 @@ def load_grant(db: Session, request: Request, course_id: int) -> Grant:
     selection = _selection(request.cookies.get(LAUNCH_COOKIE))
     if found is None or selection is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Launch the course again")
-    claims, user, _tenant, role = found
+    claims, user, role = found
     enrollment_id, package_id = selection
     if enrollment_id is None:
         grant = _load_preview_grant(db, user, course_id, package_id)
     else:
         row = repo.grant_row(
-            db, course_id=course_id, user_id=user.id, tenant_id=user.tenant_id, epoch=user.token_epoch,
+            db, course_id=course_id, user_id=user.id, epoch=user.token_epoch,
             enrollment_id=enrollment_id, package_id=package_id,
         )
         if row is None:
@@ -156,10 +156,10 @@ def load_grant(db: Session, request: Request, course_id: int) -> Grant:
 
 def _load_preview_grant(db: Session, user: LmsUser, course_id: int, package_id: str) -> Grant:
     """A preview has no enrolment; the `content.view` privilege, course assignment and package ownership are re-checked."""
-    if "content.view" not in effective_privileges(db, user.tenant_id, user.role_id):
+    if "content.view" not in effective_privileges(db, user.role_id):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Access to this content is not allowed")
     row = repo.preview_grant_row(
-        db, course_id=course_id, user_id=user.id, tenant_id=user.tenant_id, epoch=user.token_epoch, package_id=package_id
+        db, course_id=course_id, user_id=user.id, epoch=user.token_epoch, package_id=package_id
     )
     if row is None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Access to this content is not allowed")
@@ -187,11 +187,8 @@ def keep_alive(grant: Grant) -> Response:
 
 
 def _frame_ancestors(grant: Grant) -> str:
-    """Who may frame the player: this API, the origins in KANVAS_CORS_ORIGINS, and the learner's own tenant domain.
-    CORS lets a tenant's domain call the API without listing it, so the iframe must accept it the same way or the
-    browser refuses to draw the player on that domain. A host source without a scheme takes the page's scheme."""
-    domain = repo.tenant_domain(grant.db, grant.user.tenant_id)
-    return " ".join(["'self'", *get_settings().cors_origins, *([domain] if domain else [])])
+    """Who may frame the player: this API and the origins in KANVAS_CORS_ORIGINS."""
+    return " ".join(["'self'", *get_settings().cors_origins])
 
 
 # ------------------------------------------------------------------------------------------------ player
@@ -270,7 +267,7 @@ def save_and_evaluate(
 ) -> Enrollment:
     """Lock the enrolment, merge the values, recompute progress/completion and queue the completion mail.
     Does not commit: the caller does."""
-    enrollment = learning_repo.lock_own_enrollment(db, user.tenant_id, user.id, enrollment_id)
+    enrollment = learning_repo.lock_own_enrollment(db, user.id, enrollment_id)
     values = body.model_dump(exclude={"sco_id", "package_id"}, exclude_none=True)
     _, significant = lp.save_scorm_values(db, enrollment, package_id, sco_id, values)
     if significant:  # else only bookmark / time / localStorage moved: status, score and progress cannot have changed

@@ -21,7 +21,7 @@ LEARNER = 2000  # not one of the seeded learners: starts with no assignment at a
 
 @pytest.fixture()
 def learner_d(db, world):
-    db.add(lm.LmsUser(id=LEARNER, tenant_id=world.acme, name="Dee", password_hash="x", role_id=1, is_active=True))
+    db.add(lm.LmsUser(id=LEARNER, name="Dee", password_hash="x", role_id=1, is_active=True))
     db.commit()
     return LEARNER
 
@@ -34,11 +34,11 @@ def assign(db, world, learner_d):
     def make(*, end: date, due: date | None = None, status=EnrollmentStatus.ENROLLED, batch_status=BatchStatus.SCHEDULED,
              enrolled: bool = True, name: str = "B") -> uuid.UUID:
         batch_id = uuid.uuid4()
-        db.add(lm.Batch(batch_id=batch_id, tenant_id=world.acme, course_id=world.live, user_id=learner_d, name=name,
+        db.add(lm.Batch(batch_id=batch_id, course_id=world.live, user_id=learner_d, name=name,
                         start_date=end - 60 * DAY, end_date=end, due_date=due, status=batch_status))
         db.flush()
         if enrolled:
-            db.add(lm.Enrollment(tenant_id=world.acme, user_id=learner_d, course_id=world.live, batch_id=batch_id, status=status))
+            db.add(lm.Enrollment(user_id=learner_d, course_id=world.live, batch_id=batch_id, status=status))
         db.commit()
         return batch_id
 
@@ -47,8 +47,8 @@ def assign(db, world, learner_d):
 
 def reason(db, world):
     """The learner's current assignment reason on the course (None = free to be assigned), via both queries."""
-    found = batch_repo.assigned_user_reasons(db, world.acme, world.live, TODAY, [LEARNER]).get(LEARNER)
-    as_select = LEARNER in set(db.scalars(batch_repo.assigned_users_select(world.acme, world.live, TODAY)))
+    found = batch_repo.assigned_user_reasons(db, world.live, TODAY, [LEARNER]).get(LEARNER)
+    as_select = LEARNER in set(db.scalars(batch_repo.assigned_users_select(world.live, TODAY)))
     assert as_select == (found is not None)
     return found[0] if found else None
 
@@ -75,7 +75,7 @@ def test_due_date_still_valid_today(db, world, assign):
 
 
 def test_enrolment_without_a_batch_never_expires(db, world, learner_d):
-    db.add(lm.Enrollment(tenant_id=world.acme, user_id=learner_d, course_id=world.live, status=EnrollmentStatus.IN_PROGRESS))
+    db.add(lm.Enrollment(user_id=learner_d, course_id=world.live, status=EnrollmentStatus.IN_PROGRESS))
     db.commit()
     assert reason(db, world) == "enrolled"
 
@@ -104,7 +104,7 @@ def test_rejected_batch_does_not_block(db, world, assign):
 def test_expired_assignment_does_not_hide_a_live_one(db, world, assign):
     assign(end=TODAY - 5 * DAY, name="Old")
     assign(end=TODAY + 30 * DAY, name="New")
-    found = batch_repo.assigned_user_reasons(db, world.acme, world.live, TODAY, [LEARNER])
+    found = batch_repo.assigned_user_reasons(db, world.live, TODAY, [LEARNER])
     assert found[LEARNER] == ("enrolled", "New")
 
 
@@ -113,7 +113,7 @@ def test_same_course_can_be_enrolled_in_a_second_batch_but_not_twice_in_one(db, 
     new = assign(end=TODAY + 30 * DAY, name="New")
     rows = db.scalars(select(lm.Enrollment).where(lm.Enrollment.user_id == LEARNER)).all()
     assert {e.batch_id for e in rows} == {old, new}
-    db.add(lm.Enrollment(tenant_id=world.acme, user_id=LEARNER, course_id=world.live, batch_id=new))
+    db.add(lm.Enrollment(user_id=LEARNER, course_id=world.live, batch_id=new))
     with pytest.raises(IntegrityError):
         db.commit()
     db.rollback()
@@ -126,7 +126,7 @@ def test_new_enrolment_is_fresh_and_the_old_one_is_untouched(db, world, assign):
     db.commit()
     new = assign(end=TODAY + 30 * DAY, enrolled=False, name="New")
     db.flush()
-    db.add(lm.Enrollment(tenant_id=world.acme, user_id=LEARNER, course_id=world.live, batch_id=new))
+    db.add(lm.Enrollment(user_id=LEARNER, course_id=world.live, batch_id=new))
     db.commit()
     fresh = db.scalars(select(lm.Enrollment).where(lm.Enrollment.batch_id == new)).one()
     assert (fresh.status, fresh.progress_pct, fresh.id != old_enrollment.id) == (EnrollmentStatus.ENROLLED, 0, True)
@@ -142,5 +142,5 @@ def test_insert_new_conflicts_on_the_batch_too():
             captured["sql"] = str(stmt.compile(dialect=postgresql.dialect()))
             return []
 
-    enrollment_repo.insert_new(Db(), 1, 10, uuid.uuid4(), [1], None, None)
-    assert "ON CONFLICT (tenant_id, user_id, course_id, batch_id) DO NOTHING" in captured["sql"]
+    enrollment_repo.insert_new(Db(), 10, uuid.uuid4(), [1], None, None)
+    assert "ON CONFLICT (user_id, course_id, batch_id) DO NOTHING" in captured["sql"]

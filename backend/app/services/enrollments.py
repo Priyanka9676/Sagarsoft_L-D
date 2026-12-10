@@ -20,7 +20,7 @@ from .batch_filter import batch_filter_id
 
 
 def create_enrollments(
-    db: Session, tenant_id: int, course_id: int, batch_id: uuid.UUID | None, user_ids: list[int], actor_id: int | None
+    db: Session, course_id: int, batch_id: uuid.UUID | None, user_ids: list[int], actor_id: int | None
 ) -> list[int]:
     """New enrolment for every user without one in THIS batch (ON CONFLICT DO NOTHING). Returns the user ids that got a
     NEW enrolment; learners who already had an active one in the batch are left untouched (so retries and repeated
@@ -28,11 +28,11 @@ def create_enrollments(
     course in a new batch gets its own enrolment, with its own progress, quiz attempts and certificate."""
     if not user_ids:
         return []
-    created = repo.insert_new(db, tenant_id, course_id, batch_id, user_ids, actor_id, utcnow())
+    created = repo.insert_new(db, course_id, batch_id, user_ids, actor_id, utcnow())
     # an enrolment of this batch that was deactivated earlier is brought back, as a fresh assignment: it must not
     # keep the old completion (status / progress) or the learner would see the course as already done
-    for e in repo.inactive_for_users(db, tenant_id, course_id, batch_id, user_ids):
-        e.is_active, e.updated_by = True, actor_id
+    for e in repo.inactive_for_users(db, course_id, batch_id, user_ids):
+        e.is_active, e.modified_by = True, actor_id
         e.status, e.progress_pct, e.started_at, e.completed_at = EnrollmentStatus.ENROLLED, 0, None, None
         created.append(e.user_id)
     return created
@@ -56,7 +56,7 @@ def list_enrollments(
 ) -> dict:
     bid = batch_filter_id(batch_id)
     rows, total = repo.list_rows(
-        ctx.db, ctx.tenant_id, course_id=course_id, batch_id=bid, user_id=user_id, status=enrollment_status,
+        ctx.db, course_id=course_id, batch_id=bid, user_id=user_id, status=enrollment_status,
         limit=p.page_size, offset=p.offset,
     )
     today = utcnow().date()
@@ -64,16 +64,16 @@ def list_enrollments(
 
 
 def get_summary(ctx: AuthContext) -> EnrollmentSummaryOut:
-    total, enrolled, in_progress, completed = repo.status_counts(ctx.db, ctx.tenant_id)
+    total, enrolled, in_progress, completed = repo.status_counts(ctx.db)
     return EnrollmentSummaryOut(
         total_enrollments=total, total_enrolled=enrolled, total_in_progress=in_progress, total_completed=completed
     )
 
 
 def get_enrollment(ctx: AuthContext, enrollment_id: int) -> dict:
-    """Admin / HR (any enrolment of the tenant) or the owner. Anyone else gets 404."""
+    """Admin / HR (any enrolment) or the owner. Anyone else gets 404."""
     owner = None if ctx.has("enrollment.manage") else ctx.user_id
-    row = repo.get_row(ctx.db, ctx.tenant_id, enrollment_id, owner_user_id=owner)
+    row = repo.get_row(ctx.db, enrollment_id, owner_user_id=owner)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Enrollment not found")
     return _out(row, utcnow().date())

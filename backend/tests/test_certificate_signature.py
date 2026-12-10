@@ -19,7 +19,7 @@ SIGNATURE = "a" * 32 + ".png"
 OTHER = "b" * 32 + ".png"
 CERT = SimpleNamespace(
     number="LMS-0001", learner_name="Ann", course_name="Safety", score=90, issued_at=datetime(2026, 10, 1), valid_until=None,
-    tenant_id=1, certificate_templates_id=1,
+    certificate_templates_id=1,
 )
 
 

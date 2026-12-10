@@ -12,10 +12,10 @@ from ..core.constants import LOCK_BATCHES
 from ..core.enums import BatchStatus, EnrollmentStatus
 
 
-def name_taken(db: Session, tenant_id: int, course_id: int, name: str) -> bool:
+def name_taken(db: Session, course_id: int, name: str) -> bool:
     return db.scalar(
         select(Batch.id).where(
-            Batch.tenant_id == tenant_id, Batch.course_id == course_id, Batch.name == name, Batch.is_active.is_(True)
+            Batch.course_id == course_id, Batch.name == name, Batch.is_active.is_(True)
         ).limit(1)
     ) is not None
 
@@ -24,8 +24,8 @@ def add_all(db: Session, rows: list[Batch]) -> None:
     db.add_all(rows)
 
 
-def rows_for_batch(db: Session, tenant_id: int, batch_id: uuid.UUID, *, lock: bool = False) -> list[Batch]:
-    q = select(Batch).where(Batch.tenant_id == tenant_id, Batch.batch_id == batch_id, Batch.is_active.is_(True))
+def rows_for_batch(db: Session, batch_id: uuid.UUID, *, lock: bool = False) -> list[Batch]:
+    q = select(Batch).where(Batch.batch_id == batch_id, Batch.is_active.is_(True))
     if lock:
         q = q.with_for_update()
     return list(db.scalars(q))
@@ -36,7 +36,7 @@ def course_name(db: Session, course_id: int) -> str | None:
 
 
 def list_summaries(
-    db: Session, tenant_id: int, *, course_id: int | None, status: BatchStatus | None, limit: int, offset: int
+    db: Session, *, course_id: int | None, status: BatchStatus | None, limit: int, offset: int
 ):
     completed = func.count(Enrollment.id).filter(Enrollment.status == EnrollmentStatus.COMPLETED)
     stmt = (
@@ -48,9 +48,9 @@ def list_summaries(
         .join(Course, Course.id == Batch.course_id)
         .outerjoin(
             Enrollment,
-            (Enrollment.tenant_id == Batch.tenant_id) & (Enrollment.batch_id == Batch.batch_id) & (Enrollment.user_id == Batch.user_id),
+            (Enrollment.batch_id == Batch.batch_id) & (Enrollment.user_id == Batch.user_id),
         )
-        .where(Batch.tenant_id == tenant_id, Batch.is_active.is_(True))
+        .where(Batch.is_active.is_(True))
         .group_by(
             Batch.batch_id, Batch.course_id, Course.name, Batch.name, Batch.start_date, Batch.end_date, Batch.due_date,
             Batch.status, Batch.rejection_reason,
@@ -65,8 +65,8 @@ def list_summaries(
     return rows, total
 
 
-def summary_counts(db: Session, tenant_id: int) -> tuple[int, int, int, int, int, int, int]:
-    """(batches, scheduled, learners, approval batches, pending, approved, rejected) of the tenant's active batch rows,
+def summary_counts(db: Session) -> tuple[int, int, int, int, int, int, int]:
+    """(batches, scheduled, learners, approval batches, pending, approved, rejected) of the active batch rows,
     all distinct batches except the learners. The last four count only the batches created with approval required."""
     batches = func.distinct(Batch.batch_id)
     approval = func.count(batches).filter(Batch.has_approval.is_(True))
@@ -80,36 +80,34 @@ def summary_counts(db: Session, tenant_id: int) -> tuple[int, int, int, int, int
                 func.count(batches).filter(Batch.has_approval.is_(True), Batch.status == BatchStatus.PENDING_APPROVAL),
                 func.count(batches).filter(Batch.has_approval.is_(True), Batch.status == BatchStatus.SCHEDULED),
                 func.count(batches).filter(Batch.has_approval.is_(True), Batch.status == BatchStatus.REJECTED),
-            ).where(Batch.tenant_id == tenant_id, Batch.is_active.is_(True))
+            ).where(Batch.is_active.is_(True))
         ).one()
     )
 
 
-def members(db: Session, tenant_id: int, batch_id: uuid.UUID):
+def members(db: Session, batch_id: uuid.UUID):
     """(LmsUser, enrolment status | None) of every learner in the batch, by name."""
     return db.execute(
         select(LmsUser, Enrollment.status)
-        .join(Batch, (Batch.tenant_id == LmsUser.tenant_id) & (Batch.user_id == LmsUser.id))
+        .join(Batch, Batch.user_id == LmsUser.id)
         .outerjoin(
             Enrollment,
-            (Enrollment.tenant_id == Batch.tenant_id) & (Enrollment.batch_id == Batch.batch_id) & (Enrollment.user_id == Batch.user_id),
+            (Enrollment.batch_id == Batch.batch_id) & (Enrollment.user_id == Batch.user_id),
         )
-        .where(Batch.tenant_id == tenant_id, Batch.batch_id == batch_id, Batch.is_active.is_(True))
+        .where(Batch.batch_id == batch_id, Batch.is_active.is_(True))
         .order_by(LmsUser.name)
     ).all()
 
 
 # ----------------------------------------------------------------------------------- already assigned
-_ENROLLMENT_BATCH = (
-    (Batch.tenant_id == Enrollment.tenant_id) & (Batch.batch_id == Enrollment.batch_id) & (Batch.user_id == Enrollment.user_id)
-)
+_ENROLLMENT_BATCH = (Batch.batch_id == Enrollment.batch_id) & (Batch.user_id == Enrollment.user_id)
 _REASON_RANK = {"completed": 0, "enrolled": 1, "pending_batch": 2}
 
 
-def lock_batch_creation(db: Session, tenant_id: int) -> None:
-    """Serialises batch creation of one tenant for the rest of the transaction, so the assigned check and the
-    insert of two concurrent batches cannot interleave."""
-    db.execute(select(func.pg_advisory_xact_lock(LOCK_BATCHES, tenant_id)))
+def lock_batch_creation(db: Session) -> None:
+    """Serialises batch creation for the rest of the transaction, so the assigned check and the insert of two
+    concurrent batches cannot interleave."""
+    db.execute(select(func.pg_advisory_xact_lock(LOCK_BATCHES)))
 
 
 def _enrolment_live(today: date):
@@ -125,22 +123,22 @@ def _batch_pending():
     return Batch.is_active.is_(True) & (Batch.status == BatchStatus.PENDING_APPROVAL)
 
 
-def assigned_users_select(tenant_id: int, course_id: int, today: date):
+def assigned_users_select(course_id: int, today: date):
     """SELECT user_id of every user currently assigned to the course: a live (not expired) active enrolment, or a row of an
     active batch that is pending approval. Usable as a subquery."""
     enrolled = (
         select(Enrollment.user_id).select_from(Enrollment).outerjoin(Batch, _ENROLLMENT_BATCH)
-        .where(Enrollment.tenant_id == tenant_id, Enrollment.course_id == course_id, _enrolment_live(today))
+        .where(Enrollment.course_id == course_id, _enrolment_live(today))
     )
-    pending = select(Batch.user_id).where(Batch.tenant_id == tenant_id, Batch.course_id == course_id, _batch_pending())
+    pending = select(Batch.user_id).where(Batch.course_id == course_id, _batch_pending())
     return union(enrolled, pending)
 
 
 def assigned_user_reasons(
-    db: Session, tenant_id: int, course_id: int, today: date, user_ids=None
+    db: Session, course_id: int, today: date, user_ids=None
 ) -> dict[int, tuple[str, str | None]]:
     """{user_id: (reason, batch_name)} for the users currently assigned to the course (see `assigned_users_select`);
-    reason precedence is completed > enrolled > pending_batch. `user_ids=None` means every user of the tenant."""
+    reason precedence is completed > enrolled > pending_batch. `user_ids=None` means every user."""
     ids = None if user_ids is None else list(user_ids)
     if ids is not None and not ids:
         return {}
@@ -155,9 +153,9 @@ def assigned_user_reasons(
         select(Enrollment.user_id, Enrollment.status, Batch.name)
         .select_from(Enrollment)
         .outerjoin(Batch, _ENROLLMENT_BATCH)
-        .where(Enrollment.tenant_id == tenant_id, Enrollment.course_id == course_id, _enrolment_live(today))
+        .where(Enrollment.course_id == course_id, _enrolment_live(today))
     )
-    pend = select(Batch.user_id, Batch.name).where(Batch.tenant_id == tenant_id, Batch.course_id == course_id, _batch_pending())
+    pend = select(Batch.user_id, Batch.name).where(Batch.course_id == course_id, _batch_pending())
     if ids is not None:
         enr = enr.where(Enrollment.user_id.in_(ids))
         pend = pend.where(Batch.user_id.in_(ids))

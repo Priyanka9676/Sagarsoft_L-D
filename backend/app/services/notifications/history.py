@@ -13,7 +13,7 @@ from ...core.enums import NotificationChannel, NotificationStatus
 from ...models import NotificationLog
 from ...repositories import notifications as repo
 from ...schemas.notifications import LogFilter
-from ...repositories.scope import tenant_user
+from ...repositories.scope import find_user
 from ...schemas.common import DateRange, PageParams, paged
 from ...schemas.notifications import LogCountOut, LogSummaryOut, NotificationLogOut
 from ...core.security import AuthContext
@@ -67,12 +67,12 @@ def log_out(r: NotificationLog, recipient_name: str | None, read_at) -> Notifica
 
 
 def list_logs(ctx: AuthContext, f: LogFilter, p: PageParams) -> dict:
-    rows, total = repo.search_logs(ctx.db, ctx.tenant_id, f, limit=p.page_size, offset=p.offset)
+    rows, total = repo.search_logs(ctx.db, f, limit=p.page_size, offset=p.offset)
     return paged([log_out(*row).model_dump(by_alias=True, mode="json") for row in rows], total, p)
 
 
 def summary(ctx: AuthContext, f: LogFilter) -> LogSummaryOut:
-    counts = repo.log_counts(ctx.db, ctx.tenant_id, f)
+    counts = repo.log_counts(ctx.db, f)
 
     def total(*, channel: str | None = None, statuses=None) -> int:
         return sum(n for c, s, n, _ in counts if (channel is None or c == channel) and (statuses is None or s in statuses))
@@ -88,7 +88,7 @@ def summary(ctx: AuthContext, f: LogFilter) -> LogSummaryOut:
 
 
 def export(ctx: AuthContext, request: Request, fmt: str, f: LogFilter) -> Response:
-    rows = repo.logs_for_export(ctx.db, ctx.tenant_id, f, limit=EXPORT_LIMIT)
+    rows = repo.logs_for_export(ctx.db, f, limit=EXPORT_LIMIT)
     grid: list[list] = [COLUMNS]
     for r, name, read_at in rows:
         grid.append([
@@ -97,7 +97,7 @@ def export(ctx: AuthContext, request: Request, fmt: str, f: LogFilter) -> Respon
             fmt_datetime(read_at) if read_at else "", r.error_message or "",
         ])
     audit.record(
-        ctx.db, request, action="notification_log_exported", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        ctx.db, request, action="notification_log_exported", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="notification_log", details={"format": fmt, "rows": len(rows)},
     )
     ctx.db.commit()
@@ -109,7 +109,7 @@ def export(ctx: AuthContext, request: Request, fmt: str, f: LogFilter) -> Respon
 def resend(ctx: AuthContext, request: Request, background: BackgroundTasks, log_id: int) -> NotificationLogOut:
     """Queues a failed or skipped e-mail again, to the recipient's current address; it is sent after the response."""
     db = ctx.db
-    row = repo.tenant_log(db, ctx.tenant_id, log_id)
+    row = repo.active_log(db, log_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Notification not found")
     if row.channel != NotificationChannel.EMAIL:
@@ -122,13 +122,13 @@ def resend(ctx: AuthContext, request: Request, background: BackgroundTasks, log_
         raise HTTPException(status.HTTP_409_CONFLICT, "Notifications are in-app only: e-mails are switched off")
     if not mailer.configured():
         raise HTTPException(status.HTTP_409_CONFLICT, "E-mail is not set up on the server (KANVAS_LMS_SMTP_HOST)")
-    user = tenant_user(db, ctx.tenant_id, row.recipient_user_id) if row.recipient_user_id else None
+    user = find_user(db, row.recipient_user_id) if row.recipient_user_id else None
     to_addr = (email_of(user) if user is not None else None) or row.to_addrs
     if not to_addr:
         raise HTTPException(status.HTTP_409_CONFLICT, "The recipient has no e-mail address")
-    row.status, row.to_addrs, row.error_message, row.updated_by = NotificationStatus.PENDING, to_addr, None, ctx.user_id
+    row.status, row.to_addrs, row.error_message, row.modified_by = NotificationStatus.PENDING, to_addr, None, ctx.user_id
     audit.record(
-        db, request, action="notification_resent", tenant_id=ctx.tenant_id, actor_user_id=ctx.user_id,
+        db, request, action="notification_resent", actor_user_id=ctx.user_id,
         actor_role=ctx.role_code, entity_type="notification_log", entity_id=row.id, details={"type": row.event_type},
     )
     db.commit()

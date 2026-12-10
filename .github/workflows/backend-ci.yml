@@ -30,12 +30,8 @@ jobs:
     env:
       # Test-only placeholders so the settings load. The tests use an in-memory SQLite database.
       KANVAS_DATABASE_URL: "sqlite://"
-      KANVAS_SECRET_KEY: ci-only-secret-key-not-used-anywhere-0123456789
       KANVAS_LMS_JWT_SECRET: ci-only-jwt-secret-not-used-anywhere-0123456789
-      KANVAS_LMS_PII_ENCRYPTION_KEY: Y2ktb25seS1mZXJuZXQta2V5LW5vdC1hLXNlY3JldCE=
-      KANVAS_LMS_PII_HASH_KEY: ci-only-hash-key-0123456789abcdef
       KANVAS_DB_SCHEMA: kan
-      KANVAS_LMS_SCHEMA: tnt
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

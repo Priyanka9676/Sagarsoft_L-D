@@ -96,7 +96,7 @@ class ContentModuleOut(ModuleOut):
     scorm_package_id: str | None = None
     content: str = ""  # admin-authored rich-text HTML (read-only preview)
     media_url: str | None = None  # /course-modules/media/<file> on the API origin
-    status: str = "Active"  # "Inactive" only appears on a course the tenant created
+    status: str = "Active"  # "Inactive": the course is switched off
 
 
 class ContentScormOut(CamelModel):
@@ -170,7 +170,7 @@ class BatchSummaryOut(CamelModel):
     total_batches: int
     total_scheduled: int
     total_learners: int
-    completion_rate: float  # % of the tenant's active enrolments that are completed
+    completion_rate: float  # % of the active enrolments that are completed
     # the Approvals tab: only the batches created while approval was required; an approved batch is a scheduled one
     total_approvals: int
     total_pending: int

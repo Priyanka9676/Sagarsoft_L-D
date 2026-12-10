@@ -54,13 +54,13 @@ class RecipientGroupOut(CamelModel):
 
 
 class NotificationTypeOut(CamelModel):
-    """One notification type as it applies to the tenant: what it is, its texts and how it is delivered."""
+    """One notification type as it applies here: what it is, its texts and how it is delivered."""
     event_type: NotificationEvent
     name: str
     description: str
     trigger: Literal["automatic", "scheduled", "manual"]
     template_id: int | None = None  # the row in effect (legacy /templates routes); None = built-in defaults only
-    is_customized: bool  # the tenant changed something (reset brings back the defaults)
+    is_customized: bool  # something was changed (reset brings back the defaults)
     is_enabled: bool
     email_enabled: bool
     inapp_enabled: bool
