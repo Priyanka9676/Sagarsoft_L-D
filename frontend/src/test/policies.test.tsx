@@ -114,14 +114,26 @@ describe('General Policy Documents screens', () => {
 })
 
 describe('A policy with a document and a video', () => {
-  const view = (fileName: string | null, videoName: string | null, videoUrl: string | null = null, content: string | null = null) => server.use(
+  const view = (fileName: string | null, videoName: string | null, videoUrl: string | null = null, videoPosition = 0, videoWatched = false) => server.use(
     http.post(url(ROUTES.HRP_VIEW.replace('{versionId}', '7')), () => HttpResponse.json({
       versionId: 7, versionNumber: '1.0', policyNumber: 'HR-1', policyName: 'Leave', isMandatory: false,
-      fileName, videoName, videoUrl, content, viewedAt: '2026-12-14T10:00:00Z', acknowledgedAt: null,
+      fileName, videoName, videoUrl, videoPosition, videoWatched, viewedAt: '2026-12-14T10:00:00Z', acknowledgedAt: null,
     })),
     http.get(url(ROUTES.HRP_VIEW_FILE.replace('{versionId}', '7')), () => new HttpResponse('x', { headers: { 'Content-Type': 'application/octet-stream' } })),
   )
   const switchOption = (name: string) => screen.findByText(name, { selector: '.policy-media-option' }, T)
+  /** The progress the reader saves, and a player whose clock the test moves. */
+  const saved: { position: number; watched: boolean }[] = []
+  const progress = () => server.use(http.post(url(ROUTES.HRP_VIDEO_PROGRESS.replace('{versionId}', '7')), async ({ request }) => {
+    saved.push((await request.json()) as { position: number; watched: boolean })
+    return new HttpResponse(null, { status: 204 })
+  }))
+  const clock = (player: HTMLVideoElement, duration = 35) => {
+    const state = { at: 0 }
+    Object.defineProperty(player, 'currentTime', { configurable: true, get: () => state.at, set: (v: number) => { state.at = v } })
+    Object.defineProperty(player, 'duration', { configurable: true, get: () => duration })
+    return state
+  }
 
   it('plays the video first: the document and Acknowledge wait until it has ended', async () => {
     URL.createObjectURL = () => 'blob:video'
@@ -140,6 +152,93 @@ describe('A policy with a document and a video', () => {
     expect(screen.getByRole('checkbox')).toBeEnabled()
     fireEvent.click(await switchOption('Video')) // and the reader may go back to it
     expect(await screen.findByLabelText('intro.mp4', {}, T)).toBeInstanceOf(HTMLVideoElement)
+    restore()
+  })
+
+  it('does not let the video be skipped ahead or sped up while it still has to be watched', async () => {
+    URL.createObjectURL = () => 'blob:video'
+    URL.revokeObjectURL = () => undefined
+    view(null, 'intro.mp4')
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    const player = (await screen.findByLabelText('intro.mp4', {}, T)) as HTMLVideoElement
+    expect(screen.queryByRole('button', { name: /Download/ })).toBeNull() // the reader offers no download
+    expect(player.getAttribute('controlslist')).toContain('nodownload')
+    let at = 0
+    let rate = 1
+    Object.defineProperty(player, 'currentTime', { configurable: true, get: () => at, set: (v: number) => { at = v } })
+    Object.defineProperty(player, 'playbackRate', { configurable: true, get: () => rate, set: (v: number) => { rate = v } })
+    at = 6
+    fireEvent.timeUpdate(player) // six seconds have played
+    at = 30
+    fireEvent.seeking(player) // dragged ahead
+    expect(at).toBe(6)
+    at = 2
+    fireEvent.seeking(player) // going back is fine
+    expect(at).toBe(2)
+    rate = 2
+    fireEvent.rateChange(player)
+    expect(rate).toBe(1)
+    fireEvent.ended(player) // watched: now it can be moved through freely
+    at = 30
+    fireEvent.seeking(player)
+    expect(at).toBe(30)
+    restore()
+  })
+
+  it('carries on where the reader stopped, and saves how far it gets', async () => {
+    URL.createObjectURL = () => 'blob:video'
+    URL.revokeObjectURL = () => undefined
+    saved.length = 0
+    view(null, 'intro.mp4', null, 12)
+    progress()
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    const player = (await screen.findByLabelText('intro.mp4', {}, T)) as HTMLVideoElement
+    const state = clock(player)
+    fireEvent.loadedMetadata(player)
+    expect(state.at).toBe(12) // not from the start
+    state.at = 30
+    fireEvent.seeking(player) // and still no jumping ahead of that
+    expect(state.at).toBe(12)
+    state.at = 14
+    fireEvent.timeUpdate(player)
+    fireEvent.pause(player)
+    await waitFor(() => expect(saved.at(-1)).toEqual({ position: 14, watched: false }), T)
+    state.at = 35
+    fireEvent.ended(player)
+    await waitFor(() => expect(saved.at(-1)).toEqual({ position: 0, watched: true }), T) // next time: from the start
+    restore()
+  })
+
+  it('keeps the place when switching to the document and back, and on a second viewing', async () => {
+    URL.createObjectURL = () => 'blob:video'
+    URL.revokeObjectURL = () => undefined
+    saved.length = 0
+    view('leave.doc', 'intro.mp4', null, 0, true) // watched before, so both are open
+    progress()
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    fireEvent.click(await screen.findByText('Video', { selector: '.policy-media-option' }, T))
+    const first = (await screen.findByLabelText('intro.mp4', {}, T)) as HTMLVideoElement
+    const state = clock(first)
+    fireEvent.loadedMetadata(first)
+    state.at = 3
+    fireEvent.timeUpdate(first) // left after three seconds, without pausing
+    fireEvent.click(screen.getByText('Document', { selector: '.policy-media-option' }))
+    await waitFor(() => expect(saved.at(-1)).toEqual({ position: 3, watched: false }), T)
+    fireEvent.click(screen.getByText('Video', { selector: '.policy-media-option' }))
+    const again = (await screen.findByLabelText('intro.mp4', {}, T)) as HTMLVideoElement
+    const second = clock(again)
+    fireEvent.loadedMetadata(again)
+    expect(second.at).toBe(3)
+    restore()
+  })
+
+  it('does not ask for the video again once it has been watched', async () => {
+    URL.createObjectURL = () => 'blob:video'
+    URL.revokeObjectURL = () => undefined
+    view(null, 'intro.mp4', null, 35, true)
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    await screen.findByLabelText('intro.mp4', {}, T)
+    expect(screen.getByRole('button', { name: /Acknowledge/ })).toBeEnabled()
     restore()
   })
 

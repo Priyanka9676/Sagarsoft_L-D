@@ -1,8 +1,8 @@
 import { useEffect, useState, type CSSProperties } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button, Checkbox } from 'antd'
-import { ArrowLeft, Check, CircleCheck, Download, Eye, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
-import { acknowledgePolicy, downloadPublished, downloadPublishedVideo, openPolicy, publishedFile, publishedVideo } from '../../api/hrPolicies'
+import { ArrowLeft, Check, CircleCheck, Eye, Maximize2, Minimize2, ZoomIn, ZoomOut } from 'lucide-react'
+import { acknowledgePolicy, downloadPublished, downloadPublishedVideo, openPolicy, publishedFile, publishedVideo, saveVideoProgress } from '../../api/hrPolicies'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/State'
 import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
@@ -26,6 +26,7 @@ export default function PolicyViewerPage() {
   const [expanded, setExpanded] = useState(false)
   const [chosenKind, setChosenKind] = useState<PolicyMediaKind | null>(null)
   const [videoDone, setVideoDone] = useState(false)
+  const [stoppedAt, setStoppedAt] = useState<number | null>(null) // newer than what the page was opened with
 
   useEffect(() => {
     if (!expanded) return
@@ -59,14 +60,26 @@ export default function PolicyViewerPage() {
   const kinds = (['document', 'content', 'video'] as const).filter((k) => (k === 'document' ? !!fileName : k === 'content' ? !!content : hasVideo))
   // A video comes first: until it has played to the end, nothing else opens and Acknowledge stays off.
   // (Whoever has already acknowledged this version is not made to watch it again.)
-  const mustWatch = hasVideo && !videoDone && !data.acknowledgedAt
-  const opening: PolicyMediaKind = content ? 'content' : hasVideo ? 'video' : 'document'
+  const seen = videoDone || data.videoWatched // to the end, now or on an earlier visit
+  const mustWatch = hasVideo && !seen && !data.acknowledgedAt
+  // Someone who has finished the video before starts on the document.
+  const opening: PolicyMediaKind = content ? 'content' : hasVideo && !(data.videoWatched && fileName) ? 'video' : 'document'
   const kind: PolicyMediaKind = mustWatch ? 'video' : chosenKind && kinds.includes(chosenKind) ? chosenKind : opening
-  const watched = () => { setVideoDone(true); setChosenKind(fileName ? 'document' : content ? 'content' : null) } // then the rest opens
+  // A failed save only means the video starts earlier next time, so it is not shown to the reader.
+  const keep = (seconds: number, leaving: boolean, end = false) => {
+    setStoppedAt(seconds) // switching to the document and back carries on from here too
+    saveVideoProgress(versionId, seconds, end, leaving).catch(() => undefined)
+  }
+  const watched = () => {
+    keep(0, false, true) // finished: the next play starts from the beginning
+    setVideoDone(true)
+    setChosenKind(fileName ? 'document' : content ? 'content' : null) // then the rest opens
+  }
   const previewable = kind === 'document' && !!fileName && isPreviewable(fileName)
   const zoom = chosenZoom ?? startZoom(fileName ?? '')
   const step = (by: 1 | -1) => setChosenZoom(ZOOM_STEPS[ZOOM_STEPS.indexOf(zoom) + by] ?? zoom)
-  const canDownload = kind === 'document' ? !!fileName : kind === 'video' && !!videoName // written content and a linked video have nothing to download
+  // No Download button in the reader. A file the browser cannot draw (.doc / .xls / .ppt) still has one on its card,
+  // or it could not be read at all.
   const download = () => (kind === 'video' ? downloadPublishedVideo(versionId, videoName!) : downloadPublished(versionId, fileName!))
 
   return (
@@ -92,7 +105,6 @@ export default function PolicyViewerPage() {
               <Button icon={expanded ? <Minimize2 size={14} /> : <Maximize2 size={14} />} onClick={() => setExpanded(!expanded)}>
                 {expanded ? 'Exit Full Screen' : 'Full Screen'}
               </Button>
-              {canDownload && <Button icon={<Download size={14} />} onClick={() => download().catch((e) => notify.error(e))}>Download</Button>}
             </div>
           )}
         </div>
@@ -109,6 +121,9 @@ export default function PolicyViewerPage() {
               fileName={videoName!}
               onDownload={download}
               onEnded={watched}
+              noSkip={mustWatch}
+              startAt={stoppedAt ?? data.videoPosition}
+              onProgress={keep}
             />
           ) : (
             <PolicyDocument

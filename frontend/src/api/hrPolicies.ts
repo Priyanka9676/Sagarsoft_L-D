@@ -1,4 +1,4 @@
-import { buildPath, del, downloadFile, get, getBlob, post, put, type Query } from './client'
+import { buildPath, del, downloadFile, get, getBlob, post, put, sendKeepalive, type Query } from './client'
 import type { Paged } from './types'
 
 /** API paths used by this module (relative to VITE_API_BASE_URL). {param} placeholders are filled by buildPath. */
@@ -16,6 +16,7 @@ export const hrPolicyPaths = {
   HRP_MY_PENDING: '/lms/hr-policies/my/pending',
   HRP_VIEW: '/lms/hr-policies/view/{versionId}',
   HRP_VIEW_FILE: '/lms/hr-policies/view/{versionId}/file',
+  HRP_VIDEO_PROGRESS: '/lms/hr-policies/view/{versionId}/video-progress',
   HRP_ACKNOWLEDGE: '/lms/hr-policies/view/{versionId}/acknowledge',
   HRP_DASHBOARD: '/lms/hr-policies/dashboard',
   HRP_DASHBOARD_POLICIES: '/lms/hr-policies/dashboard/policies',
@@ -118,6 +119,9 @@ export interface PolicyView {
   videoName: string | null
   videoUrl: string | null
   content: string | null
+  /** where the video resumes (seconds), and whether it has been watched to the end */
+  videoPosition: number
+  videoWatched: boolean
   viewedAt: string | null
   acknowledgedAt: string | null
 }
@@ -196,6 +200,13 @@ export const downloadPublished = (versionId: number, fileName: string) =>
 export const publishedVideo = (versionId: number, signal?: AbortSignal) => getBlob(versionPath(P.HRP_VIEW_FILE, versionId), { video: true }, signal)
 export const downloadPublishedVideo = (versionId: number, fileName: string) =>
   downloadFile(versionPath(P.HRP_VIEW_FILE, versionId), { video: true }, fileName)
+/** `leaving`: the page or the player is going away, so the save must not be cut off with it. */
+export function saveVideoProgress(versionId: number, position: number, watched: boolean, leaving: boolean): Promise<void> {
+  const path = versionPath(P.HRP_VIDEO_PROGRESS, versionId)
+  if (!leaving) return post<void>(path, { body: { position, watched } })
+  sendKeepalive('POST', path, { position, watched })
+  return Promise.resolve()
+}
 export const acknowledgePolicy = (versionId: number) =>
   post<{ message: string }>(versionPath(P.HRP_ACKNOWLEDGE, versionId), { body: { confirm: true } })
 

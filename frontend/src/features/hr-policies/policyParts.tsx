@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
 import DOMPurify from 'dompurify'
 import { Button, Segmented } from 'antd'
 import dayjs from 'dayjs'
@@ -107,10 +107,17 @@ export function PolicyDocument({ loadKey, load, fileName, onDownload, bare = fal
 }
 
 /** A policy video, fetched with the user's token and played from memory with the browser's own controls. */
-export function PolicyVideo({ loadKey, load, fileName, onDownload, onEnded, bare = false }: {
+export function PolicyVideo({ loadKey, load, fileName, onDownload, onEnded, noSkip = false, startAt = 0, onProgress, bare = false }: {
   loadKey: string; load: Loader; fileName: string; onDownload: () => Promise<void>
-  /** Called when the video has played to its end. */
-  onEnded?: () => void
+  /** Called when the video has played to its end, with where that is in seconds. */
+  onEnded?: (seconds: number) => void
+  /** The video still has to be watched: no jumping ahead of what has played, and no speeding it up. */
+  noSkip?: boolean
+  /** Where to carry on from, in seconds: where it was stopped. */
+  startAt?: number
+  /** Told where the video has got to: every few seconds and on pause, and (`leaving`) when the page is left. While it
+   *  still has to be watched that is the furthest point reached; afterwards, simply where it is. */
+  onProgress?: (seconds: number, leaving: boolean) => void
   /** The caller already shows the file's name and its Download button. */
   bare?: boolean
 }) {
@@ -120,6 +127,65 @@ export function PolicyVideo({ loadKey, load, fileName, onDownload, onEnded, bare
     loadKey,
   )
   useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
+
+  const watched = useRef(0) // how far it has played, in seconds
+  const at = useRef(0) // where it is now
+  const reported = useRef(0)
+  const latest = useRef({ report: onProgress, noSkip })
+  useEffect(() => { latest.current = { report: onProgress, noSkip } })
+  const position = () => (latest.current.noSkip ? watched.current : at.current)
+  const save = (leaving = false) => {
+    const now = position()
+    if (!latest.current.report || Math.abs(now - reported.current) < 0.5) return // nothing new
+    reported.current = now
+    latest.current.report(now, leaving)
+  }
+  // Leaving the reader, switching tabs or closing the window saves where it had got to.
+  const saveNow = useRef(save)
+  useEffect(() => { saveNow.current = save })
+  useEffect(() => {
+    const leave = () => saveNow.current(true)
+    window.addEventListener('pagehide', leave)
+    document.addEventListener('visibilitychange', leave)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      document.removeEventListener('visibilitychange', leave)
+      leave()
+    }
+  }, [])
+  // The browser's controls cannot switch off only "forward", so a jump ahead is put back where the viewer had got to.
+  // Going back to see something again is always allowed.
+  const guard = noSkip ? {
+    onSeeking: (e: SyntheticEvent<HTMLVideoElement>) => {
+      const v = e.currentTarget
+      if (v.currentTime > watched.current + 0.5) v.currentTime = watched.current
+    },
+    onRateChange: (e: SyntheticEvent<HTMLVideoElement>) => {
+      if (e.currentTarget.playbackRate > 1) e.currentTarget.playbackRate = 1
+    },
+    controlsList: 'nodownload noplaybackrate', // replaces the reader's 'nodownload' below
+    disablePictureInPicture: true,
+  } : {}
+  const track = {
+    onLoadStart: () => { watched.current = 0; at.current = 0; reported.current = 0 },
+    // Carries on where it was stopped (not when that was the very end).
+    onLoadedMetadata: (e: SyntheticEvent<HTMLVideoElement>) => {
+      const v = e.currentTarget
+      if (startAt > 0 && !(startAt > v.duration - 1)) {
+        watched.current = at.current = reported.current = startAt
+        v.currentTime = startAt
+      }
+    },
+    onTimeUpdate: (e: SyntheticEvent<HTMLVideoElement>) => {
+      const v = e.currentTarget
+      if (v.seeking) return
+      at.current = v.currentTime
+      watched.current = Math.max(watched.current, v.currentTime)
+      if (Math.abs(position() - reported.current) >= 5) save()
+    },
+    // The end has its own report (onEnded), so the pause that comes with it is not saved as a stopping place.
+    onPause: (e: SyntheticEvent<HTMLVideoElement>) => { if (!e.currentTarget.ended) save() },
+  }
 
   return (
     <div className="policy-document policy-video">
@@ -131,7 +197,7 @@ export function PolicyVideo({ loadKey, load, fileName, onDownload, onEnded, bare
       )}
       {error ? <ErrorBlock error={error} onRetry={refetch} />
         : !url ? <LoadingBlock label="Loading video..." />
-        : <video key={url} className="policy-video-player" src={url} controls preload="metadata" aria-label={fileName} onEnded={onEnded} />}
+        : <video key={url} className="policy-video-player" src={url} controls preload="metadata" aria-label={fileName} onEnded={(e) => onEnded?.(e.currentTarget.currentTime)} controlsList={bare ? 'nodownload' : undefined} {...track} {...guard} />}
     </div>
   )
 }
