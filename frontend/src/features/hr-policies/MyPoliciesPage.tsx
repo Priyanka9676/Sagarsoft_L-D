@@ -50,7 +50,7 @@ export default function MyPoliciesPage() {
       <ReportPage>
         {/* wrap-heads: on narrower screens a heading may wrap between words, as in the Course Schedule table */}
         <ListCard className="audit-list policy-table wrap-heads">
-          <ListHead icon={<ClipboardCheck size={16} />} title="General Policy Acknowledgements">
+          <ListHead icon={<ClipboardCheck size={16} />} title="General Documents">
             <Input
               allowClear
               aria-label="Search Policies"

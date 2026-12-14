@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { setNotificationRead } from '../../api/notifications'
-import type { InboxItem } from '../../api/types'
+import { setNotificationRead } from '../../../api/notifications'
+import type { InboxItem } from '../../../api/types'
 import { announceInboxChange, type InboxSource } from './inboxSync'
 
 /**

@@ -392,40 +392,99 @@
 .lms-report .feedback-bar { flex: 1 1 auto; min-width: 0; height: 6px; border-radius: 999px; background: var(--shell-tint-200); overflow: hidden; }
 .lms-report .feedback-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--shell-primary); }
 
-/* Employee Training History: one employee's record. Header card (avatar, name, facts, period + export, details strip),
-   then the tabbed card of trainings / certificates / policies. */
+/* Employee Training History: one employee's record, kept compact so it fits one screen. Header row (avatar, name,
+   facts, period + export), one summary strip (training ring + four figures), then the tabbed card of trainings /
+   certificates / policies. */
 .lms-report .report-back-link { color: var(--brand-primary); font-weight: 600; font-size: 0.9rem; }
-.lms-report .employee-record-head { margin-bottom: 1rem; }
-.lms-report .employee-record-title { display: flex; align-items: center; justify-content: space-between; gap: 14px 20px; flex-wrap: wrap; padding: 18px 24px; }
-.lms-report .erd-identity { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 320px; }
+.lms-report .employee-record-head { margin-bottom: 12px; }
+.lms-report .employee-record-title {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px 20px; flex-wrap: wrap; padding: 12px 20px;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--shell-primary) 11%, var(--shell-surface)), var(--shell-surface) 60%);
+}
+.lms-report .erd-identity { display: flex; align-items: center; gap: 14px; min-width: 0; flex: 1 1 360px; }
 .lms-report .erd-avatar {
-  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 52px; height: 52px; border-radius: 14px;
-  background: color-mix(in srgb, var(--shell-primary) 12%, var(--shell-surface)); color: var(--shell-primary);
-  font-size: 18px; font-weight: 700; letter-spacing: 0.5px;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 50%;
+  background: var(--shell-primary); color: #fff; font-size: 16px; font-weight: 700; letter-spacing: 0.5px;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--shell-primary) 18%, transparent);
 }
-.lms-report .erd-avatar.is-former { background: var(--shell-tint-200); color: var(--shell-text-500); }
-.lms-report .employee-record-name { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 0 4px; font-size: 1.2rem; font-weight: 600; color: var(--shell-text-900); }
+.lms-report .erd-avatar.is-former { background: var(--shell-tint-200); color: var(--shell-text-500); box-shadow: none; }
+.lms-report .employee-record-name { display: flex; align-items: center; gap: 10px; min-width: 0; margin: 0 0 2px; font-size: 1.1rem; font-weight: 700; color: var(--shell-text-900); }
 .lms-report .employee-record-name .tenant-status { flex-shrink: 0; }
-.lms-report .erd-facts { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; font-size: 13px; color: var(--shell-text-500); }
-.lms-report .erd-facts > span + span::before { content: '2'; margin: 0 8px; color: var(--shell-text-400); }
+.lms-report .erd-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; min-width: 0; font-size: 12.5px; color: var(--shell-text-500); }
+.lms-report .erd-fact { display: inline-flex; align-items: center; gap: 5px; min-width: 0; }
+.lms-report .erd-fact-icon { display: inline-flex; flex-shrink: 0; color: var(--shell-text-400); }
+.lms-report .erd-fact-label { color: var(--shell-text-400); white-space: nowrap; }
+.lms-report .erd-fact-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lms-report .erd-fact-label + .erd-fact-value { font-weight: 600; color: var(--shell-text-900); }
 .lms-report .employee-record-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.lms-report .erd-details {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 0; margin: 0;
-  border-top: 1px solid var(--shell-line-150); background: var(--shell-tint-100);
-}
-.lms-report .erd-detail { min-width: 0; padding: 12px 24px; }
-.lms-report .erd-detail + .erd-detail { border-left: 1px solid var(--shell-line-150); }
-.lms-report .erd-detail dt { margin-bottom: 2px; font-size: 11.5px; font-weight: 500; letter-spacing: 0.3px; text-transform: uppercase; color: var(--shell-text-500); }
-.lms-report .erd-detail dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--shell-text-900); }
-.lms-report .erd-detail dd.is-empty { font-weight: 400; color: var(--shell-text-400); }
 
-.lms-report .erd-tabs .line-tabs { margin-bottom: 0; padding: 0 24px; }
+.lms-report .erd-summary.list-card { display: grid; grid-template-columns: minmax(330px, 1.7fr) repeat(4, minmax(0, 1fr)); gap: 1px; margin-bottom: 12px; overflow: hidden; background: var(--shell-line-150); }
+.lms-report .erd-summary > * { background: var(--shell-surface); }
+.lms-report .erd-overview { display: flex; align-items: center; gap: 18px; padding: 10px 20px; }
+.lms-report .erd-ring { position: relative; flex-shrink: 0; width: 66px; height: 66px; }
+.lms-report .erd-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.lms-report .erd-ring circle { fill: none; stroke-width: 14; }
+.lms-report .erd-ring-track { stroke: var(--shell-tint-200); }
+.lms-report .erd-ring-part.is-done { stroke: rgb(22, 163, 74); }
+.lms-report .erd-ring-part.is-going { stroke: rgb(217, 119, 6); }
+.lms-report .erd-ring-part.is-idle { stroke: var(--shell-line-300); }
+.lms-report .erd-ring-label { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.lms-report .erd-ring-label strong { font-size: 15px; color: var(--shell-text-900); }
+.lms-report .erd-overview-body { min-width: 0; }
+.lms-report .erd-overview-body h3 { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--shell-text-900); }
+.lms-report .erd-overview-body ul { display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.lms-report .erd-overview-body li { display: flex; align-items: center; gap: 6px; color: var(--shell-text-500); white-space: nowrap; }
+.lms-report .erd-overview-body li::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--shell-line-300); }
+.lms-report .erd-overview-body li.is-done::before { background: rgb(22, 163, 74); }
+.lms-report .erd-overview-body li.is-going::before { background: rgb(217, 119, 6); }
+.lms-report .erd-overview-body li b { color: var(--shell-text-900); font-variant-numeric: tabular-nums; }
+
+.lms-report .erd-metric {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: 'icon label' 'icon value' 'icon hint';
+  column-gap: 12px; align-content: center; align-items: center; min-width: 0; padding: 10px 28px 10px 16px; border: 0; text-align: left;
+}
+.lms-report .erd-metric.is-link { cursor: pointer; transition: background-color 0.15s; }
+.lms-report .erd-metric.is-link:hover { background: var(--shell-tint-100); }
+.lms-report .erd-metric.is-link:focus-visible { outline: 2px solid var(--shell-primary); outline-offset: -2px; }
+.lms-report .erd-metric-icon { grid-area: icon; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; --erd-tone: rgb(107, 114, 128); background: color-mix(in srgb, var(--erd-tone) 11%, transparent); color: var(--erd-tone); }
+.lms-report .erd-metric-icon.is-blue { --erd-tone: rgb(37, 99, 235); }
+.lms-report .erd-metric-icon.is-amber { --erd-tone: rgb(217, 119, 6); }
+.lms-report .erd-metric-icon.is-red { --erd-tone: rgb(220, 38, 38); }
+.lms-report .erd-metric-icon.is-green { --erd-tone: rgb(22, 163, 74); }
+.lms-report .erd-metric-label { grid-area: label; font-size: 12px; font-weight: 500; color: var(--shell-text-500); }
+.lms-report .erd-metric-value { grid-area: value; font-size: 20px; font-weight: 700; line-height: 1.2; color: var(--shell-text-900); }
+.lms-report .erd-metric-hint { grid-area: hint; line-height: 1.3; font-size: 11.5px; color: var(--shell-text-400); }
+.lms-report .erd-metric-go { position: absolute; right: 8px; top: calc(50% - 8px); color: var(--shell-text-400); }
+
+.lms-report .erd-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; padding: 0 20px; border-bottom: 1px solid var(--shell-line-150); }
+.lms-report .erd-tabs { min-width: 0; max-width: 100%; }
+.lms-report .erd-tabs .line-tabs { margin-bottom: 0; border-bottom: 0; }
+.lms-report .erd-bar .pill-filters { max-width: 100%; margin: 6px 0; overflow-x: auto; }
+@media (min-width: 768px) {
+  .lms-report .erd-records .ant-table-wrapper.tenant-table .ant-table-thead > tr > th { padding-top: 9px; padding-bottom: 9px; }
+  .lms-report .erd-records .ant-table-wrapper.tenant-table .ant-table-tbody > tr > td { padding-top: 7px; padding-bottom: 7px; }
+}
 .lms-report .erd-course { min-width: 0; }
 .lms-report .erd-course-name { font-weight: 600; color: var(--shell-text-900); }
 .lms-report .erd-due { display: flex; flex-direction: column; color: var(--shell-text-500); }
 .lms-report .erd-due.is-overdue { color: var(--bs-danger, #dc3545); }
 .lms-report .erd-due-flag { font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.3px; }
+.lms-report .erd-course-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.lms-report .erd-course-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 9px; background: color-mix(in srgb, var(--shell-primary) 10%, transparent); color: var(--shell-primary); }
+.lms-report .erd-course-icon.is-done { background: color-mix(in srgb, rgb(22, 163, 74) 12%, transparent); color: rgb(22, 163, 74); }
+.lms-report .erd-progress { display: flex; align-items: center; gap: 10px; }
+.lms-report .erd-progress-track { flex: 1 1 auto; height: 6px; overflow: hidden; border-radius: 999px; background: var(--shell-tint-200); }
+.lms-report .erd-progress-track > span { display: block; height: 100%; border-radius: 999px; background: var(--shell-primary); }
+.lms-report .erd-progress.is-done .erd-progress-track > span { background: rgb(22, 163, 74); }
+.lms-report .erd-progress-pct { flex: 0 0 38px; text-align: right; font-size: 12.5px; font-weight: 600; color: var(--shell-text-500); font-variant-numeric: tabular-nums; }
+@media (max-width: 1199.98px) {
+  .lms-report .erd-summary.list-card { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .lms-report .erd-overview { grid-column: 1 / -1; }
+}
 @media (max-width: 767.98px) {
-  .lms-report .employee-record-title, .lms-report .erd-detail { padding-left: 16px; padding-right: 16px; }
-  .lms-report .erd-detail + .erd-detail { border-left: 0; }
+  .lms-report .employee-record-title, .lms-report .erd-overview, .lms-report .erd-bar { padding-left: 16px; padding-right: 16px; }
+  .lms-report .erd-summary.list-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 575.98px) {
+  .lms-report .erd-summary.list-card { grid-template-columns: minmax(0, 1fr); }
 }

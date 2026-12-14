@@ -4,6 +4,7 @@ import { Tooltip } from "antd";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { useBrandIdentity } from "../brand/BrandContext";
+import { LndTag } from "../components/ui/LndTag";
 import { firstAllowedPath, matchItem, visibleGroups } from "./navConfig";
 import { useSidebarCollapse } from "./useSidebarCollapse";
 
@@ -141,8 +142,10 @@ export function Sidebar() {
             <>
               <img className="lms-sidebar-mark-img" src="/sagarsoft-mark.png" alt="" />
               <span className="lms-sidebar-names">
-                <span className="lms-sidebar-name font-display">{identity?.name ?? "Sagarsoft"}</span>
-                <span className="lms-sidebar-tagline">{identity?.headline ?? "Learning Management System"}</span>
+                <span className="lms-sidebar-name font-display">
+                  {identity?.name ?? "Sagarsoft"} <LndTag name={identity?.name ?? "Sagarsoft"} />
+                </span>
+                <span className="lms-sidebar-tagline">{identity?.headline ?? "Learning & Development"}</span>
               </span>
             </>
           )}

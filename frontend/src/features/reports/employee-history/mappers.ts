@@ -3,12 +3,16 @@ import type { Period, RecordTab, TrainingFilter } from './types'
 
 export type Tone = 'green' | 'amber' | 'red' | 'slate'
 
-/** The colour of a training's status pill: passed green, failed or overdue red, under way amber, not started grey. */
+/** The colour of a training's status pill: passed green, failed red, under way amber, not started grey. Overdue is
+ *  flagged beside the due date, so the pill keeps saying how far the training got. */
 export function trainingTone(t: EmployeeTraining): Tone {
   if (t.status === 'completed') return 'green'
-  if (t.isOverdue || t.attemptCount > 0) return 'red'
+  if (t.attemptCount > 0) return 'red'
   return t.status === 'in_progress' ? 'amber' : 'slate'
 }
+
+/** The pill's words: "Enrolled" reads as "Not Started", the same as the quick filter that lists it. */
+export const statusText = (t: EmployeeTraining) => (t.statusLabel === 'Enrolled' ? 'Not Started' : t.statusLabel)
 
 /** "2.5 h", or a dash when the course has no duration. */
 export const hoursText = (h?: number | null) => (h == null ? '-' : `${h} h`)

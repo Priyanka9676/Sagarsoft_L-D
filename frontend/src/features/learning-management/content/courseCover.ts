@@ -5,7 +5,7 @@ import organizationWide from '../../../assets/course-covers/organization-wide.we
 import roleBased from '../../../assets/course-covers/role-based.webp'
 import { absoluteUrl } from '../../../config/env'
 
-/** The built-in cover for each category (same artwork as the platform app), used when a course has no cover image. */
+/** The built-in Sagarsoft cover for each category, used when a course has no cover image. */
 const DEFAULT_COVERS: Record<string, string> = {
   'Organization-wide': organizationWide,
   'Function-based': functionBased,

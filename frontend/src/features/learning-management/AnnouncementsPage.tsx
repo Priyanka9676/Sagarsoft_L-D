@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, Form, Input, Modal, Select, Switch, Tag, Tooltip } from 'antd'
 import { Megaphone, Undo2 } from 'lucide-react'
 import { listBatches, listCourses } from '../../api/learning'
-import { listAnnouncements, postAnnouncement, withdrawAnnouncement } from '../../api/notifications'
+import { listAnnouncements, postAnnouncement, withdrawAnnouncement } from '../../api/announcements'
 import type { Announcement, AnnouncementInput, Course } from '../../api/types'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
 import { ListCard } from '../../components/ui/ListCard'
@@ -12,6 +12,7 @@ import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
 import { PAGE_SIZES, useUrlFilters } from '../../hooks/useUrlFilters'
 import { ContentTable } from './content/ContentTable'
+import { fmtDateTime } from '../../utils/dates'
 
 const TITLE_MAX = 200
 const MESSAGE_MAX = 5000
@@ -92,7 +93,7 @@ export default function AnnouncementsPage() {
             showTotal: (total, [from, to]) => (total === 0 ? '0 items' : `Showing ${from}–${to} of ${total} ${total === 1 ? 'item' : 'items'}`),
           }}
           columns={[
-            { title: 'Posted', width: 180, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{new Date(v).toLocaleString()}</span> },
+            { title: 'Posted', width: 180, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{fmtDateTime(v)}</span> },
             {
               title: 'Announcement', dataIndex: 'title',
               render: (v: string, r) => (

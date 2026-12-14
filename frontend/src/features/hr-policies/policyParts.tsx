@@ -1,18 +1,21 @@
-import { useEffect, type ReactNode } from 'react'
-import { Button } from 'antd'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import DOMPurify from 'dompurify'
+import { Button, Segmented } from 'antd'
 import dayjs from 'dayjs'
-import { Download } from 'lucide-react'
+import { BookOpen, Download, FileText, Video } from 'lucide-react'
 import type { PolicyStatus } from '../../api/hrPolicies'
 import { BrandModal } from '../../components/ui/BrandModal'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/State'
 import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
 import { StatusPill, type PillTone } from '../learning-management/adminParts'
+import { isDirectVideoUrl, toEmbedUrl } from '../../components/ui/embedUrl'
 import { DocumentViewer } from '../learning-management/content/DocumentViewer'
 
 /** File types the picker offers; the API refuses anything else. */
 export const ACCEPTED_FILES = '.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx'
-const PREVIEWABLE = /\.(pdf|docx|pptx)$/i
+export const ACCEPTED_VIDEOS = '.mp4,.webm,.mov,.m4v,.ogv'
+const PREVIEWABLE = /\.(pdf|docx|pptx|xlsx)$/i
 export const isPreviewable = (fileName: string) => PREVIEWABLE.test(fileName)
 
 const STATUS: Record<PolicyStatus, { label: string; tone: PillTone }> = {
@@ -55,10 +58,14 @@ export const dash = (value?: string | number | null) => (value === null || value
 type Loader = (signal: AbortSignal) => Promise<{ blob: Blob }>
 
 /**
- * A policy file, fetched with the user's token (there is no public address for it) and shown from memory. PDF, .docx
- * and .pptx are drawn in the page; other types can only be downloaded.
+ * A policy file, fetched with the user's token (there is no public address for it) and shown from memory. PDF, .docx,
+ * .pptx and .xlsx are drawn in the page; the old formats (.doc, .xls, .ppt) can only be downloaded.
  */
-export function PolicyDocument({ loadKey, load, fileName, onDownload }: { loadKey: string; load: Loader; fileName: string; onDownload: () => Promise<void> }) {
+export function PolicyDocument({ loadKey, load, fileName, onDownload, bare = false }: {
+  loadKey: string; load: Loader; fileName: string; onDownload: () => Promise<void>
+  /** The caller already shows the file's name and its Download button. */
+  bare?: boolean
+}) {
   const notify = useNotify()
   const previewable = isPreviewable(fileName)
   const { data: url, error, refetch } = useQuery(
@@ -69,6 +76,8 @@ export function PolicyDocument({ loadKey, load, fileName, onDownload }: { loadKe
   // Frees the file's memory when it is replaced or the viewer closes (nothing is loaded yet at mount).
   useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
 
+  const download = <Button icon={<Download size={14} />} onClick={() => onDownload().catch((e) => notify.error(e))}>Download</Button>
+
   if (!previewable) {
     return (
       <div className="doc-card">
@@ -77,13 +86,189 @@ export function PolicyDocument({ loadKey, load, fileName, onDownload }: { loadKe
           <div className="doc-card-name text-truncate">{fileName}</div>
           <div className="doc-card-note">This file type cannot be previewed in the browser. Download it to read it.</div>
         </div>
-        <Button icon={<Download size={14} />} onClick={() => onDownload().catch((e) => notify.error(e))}>Download</Button>
+        {download}
       </div>
     )
   }
-  if (error) return <ErrorBlock error={error} onRetry={refetch} />
-  if (!url) return <LoadingBlock label="Loading document..." />
-  return <div className="policy-document"><DocumentViewer key={url} url={url} fileName={fileName} /></div>
+  return (
+    <div className="policy-document">
+      {/* Above the file, so it can be saved even while the preview is loading or has failed. */}
+      {!bare && (
+        <div className="policy-document-bar">
+          <span className="policy-document-name text-truncate">{fileName}</span>
+          {download}
+        </div>
+      )}
+      {error ? <ErrorBlock error={error} onRetry={refetch} />
+        : !url ? <LoadingBlock label="Loading document..." />
+        : <DocumentViewer key={url} url={url} fileName={fileName} />}
+    </div>
+  )
+}
+
+/** A policy video, fetched with the user's token and played from memory with the browser's own controls. */
+export function PolicyVideo({ loadKey, load, fileName, onDownload, onEnded, bare = false }: {
+  loadKey: string; load: Loader; fileName: string; onDownload: () => Promise<void>
+  /** Called when the video has played to its end. */
+  onEnded?: () => void
+  /** The caller already shows the file's name and its Download button. */
+  bare?: boolean
+}) {
+  const notify = useNotify()
+  const { data: url, error, refetch } = useQuery(
+    (signal) => load(signal).then(({ blob }) => (signal.aborted ? '' : URL.createObjectURL(blob))),
+    loadKey,
+  )
+  useEffect(() => () => { if (url) URL.revokeObjectURL(url) }, [url])
+
+  return (
+    <div className="policy-document policy-video">
+      {!bare && (
+        <div className="policy-document-bar">
+          <span className="policy-document-name text-truncate">{fileName}</span>
+          <Button icon={<Download size={14} />} onClick={() => onDownload().catch((e) => notify.error(e))}>Download</Button>
+        </div>
+      )}
+      {error ? <ErrorBlock error={error} onRetry={refetch} />
+        : !url ? <LoadingBlock label="Loading video..." />
+        : <video key={url} className="policy-video-player" src={url} controls preload="metadata" aria-label={fileName} onEnded={onEnded} />}
+    </div>
+  )
+}
+
+/** A message from a YouTube / Vimeo player that says the video has played to its end. */
+function isFinished(raw: unknown): boolean {
+  let m: { event?: string; info?: unknown } | null = null
+  try { m = typeof raw === 'string' ? JSON.parse(raw) : (raw as typeof m) } catch { return false }
+  if (!m || typeof m !== 'object') return false
+  const info = m.info as { playerState?: number } | number | undefined
+  return m.event === 'finish' // Vimeo
+    || (m.event === 'onStateChange' && info === 0) // YouTube
+    || (m.event === 'infoDelivery' && typeof info === 'object' && info?.playerState === 0)
+}
+
+/**
+ * A video that is a link, as on a Course Content video module: YouTube and Vimeo play in their own frame, a direct
+ * .mp4 / .webm / .ogg / .mov link in the browser's player; anything else is only a link. The two frames report when
+ * they finish, so `onEnded` works for them as it does for a file. If they cannot (a blocker), "I Have Finished Watching" is there.
+ */
+export function PolicyExternalVideo({ url, title, onEnded, bare = false }: { url: string; title: string; onEnded?: () => void; bare?: boolean }) {
+  const frame = useRef<HTMLIFrameElement>(null)
+  const embed = toEmbedUrl(url)
+  const youtube = !!embed && embed.includes('youtube')
+  useEffect(() => {
+    if (!embed || !onEnded) return
+    const listen = (e: MessageEvent) => { if (e.source === frame.current?.contentWindow && isFinished(e.data)) onEnded() }
+    window.addEventListener('message', listen)
+    return () => window.removeEventListener('message', listen)
+  }, [embed, onEnded])
+  // Asks the player to report what it does (nothing is sent until the frame has loaded).
+  const subscribe = () => {
+    const target = frame.current?.contentWindow
+    if (!target) return
+    if (youtube) {
+      target.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*')
+      target.postMessage(JSON.stringify({ event: 'command', func: 'addEventListener', args: ['onStateChange'], id: 1, channel: 'widget' }), '*')
+    } else {
+      target.postMessage(JSON.stringify({ method: 'addEventListener', value: 'finish' }), '*')
+    }
+  }
+  return (
+    <div className="policy-document policy-video">
+      {!bare && <div className="policy-document-bar"><span className="policy-document-name text-truncate">{title}</span></div>}
+      {embed ? (
+        <>
+          <iframe
+            ref={frame}
+            src={youtube ? `${embed}?enablejsapi=1` : embed}
+            title={title}
+            onLoad={subscribe}
+            allowFullScreen
+            sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"
+            className="policy-video-frame"
+          />
+          {onEnded && <div className="policy-video-done"><Button size="small" onClick={onEnded}>I Have Finished Watching</Button></div>}
+        </>
+      ) : isDirectVideoUrl(url)
+        ? <video className="policy-video-player" src={url} controls preload="metadata" aria-label={title} onEnded={onEnded} />
+        : <a href={url} target="_blank" rel="noreferrer" className="small">{url}</a>}
+    </div>
+  )
+}
+
+/** What a version is made of: its document, the content written in the editor (hybrid), its video. */
+export type PolicyMediaKind = 'document' | 'content' | 'video'
+const KIND_LOOK: Record<PolicyMediaKind, { label: string; icon: ReactNode }> = {
+  document: { label: 'Document', icon: <FileText size={14} aria-hidden="true" /> },
+  content: { label: 'Content', icon: <BookOpen size={14} aria-hidden="true" /> },
+  video: { label: 'Video', icon: <Video size={14} aria-hidden="true" /> },
+}
+
+/** Written (hybrid) content, as a Course Content hybrid module shows it: the editor's HTML, cleaned. */
+export function PolicyContent({ html }: { html: string }) {
+  // sanitised here; authored by a policy administrator in the content editor, never typed by the reader
+  const clean = useMemo(() => DOMPurify.sanitize(html, { ADD_ATTR: ['target', 'data-name'] }), [html])
+  return (
+    <div className="policy-document policy-content">
+      {/* eslint-disable-next-line react/no-danger */}
+      <div className="module-html light-scope" style={{ color: 'var(--shell-text-700)' }} dangerouslySetInnerHTML={{ __html: clean }} />
+    </div>
+  )
+}
+
+/** Left to right: Document, Content, Video, whichever the version has. The reader picks which one to read. */
+export function MediaSwitch({ kinds, value, onChange, lockedExcept }: {
+  kinds: PolicyMediaKind[]; value: PolicyMediaKind; onChange: (kind: PolicyMediaKind) => void
+  /** Everything but this one is shut (the video that has to be watched first). */
+  lockedExcept?: PolicyMediaKind
+}) {
+  return (
+    <Segmented<PolicyMediaKind>
+      className="policy-media-switch"
+      aria-label="Show"
+      value={value}
+      onChange={onChange}
+      options={kinds.map((kind) => {
+        const locked = !!lockedExcept && kind !== lockedExcept
+        return {
+          value: kind,
+          disabled: locked,
+          label: (
+            <span className="policy-media-option" title={locked ? 'Watch the video to the end to open this' : undefined}>
+              {KIND_LOOK[kind].icon} {KIND_LOOK[kind].label}
+            </span>
+          ),
+        }
+      })}
+    />
+  )
+}
+
+export interface MediaSource { name: string; load: Loader; onDownload: () => Promise<void> }
+
+/** The version's document, written content and/or video: one alone is shown as it is; with more, the switch chooses. */
+export function PolicyMedia({ loadKey, document, video, videoUrl = null, content = null }: {
+  loadKey: string; document: MediaSource | null; video: MediaSource | null
+  /** the video as a link, when there is no video file */
+  videoUrl?: string | null
+  /** the content written in the editor */
+  content?: string | null
+}) {
+  const [chosen, setChosen] = useState<PolicyMediaKind | null>(null)
+  const hasVideo = !!video || !!videoUrl
+  const kinds = (['document', 'content', 'video'] as const).filter((k) => (k === 'document' ? !!document : k === 'content' ? !!content : hasVideo))
+  const kind = chosen && kinds.includes(chosen) ? chosen : kinds[0]
+  return (
+    <>
+      {kinds.length > 1 && <div className="policy-media-bar"><MediaSwitch kinds={kinds} value={kind} onChange={setChosen} /></div>}
+      {kind === 'content' && content ? <PolicyContent html={content} />
+        : kind === 'video' && hasVideo
+          ? (video
+            ? <PolicyVideo loadKey={`${loadKey}-video`} load={video.load} fileName={video.name} onDownload={video.onDownload} />
+            : <PolicyExternalVideo url={videoUrl!} title="Policy video" />)
+          : document && <PolicyDocument loadKey={`${loadKey}-document`} load={document.load} fileName={document.name} onDownload={document.onDownload} />}
+    </>
+  )
 }
 
 export function PreviewModal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {

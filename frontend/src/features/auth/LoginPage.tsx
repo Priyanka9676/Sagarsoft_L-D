@@ -16,6 +16,8 @@ interface FormValues {
   password: string;
 }
 
+// shown above the headline unless Branding saves its own line there
+const DEFAULT_EYEBROW = "Learning and Development (L&D)";
 const DEFAULT_HEADLINE = "Enterprise Capability System";
 const DEFAULT_TAGLINE =
   "Access a practitioner-built capability collective and an integrated learning workspace designed to scale expertise " +
@@ -59,7 +61,7 @@ function layoutOf(raw: Partial<BrandLoginPage> | null | undefined) {
   return {
     bold: raw?.template === "bold",
     centered: raw?.template === "centered",
-    eyebrow: brandText(raw?.eyebrow),
+    eyebrow: brandText(raw?.eyebrow) ?? DEFAULT_EYEBROW,
     cardTitle: brandText(raw?.cardTitle),
     cardSubtitle: brandText(raw?.cardSubtitle),
     helpText: brandText(raw?.helpText),

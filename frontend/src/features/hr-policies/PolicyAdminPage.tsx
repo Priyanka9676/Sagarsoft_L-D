@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { Button, Form, Input } from 'antd'
 import { Download, Eye, Pencil, Plus, RotateCcw, Search, ShieldCheck, Trash2 } from 'lucide-react'
 import {
-  adminPolicies, createPolicy, downloadVersion, policyFilters, removePolicy, restorePolicy, versionFile, type AdminPolicy,
+  adminPolicies, createPolicy, downloadVersion, getPolicy, downloadVersionVideo, policyFilters, removePolicy, restorePolicy, versionFile,
+  versionVideo, type AdminPolicy,
 } from '../../api/hrPolicies'
 import { useAuth } from '../../auth/AuthContext'
 import { P } from '../../auth/privileges'
@@ -12,7 +13,7 @@ import { confirmDialog } from '../../components/ui/confirmOptions'
 import { FieldLabel, FormButtons, SectionTitle } from '../../components/ui/FieldLabel'
 import { IconButton } from '../../components/ui/IconButton'
 import { ListCard } from '../../components/ui/ListCard'
-import { EmptyBlock, ErrorBlock } from '../../components/ui/State'
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '../../components/ui/State'
 import { TruncatedText } from '../../components/ui/TruncatedText'
 import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
@@ -24,7 +25,35 @@ import {
   CategoryField, DepartmentField, DescriptionField, FileFields, LocationField, MandatoryField, PolicyNameField, toFormData,
   type DetailValues, type FileValues,
 } from './policyForm'
-import { day, isPreviewable, ListHead, MandatoryBadge, PolicyDocument, PolicyStatusBadge, PreviewModal } from './policyParts'
+import { day, isPreviewable, ListHead, MandatoryBadge, PolicyMedia, PolicyStatusBadge, PreviewModal } from './policyParts'
+
+/** A row's preview. Written content is not in the list, so a policy that has some is read first. */
+function ListPreview({ row, onClose }: { row: AdminPolicy; onClose: () => void }) {
+  const versionId = row.versionId!
+  const detail = useQuery((signal) => getPolicy(row.id, signal), `policy-preview-detail-${row.id}-${versionId}`, row.hasContent)
+  const content = detail.data?.versions.find((v) => v.id === versionId)?.content ?? null
+  return (
+    <PreviewModal title={row.policyName} onClose={onClose}>
+      {row.hasContent && !detail.data ? (
+        detail.error ? <ErrorBlock error={detail.error} onRetry={detail.refetch} /> : <LoadingBlock />
+      ) : (
+        <PolicyMedia
+          loadKey={`policy-preview-${versionId}`}
+          document={row.fileName ? {
+            name: row.fileName, load: (signal) => versionFile(versionId, signal),
+            onDownload: () => downloadVersion(versionId, row.fileName!),
+          } : null}
+          video={row.videoName ? {
+            name: row.videoName, load: (signal) => versionVideo(versionId, signal),
+            onDownload: () => downloadVersionVideo(versionId, row.videoName!),
+          } : null}
+          videoUrl={row.videoUrl}
+          content={content}
+        />
+      )}
+    </PreviewModal>
+  )
+}
 
 type CreateValues = DetailValues & FileValues & { policyNumber: string }
 
@@ -88,7 +117,7 @@ function CreatePolicyModal({ onClose }: { onClose: () => void }) {
 
           <div className="d-flex flex-column gap-3">
             <SectionTitle>Policy Document</SectionTitle>
-            <FileFields documentLabel="Policy Document (v1.0)" missing="A policy document is required." />
+            <FileFields documentLabel="Policy Document (v1.0)" missing="Add a policy document or a video." />
           </div>
 
           <FormButtons>
@@ -188,17 +217,19 @@ export default function PolicyAdminPage() {
                   title: 'Actions', key: 'actions', width: 164, fixed: 'right', render: (_, p) => (
                     <div className="d-inline-flex gap-1">
                       <IconButton icon={<Pencil size={14} />} title="Edit / Versions" tone="blue" onClick={() => navigate(`/hr-policy-admin/${p.id}`)} />
-                      {p.versionId != null && p.fileName && (
+                      {p.versionId != null && (p.fileName || p.videoName || p.videoUrl || p.hasContent) && (
                         <>
                           <IconButton
                             icon={<Eye size={14} />} tone="purple"
-                            title={isPreviewable(p.fileName) ? 'Preview' : 'Preview / Download'}
+                            title={p.fileName && !isPreviewable(p.fileName) ? 'Preview / Download' : 'Preview'}
                             onClick={() => setPreview(p)}
                           />
-                          <IconButton
-                            icon={<Download size={14} />} title="Download" tone="slate"
-                            onClick={() => downloadVersion(p.versionId!, p.fileName!).catch((e) => notify.error(e))}
-                          />
+                          {p.fileName && (
+                            <IconButton
+                              icon={<Download size={14} />} title="Download" tone="slate"
+                              onClick={() => downloadVersion(p.versionId!, p.fileName!).catch((e) => notify.error(e))}
+                            />
+                          )}
                         </>
                       )}
                       {p.isActive && has(P.policyAdmin) && <IconButton icon={<Trash2 size={14} />} title="Delete" tone="red" onClick={() => remove(p)} />}
@@ -224,16 +255,7 @@ export default function PolicyAdminPage() {
         </ListCard>
         </ReportPage>
         {creating && <CreatePolicyModal onClose={() => setCreating(false)} />}
-        {preview?.versionId != null && preview.fileName && (
-          <PreviewModal title={preview.policyName} onClose={() => setPreview(null)}>
-            <PolicyDocument
-              loadKey={`policy-preview-${preview.versionId}`}
-              load={(signal) => versionFile(preview.versionId!, signal)}
-              fileName={preview.fileName}
-              onDownload={() => downloadVersion(preview.versionId!, preview.fileName!)}
-            />
-          </PreviewModal>
-        )}
+        {preview?.versionId != null && <ListPreview row={preview} onClose={() => setPreview(null)} />}
       </ContentLook>
     )
   }

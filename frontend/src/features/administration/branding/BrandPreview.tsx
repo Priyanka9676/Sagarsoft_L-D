@@ -7,6 +7,7 @@ import { ArrowRight, Award, Bell, BookOpen, Building2, CalendarDays, ChartColumn
 import { brandImageSrc, type BrandDraft } from './previewModel'
 import { loginLayout } from './brandForm'
 import { alpha, brandPalette, type Palette } from '../../../brand/palette'
+import { LndTag } from '../../../components/ui/LndTag'
 import './BrandPreview.css'
 
 export type PreviewView = 'signin' | 'workspace'
@@ -564,9 +565,11 @@ function WorkspaceScreen({ d, tenantName }: { d: BrandDraft; tenantName: string 
           <img src={logo ?? '/sagarsoft-mark.png'} alt="" data-hl="logo" />
           {!logo && (
             <span className="bp-side-names">
-              <strong data-hl="displayName">{d.displayName.trim() || 'Sagarsoft'}</strong>
+              <strong data-hl="displayName">
+                {d.displayName.trim() || 'Sagarsoft'} <LndTag name={d.displayName} />
+              </strong>
               <span className="bp-side-name" data-hl="headline">
-                {d.loginHeadline.trim() || 'Learning Management System'}
+                {d.loginHeadline.trim() || 'Learning & Development'}
               </span>
             </span>
           )}

@@ -33,6 +33,8 @@ export function errorFrom(status: number, data: unknown): ApiError {
   const fieldErrors: Record<string, string> = {}
   let message = ''
   if (typeof detail === 'string') message = detail
+  // an unexpected server error answers { title, message }
+  else if (detail && !Array.isArray(detail)) message = String((detail as { message?: unknown }).message ?? '')
   else if (Array.isArray(detail)) {
     for (const d of detail as { loc?: unknown[]; msg?: string }[]) {
       const field = Array.isArray(d.loc) ? String(d.loc[d.loc.length - 1]) : ''

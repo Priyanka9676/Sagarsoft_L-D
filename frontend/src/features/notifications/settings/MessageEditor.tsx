@@ -8,7 +8,7 @@ import { previewNotificationType } from '../../../api/notifications'
 import { errorMessage } from '../../../api/client'
 import type { NotificationPreview, NotificationType } from '../../../api/types'
 import { useDebounced } from '../../../hooks/useUrlFilters'
-import { NotificationItem } from '../../notifications/NotificationItem'
+import { NotificationItem } from '../inbox/NotificationItem'
 import { placeholderLabel } from './meta'
 
 type Channel = 'inapp' | 'email'

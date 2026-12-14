@@ -4,13 +4,14 @@ import userEvent from '@testing-library/user-event'
 import { App as AntApp, Modal } from 'antd'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import * as api from '../api/notifications'
+import * as announcementApi from '../api/announcements'
 import { listBatches, listCourses } from '../api/learning'
 import type { Announcement, InboxItem, NotificationConfig, NotificationType } from '../api/types'
-import NotificationSettingsPage from '../features/administration/notification-settings/NotificationSettingsPage'
+import NotificationSettingsPage from '../features/notifications/settings/NotificationSettingsPage'
 import AnnouncementsPage from '../features/learning-management/AnnouncementsPage'
-import { timeAgo } from '../features/notifications/inboxSync'
-import MyNotificationsPage from '../features/notifications/MyNotificationsPage'
-import { NotificationBell } from '../features/notifications/NotificationBell'
+import { timeAgo } from '../features/notifications/inbox/inboxSync'
+import MyNotificationsPage from '../features/notifications/inbox/MyNotificationsPage'
+import { NotificationBell } from '../features/notifications/inbox/NotificationBell'
 
 // confirmDialog opens app-wide popups that outlive a test's render: clear them so the next test starts clean
 afterEach(() => {
@@ -29,12 +30,11 @@ vi.mock('../api/notifications', () => ({
   resetNotificationType: vi.fn(),
   previewNotificationType: vi.fn(),
   testNotificationType: vi.fn(),
-  listAnnouncements: vi.fn(),
-  postAnnouncement: vi.fn(),
-  withdrawAnnouncement: vi.fn(),
 }))
+vi.mock('../api/announcements', () => ({ listAnnouncements: vi.fn(), postAnnouncement: vi.fn(), withdrawAnnouncement: vi.fn() }))
 vi.mock('../api/learning', () => ({ listCourses: vi.fn(), listBatches: vi.fn() }))
 const m = vi.mocked(api)
+const a = vi.mocked(announcementApi)
 
 const item = (id: number, over: Partial<InboxItem> = {}): InboxItem => ({
   id, eventType: 'course_enrolled', eventName: 'Course Enrollment', title: `Enrolled in Course ${id}`, message: 'It runs in December.',
@@ -413,7 +413,7 @@ const announcement = (over: Partial<Announcement> = {}): Announcement => ({
 
 describe('Announcements', () => {
   beforeEach(() => {
-    m.listAnnouncements.mockResolvedValue({ items: [announcement()], total: 1, page: 1, pageSize: 15 })
+    a.listAnnouncements.mockResolvedValue({ items: [announcement()], total: 1, page: 1, pageSize: 15 })
     vi.mocked(listCourses).mockResolvedValue([{ id: 1, name: 'Fire Safety' }] as never)
     vi.mocked(listBatches).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 30 } as never)
   })
@@ -426,24 +426,24 @@ describe('Announcements', () => {
   })
 
   it('posts a new one to a course', async () => {
-    m.postAnnouncement.mockResolvedValue(announcement({ id: 8, title: 'Exam on Friday', recipientCount: 12 }))
+    a.postAnnouncement.mockResolvedValue(announcement({ id: 8, title: 'Exam on Friday', recipientCount: 12 }))
     show(<AnnouncementsPage />, '/?courseId=1')
     await userEvent.click(await screen.findByRole('button', { name: /New Announcement/ }))
     const dialog = await screen.findByRole('dialog')
     await userEvent.type(within(dialog).getByPlaceholderText(/Live session moved/), 'Exam on Friday')
     await userEvent.type(within(dialog).getByPlaceholderText(/What do the learners need to know/), 'Bring a pen.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Post Announcement' }))
-    await waitFor(() => expect(m.postAnnouncement).toHaveBeenCalledWith({ courseId: 1, batchId: null, title: 'Exam on Friday', message: 'Bring a pen.' }))
+    await waitFor(() => expect(a.postAnnouncement).toHaveBeenCalledWith({ courseId: 1, batchId: null, title: 'Exam on Friday', message: 'Bring a pen.' }))
     expect(await screen.findByText('Sent to 12 people.')).toBeInTheDocument()
   })
 
   it('withdraws one after confirming', async () => {
-    m.withdrawAnnouncement.mockResolvedValue(undefined)
+    a.withdrawAnnouncement.mockResolvedValue(undefined)
     show(<AnnouncementsPage />)
     await userEvent.click(await screen.findByRole('button', { name: 'Withdraw Room change' }))
     const confirm = await screen.findByRole('dialog')
     await userEvent.click(within(confirm).getByRole('button', { name: 'Withdraw' }))
-    await waitFor(() => expect(m.withdrawAnnouncement).toHaveBeenCalledWith(7))
+    await waitFor(() => expect(a.withdrawAnnouncement).toHaveBeenCalledWith(7))
   })
 })
 

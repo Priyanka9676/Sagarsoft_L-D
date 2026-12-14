@@ -41,10 +41,11 @@ describe('Course Catalog', () => {
     expect(Object.fromEntries(first)).toEqual({ sort: 'title', order: 'asc', page: '1', pageSize: '20' })
 
     const safety = card('Workplace Safety')
-    for (const text of ['Priya Sharma', 'Self-paced', 'English', 'B1', 'B2', 'G3', '#fire', '4.5', '12 learners', 'Enrolled', 'Open for Enrollment']) {
+    for (const text of ['Priya Sharma', 'Self-paced', 'English', 'B1', 'B2', 'G3', '#fire', '4.5', '12 learners', 'Enrolled']) {
       expect(safety.getByText(text)).toBeInTheDocument()
     }
     expect(safety.getByRole('link', { name: 'Go to Course' })).toHaveAttribute('href', '/my-learning/1')
+    expect(card('POSH Awareness').getByText('Open for Enrollment')).toBeInTheDocument()
     expect(card('Information Security').getByText('Enrollment Closed')).toBeInTheDocument()
     expect(card('POSH Awareness').getByText('No ratings yet')).toBeInTheDocument()
     expect(card('POSH Awareness').queryByRole('link', { name: 'Go to Course' })).not.toBeInTheDocument()
@@ -72,15 +73,42 @@ describe('Course Catalog', () => {
     restore()
   })
 
-  it('sends the duration and enrollment filters as the API expects them', async () => {
+  it('filters by category from the chips, and "All courses" turns them off', async () => {
     const { calls, restore } = await renderApp('/course-catalog', LEARNER_PRIVILEGES)
     await screen.findAllByTestId('catalog-card')
-    await pickOption(screen.getByRole('combobox', { name: 'Duration' }), '1 to 3 hours')
-    await waitFor(() => expect(searches(calls).at(-1)?.get('minHours')).toBe('1.01'))
-    expect(searches(calls).at(-1)?.get('maxHours')).toBe('3')
+    const chips = within(screen.getByRole('group', { name: 'Category' }))
+    const all = chips.getByRole('button', { name: 'All courses' })
+    const first = (await chips.findAllByRole('button'))[1]
+    await userEvent.click(first)
+    await waitFor(() => expect(searches(calls).at(-1)?.get('category')).toBe(first.textContent))
+    expect(first).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(all)
+    await waitFor(() => expect(cardNames()).toHaveLength(5))
+    expect(all).toHaveAttribute('aria-pressed', 'true')
+    restore()
+  })
+
+  it('sends the enrollment filter as the API expects it', async () => {
+    const { calls, restore } = await renderApp('/course-catalog', LEARNER_PRIVILEGES)
+    await screen.findAllByTestId('catalog-card')
     await pickOption(screen.getByRole('combobox', { name: 'Enrollment' }), 'Closed for Enrollment')
     await waitFor(() => expect(cardNames()).toEqual(['Information Security']))
     expect(searches(calls).at(-1)?.get('availability')).toBe('closed')
+    restore()
+  })
+
+  it('sends the difficulty, duration, delivery mode and language filters', async () => {
+    const { calls, restore } = await renderApp('/course-catalog?level=Foundation&language=English', LEARNER_PRIVILEGES)
+    await waitFor(() => expect(searches(calls).at(-1)?.get('level')).toBe('Foundation'))
+    expect(searches(calls).at(-1)?.get('language')).toBe('English')
+    expect(screen.getByRole('combobox', { name: 'Difficulty Level' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument()
+
+    await pickOption(screen.getByRole('combobox', { name: 'Delivery Mode' }), 'Blended')
+    await waitFor(() => expect(searches(calls).at(-1)?.get('deliveryMode')).toBe('Blended'))
+    await pickOption(screen.getByRole('combobox', { name: 'Duration' }), '1 to 3 hours')
+    await waitFor(() => expect(searches(calls).at(-1)?.get('minHours')).toBe('1.01'))
+    expect(searches(calls).at(-1)?.get('maxHours')).toBe('3')
     restore()
   })
 

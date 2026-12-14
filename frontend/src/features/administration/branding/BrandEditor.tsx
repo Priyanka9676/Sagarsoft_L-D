@@ -323,7 +323,7 @@ export function BrandEditor({
 
         <div className="be-grid">
           <div className="be-form">
-            <Section n={1} id="general" tab={tab} title="General Information" desc="The names learners see across the platform">
+            <Section n={1} id="general" tab={tab} title="General Information" desc="The names learners see across the app">
               <div className="be-fields">
                 <Field label="Brand Name" required error={errors.displayName}>
                   <Input
@@ -333,7 +333,7 @@ export function BrandEditor({
                     status={errors.displayName ? 'error' : undefined}
                     onChange={(e) => set('displayName', e.target.value)}
                   />
-                  {!errors.displayName && <p className="be-help">Name displayed across the platform.</p>}
+                  {!errors.displayName && <p className="be-help">Name displayed across the app.</p>}
                 </Field>
                 <Field label="Short Name" required error={errors.shortName}>
                   <Input
@@ -413,7 +413,7 @@ export function BrandEditor({
               </div>
             </Section>
 
-            <Section n={4} id="template" tab={tab} title="Login Page Template" desc="Choose how the tenant login page is displayed.">
+            <Section n={4} id="template" tab={tab} title="Login Page Template" desc="Choose how the login page is displayed.">
               <div className={`be-templates${glassOffered ? '' : ' is-two'}`} role="radiogroup" aria-label="Login Page Template">
                 {TEMPLATES.filter((t) => t.id !== 'centered' || glassOffered).map((t) => {
                   const active = draft.loginPage.template === t.id

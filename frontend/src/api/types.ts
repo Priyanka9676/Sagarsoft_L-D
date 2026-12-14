@@ -788,6 +788,9 @@ export interface MyLearningItem {
   startDate?: string;
   endDate?: string;
   dueDate?: string;
+  /** when the employee was enrolled */
+  assignedAt?: string | null;
+  completedAt?: string | null;
   status: EnrollmentStatus;
   progressPct: number;
   isExpired: boolean;

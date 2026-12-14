@@ -214,7 +214,7 @@ export function QuizPanel({ enrollmentId, courseName, passScore, onPassed, previ
         open={confirmOpen}
         title="Submit Final Assessment?"
         onCancel={() => { if (!busy) setConfirmOpen(false) }}
-        maskClosable={!busy}
+        mask={{ closable: !busy }}
         footer={[
           <Button key="back" disabled={busy} onClick={() => setConfirmOpen(false)}>Go Back</Button>,
           <Button key="submit" type="primary" loading={busy} onClick={submit}>Submit Quiz</Button>,

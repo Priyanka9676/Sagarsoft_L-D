@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom'
-import { ArrowLeft, Award, BookOpenCheck, Check, Clock, Gauge, TriangleAlert } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
+import { useAuth } from '../../../auth/AuthContext'
+import { P } from '../../../auth/privileges'
 import { ListCard } from '../../../components/ui/ListCard'
 import { ErrorBlock, LoadingBlock } from '../../../components/ui/State'
-import { DownloadButton, PeriodFilter, ReportPage, StatTiles } from '../reportUi'
+import { DownloadButton, PeriodFilter, ReportPage } from '../reportUi'
 import { CertificateTable } from './components/CertificateTable'
 import { EmployeeProfileCard } from './components/EmployeeProfileCard'
 import { PolicyTable } from './components/PolicyTable'
+import { RecordSummary } from './components/RecordSummary'
 import { RecordTabs } from './components/RecordTabs'
 import { TrainingPreviews } from './components/TrainingPreviews'
 import { TrainingTable } from './components/TrainingTable'
@@ -26,6 +29,7 @@ function BackLink() {
  *  without a report privilege, and no question-by-question score report (it shows the correct answers). */
 export default function EmployeeRecordPage({ self = false }: { self?: boolean }) {
   const r = useEmployeeRecord(self)
+  const { user, has } = useAuth()
   const back = self ? null : <BackLink />
 
   if (!r.valid) return <ReportPage>{back}<ErrorBlock message="Employee not found." /></ReportPage>
@@ -46,17 +50,7 @@ export default function EmployeeRecordPage({ self = false }: { self?: boolean })
         </>}
       />
 
-      <StatTiles
-        cols="row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xxl-6"
-        tiles={[
-          { label: 'Trainings', value: s.trainings, hint: `${s.inProgress} in progress · ${s.notStarted} not started`, icon: <BookOpenCheck size={20} />, tone: 'purple' },
-          { label: 'Completed', value: s.completed, hint: `${s.completionRate}% completion rate`, icon: <Check size={20} />, tone: 'green' },
-          { label: 'Training Hours', value: s.trainingHours, hint: 'Of completed courses', icon: <Clock size={20} />, tone: 'blue' },
-          { label: 'Average Score', value: s.averageScore != null ? `${s.averageScore}%` : '-', hint: 'Final assessments passed', icon: <Gauge size={20} />, tone: 'slate' },
-          { label: 'Certificates', value: s.certificates, hint: `${s.validCertificates} still valid`, icon: <Award size={20} />, tone: 'amber' },
-          { label: 'Overdue', value: s.overdue, hint: s.overdue ? 'Past the due date' : 'Nothing overdue', icon: <TriangleAlert size={20} />, tone: 'red' },
-        ]}
-      />
+      <RecordSummary summary={s} onCertificates={() => r.setTab('certificates')} onOverdue={r.showOverdue} />
 
       <ListCard className="audit-list erd-records">
         <RecordTabs
@@ -74,6 +68,7 @@ export default function EmployeeRecordPage({ self = false }: { self?: boolean })
             emptyText={trainings.length ? `No ${filterLabel} trainings.` : 'No trainings in this period.'}
             onPreview={r.setPreview}
             scoreReports={!self}
+            canContinue={has(P.learningLaunch) && (self || employee.userId === user?.id)}
           />
         )}
         {r.tab === 'certificates' && <CertificateTable rows={r.certificates} onPreview={r.setPreview} />}

@@ -3,7 +3,7 @@ import { Clock, GraduationCap, Send, ShieldCheck, UserCog, Users, Zap } from 'lu
 import type { NotificationTrigger, RecipientGroup } from '../../../api/types'
 
 /** The icon of each notification type lives with the notifications, so the bell and this page look alike. */
-export { typeIcon } from '../../notifications/eventLook'
+export { typeIcon } from '../inbox/eventLook'
 
 /** The overview's groups, in this order. */
 export const TRIGGER_GROUPS: { trigger: NotificationTrigger; label: string; hint: string; icon: LucideIcon }[] = [

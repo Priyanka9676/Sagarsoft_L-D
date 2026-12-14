@@ -1,4 +1,5 @@
 import { adminPaths } from './admin'
+import { announcementPaths } from './announcements'
 import { authPaths } from './auth'
 import { authoringPaths } from './authoring'
 import { calendarPaths } from './calendar'
@@ -13,5 +14,5 @@ import { selfPaths } from './self'
  * Every API path in one lookup, for the mock transport and tests only. Application code uses the paths
  * exported by the api module it lives in (adminPaths, authPaths, ...); do not import this from features.
  */
-export const ROUTES = { ...authPaths, ...adminPaths, ...reportPaths, ...learningPaths, ...authoringPaths, ...selfPaths, ...hrPolicyPaths, ...platformPaths, ...notificationPaths, ...calendarPaths } as const
+export const ROUTES = { ...authPaths, ...adminPaths, ...reportPaths, ...learningPaths, ...authoringPaths, ...selfPaths, ...hrPolicyPaths, ...platformPaths, ...notificationPaths, ...announcementPaths, ...calendarPaths } as const
 export type RouteKey = keyof typeof ROUTES

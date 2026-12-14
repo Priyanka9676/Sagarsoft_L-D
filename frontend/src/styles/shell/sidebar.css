@@ -87,10 +87,10 @@
 /* the mark: beside the name, and on its own when the sidebar is collapsed */
 .lms-sidebar-brand img.lms-sidebar-mark-img {
   flex-shrink: 0;
-  width: 40px;
-  height: 32px;
-  padding: 4px;
-  border-radius: 8px;
+  width: 42px;
+  height: 40px;
+  padding: 5px;
+  border-radius: 10px;
   background: #fff; /* a plate: the orange mark must show on any brand colour, orange included */
 }
 /* A brand's own logo covers the whole header inside its padding and keeps its proportions. */
@@ -117,10 +117,11 @@
   white-space: nowrap;
 }
 .lms-sidebar-name {
+  align-self: flex-start; /* only as wide as the name, so the L&D line under it ends there */
   color: var(--side-text);
-  font-size: 16px;
-  font-weight: 700;
-  line-height: 1.25;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.1;
   letter-spacing: -0.01em;
 }
 .lms-sidebar-tagline {

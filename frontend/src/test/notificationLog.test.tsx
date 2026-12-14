@@ -3,11 +3,11 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { App as AntApp } from 'antd'
 import { MemoryRouter } from 'react-router-dom'
-import { listNotificationLogs } from '../api/admin'
-import NotificationLogPage from '../features/administration/NotificationLogPage'
+import { listNotificationLogs } from '../api/notifications'
+import NotificationLogPage from '../features/notifications/log/NotificationLogPage'
 
-vi.mock('../api/admin', () => ({ listNotificationLogs: vi.fn() }))
 vi.mock('../api/notifications', () => ({
+  listNotificationLogs: vi.fn(),
   getNotificationLogSummary: vi.fn().mockResolvedValue({ total: 57, sent: 40, pending: 2, failed: 5, skipped: 10, inAppRead: 3, inAppUnread: 4, byChannelAndStatus: [] }),
   exportNotificationLogs: vi.fn(),
   resendNotification: vi.fn(),

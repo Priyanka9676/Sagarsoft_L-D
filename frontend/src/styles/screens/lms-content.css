@@ -162,6 +162,14 @@
 .doc-pages { overflow-x: hidden; }
 .doc-pages .docx-wrapper, .doc-pages .docx-wrapper > section.docx { max-width: 100%; box-sizing: border-box; overflow-x: hidden; }
 .doc-pages .docx-wrapper > section.docx img, .doc-pages .docx-wrapper > section.docx table { max-width: 100%; }
+/* Excel sheets: unlike pages, a wide sheet is not scaled to fit - it scrolls sideways. */
+.doc-pages.doc-sheet, .cp-body .doc-pages.doc-sheet { overflow-x: auto; }
+.doc-sheet table { border-collapse: collapse; min-width: 100%; background: var(--shell-surface); color: var(--shell-text-900); font-size: 13px; }
+.doc-sheet td { border: 1px solid var(--shell-line-200); padding: 5px 10px; min-width: 64px; max-width: 360px; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc-sheet td.is-numeric { text-align: right; white-space: nowrap; }
+.doc-sheet-tabs { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 8px; }
+.doc-sheet-tab { flex: none; padding: 4px 12px; border: 1px solid var(--shell-line-200); border-radius: 8px; background: transparent; color: var(--shell-text-500); font-size: 12.5px; }
+.doc-sheet-tab.is-active { border-color: var(--shell-primary); background: var(--shell-primary); color: var(--shell-on-primary); }
 .module-preview-body, .module-html { display: flow-root; }
 /* video modules have two extra fields (link, size), so their drop area is a little shorter to keep the form on one screen */
 .media-drop.is-compact:not(.has-file) { min-height: 110px; }

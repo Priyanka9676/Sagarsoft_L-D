@@ -22,11 +22,12 @@ const show = (page: ReactElement) => render(<AntApp><MemoryRouter>{page}</Memory
 beforeEach(() => vi.resetAllMocks())
 
 describe('menu', () => {
-  it('shows the administration pages to those who manage settings only', () => {
+  it('shows each administration page only to those with its own privilege', () => {
     const labels = (has: (p: string) => boolean) => visibleGroups(has).flatMap((g) => g.items.map((i) => i.label))
     const pages = ['Course Categories', 'Audit Log']
-    expect(labels((p) => p === 'settings.manage')).toEqual(pages)
-    expect(labels((p) => p === 'learning.view')).toEqual(['My Learning', 'My Training History', 'Calendar', 'Course Catalog'])
+    expect(labels((p) => p === 'course_category.manage' || p === 'audit_log.view')).toEqual(pages)
+    expect(labels((p) => p === 'settings.manage')).toEqual([])
+    expect(labels((p) => p === 'learning.view')).toEqual(['My Learning'])
   })
 })
 

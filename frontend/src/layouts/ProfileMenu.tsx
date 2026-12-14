@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Dropdown, Tooltip } from 'antd'
 import { ChevronDown, Globe, Lock, LogOut } from 'lucide-react'
+import { ROLE_NAMES } from '../auth/accountRank'
 import { useAuth } from '../auth/AuthContext'
 import { ChangePasswordModal } from './ChangePasswordModal'
 import { TimeZoneModal } from './TimeZoneModal'
@@ -39,7 +40,7 @@ export function ProfileMenu() {
             <Tooltip title={isLongName ? user.name : undefined}>
               <span className="lms-user-name d-block">{displayName}</span>
             </Tooltip>
-            <span className="lms-user-role d-block">{user.role}</span>
+            <span className="lms-user-role d-block">{ROLE_NAMES[user.role] ?? user.role}</span>
           </span>
           <ChevronDown size={14} className="lms-user-caret" aria-hidden="true" />
         </button>

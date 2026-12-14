@@ -10,6 +10,7 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 describe('My Learning views', () => {
+  const statusFilter = (label: string) => within(screen.getByRole('group', { name: 'Course Status' })).getByRole('button', { name: new RegExp(`^${label}`) })
   const inGrid = async () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Grid View' }, { timeout: 8000 }))
     return screen.findAllByTestId('learning-card')
@@ -23,7 +24,6 @@ describe('My Learning views', () => {
   it('shows the course cover in both views, and the default artwork when there is none or it fails to load', async () => {
     const { restore } = await renderApp('/my-learning', LEARNER_PRIVILEGES)
     await inList()
-    for (const closed of document.querySelectorAll('.course-group-header[aria-expanded="false"]')) await userEvent.click(closed)
     expect([...document.querySelectorAll('.course-row-cover')].some((i) => i.getAttribute('src')?.includes('/courses/covers/safety.png'))).toBe(true)
     const cards = await inGrid()
     const img = cards.map((c) => c.querySelector('.course-grid-cover img') as HTMLImageElement).find((i) => i.getAttribute('src')?.includes('/courses/covers/')) as HTMLImageElement
@@ -33,14 +33,13 @@ describe('My Learning views', () => {
     restore()
   }, 40000)
 
-  it('opens as a grid, groups by category, and List view and Grid view show the same courses with their actions as icons', async () => {
+  it('opens as a grid, and List view and Grid view show the same courses with their actions as icons', async () => {
     const { restore } = await renderApp('/my-learning', LEARNER_PRIVILEGES)
     await screen.findAllByTestId('learning-card', {}, { timeout: 8000 })
     expect(screen.getByRole('button', { name: 'Grid View' })).toHaveAttribute('aria-pressed', 'true')
     const rows = await inList()
     const names = rows.map((r) => r.querySelector('.course-row-title')?.textContent)
     expect(screen.getByRole('button', { name: 'List View' })).toHaveAttribute('aria-pressed', 'true')
-    expect(document.querySelectorAll('.course-group').length).toBeGreaterThan(0)
     const start = within(rows[0]).getByRole('link', { name: /(Start|Continue) course/ })
     expect(start.getAttribute('href')).toMatch(/^\/my-learning\/\d+\/learn\?from=assigned$/)
     expect(start.textContent).toBe('')
@@ -52,7 +51,7 @@ describe('My Learning views', () => {
     restore()
   }, 40000)
 
-  it('opens only the first group, a closed one opens on click, and a search opens them all', async () => {
+  it('shows every course at once; a category chip narrows them, and a search looks through all categories', async () => {
     const item = (enrollmentId: number, courseName: string, category: string) => ({
       enrollmentId, courseId: enrollmentId, courseName, category, status: 'enrolled', progressPct: 0, isExpired: false, feedbackSubmitted: false,
     })
@@ -62,42 +61,30 @@ describe('My Learning views', () => {
     })))
     const { restore } = await renderApp('/my-learning', LEARNER_PRIVILEGES)
     await screen.findAllByTestId('learning-card', {}, { timeout: 8000 })
-    const headers = () => [...document.querySelectorAll('.course-group-header')] as HTMLElement[]
-    const expanded = () => headers().map((h) => h.getAttribute('aria-expanded'))
     const shown = () => screen.queryAllByTestId('learning-card').length
-    expect(expanded()).toEqual(['true', 'false', 'false'])
+    const chip = (name: RegExp) => within(screen.getByRole('group', { name: 'Category' })).getByRole('button', { name })
+    expect(shown()).toBe(3)
+    await userEvent.click(chip(/^Yota/))
+    expect(chip(/^Yota/)).toHaveAttribute('aria-pressed', 'true')
     expect(shown()).toBe(1)
-    await userEvent.click(headers()[1])
-    expect(expanded()).toEqual(['true', 'true', 'false'])
-    expect(shown()).toBe(2)
-    await userEvent.click(headers()[1])
-    // a match in a closed group is not hidden
     await userEvent.type(screen.getByRole('textbox', { name: 'Search Courses' }), 'course')
     expect(shown()).toBe(3)
-    await userEvent.clear(screen.getByRole('textbox', { name: 'Search Courses' }))
-    expect(expanded()).toEqual(['true', 'false', 'false'])
+    expect(chip(/^All categories/)).toHaveAttribute('aria-pressed', 'true')
     restore()
   }, 40000)
 
-  it('collapsing a group hides its courses', async () => {
-    const { restore } = await renderApp('/my-learning', LEARNER_PRIVILEGES)
-    const before = (await inList()).length
-    await userEvent.click(document.querySelector('.course-group-header') as HTMLElement)
-    expect(screen.queryAllByTestId('learning-row').length).toBeLessThan(before)
-    restore()
-  }, 40000)
-
-  it('search narrows the courses, and the status pills change the tab in the URL', async () => {
+  it('search narrows the courses, and the status counts change the tab in the URL', async () => {
     const { restore, calls } = await renderApp('/my-learning', LEARNER_PRIVILEGES)
     const rows = await inList()
-    const name = rows[0].querySelector('.course-row-title')?.textContent as string
+    const name = 'POSH Awareness' // one course only: the two "Workplace Safety" ones share a name
+    expect(rows.length).toBeGreaterThan(1)
     await userEvent.type(screen.getByRole('textbox', { name: 'Search Courses' }), name)
     expect(screen.getAllByTestId('learning-row')).toHaveLength(1)
     await userEvent.clear(screen.getByRole('textbox', { name: 'Search Courses' }))
     await userEvent.type(screen.getByRole('textbox', { name: 'Search Courses' }), 'zzz-no-such-course')
     expect(screen.getByText('No courses match your search.')).toBeInTheDocument()
     await userEvent.clear(screen.getByRole('textbox', { name: 'Search Courses' }))
-    await userEvent.click(screen.getByText('Completed', { selector: '.ant-segmented-item-label, .ant-segmented-item-label *' }))
+    await userEvent.click(statusFilter('Completed'))
     await screen.findByRole('button', { name: 'Preview Certificate' }, { timeout: 8000 })
     expect(calls.some((c) => c.query.includes('tab=completed'))).toBe(true)
     restore()
@@ -144,13 +131,12 @@ describe('My Learning views', () => {
   it('All (the default, tab=assigned) lists every course; Not started asks for tab=not_started and lists only the not started ones', async () => {
     const { restore, calls } = await renderApp('/my-learning', LEARNER_PRIVILEGES)
     await inList()
-    for (const closed of document.querySelectorAll('.course-group-header[aria-expanded="false"]')) await userEvent.click(closed)
     const stats = document.querySelector('.learning-stats')?.textContent ?? ''
     const total = screen.getAllByTestId('learning-row').length
     expect(total).toBeGreaterThan(1)
     expect(stats).toContain(`Total${total}`)
     expect(calls.some((c) => c.query.includes('tab=assigned'))).toBe(true)
-    await userEvent.click(screen.getByText('Not Started', { selector: '.ant-segmented-item-label, .ant-segmented-item-label *' }))
+    await userEvent.click(statusFilter('Not Started'))
     await vi.waitFor(() => expect(calls.some((c) => c.query.includes('tab=not_started'))).toBe(true))
     await vi.waitFor(() => expect(screen.getAllByTestId('learning-row').length).toBeLessThan(total))
     for (const row of screen.getAllByTestId('learning-row')) expect(within(row).getByText('Not Started')).toBeInTheDocument()

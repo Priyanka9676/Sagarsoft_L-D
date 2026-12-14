@@ -11,6 +11,7 @@ import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
 import { PAGE_SIZES, useSearchText, useUrlFilters } from '../../hooks/useUrlFilters'
 import { ContentTable } from '../learning-management/content/ContentTable'
+import { fmtDateTime } from '../../utils/dates'
 
 const words = (s: string) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
 
@@ -84,7 +85,7 @@ export default function AuditLogPage() {
             showTotal: (total, [from, to]) => (total === 0 ? '0 items' : `Showing ${from}–${to} of ${total} ${total === 1 ? 'item' : 'items'}`),
           }}
           columns={[
-            { title: 'When', width: 200, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{new Date(v).toLocaleString()}</span> },
+            { title: 'When', width: 200, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{fmtDateTime(v)}</span> },
             { title: 'Action', width: 220, dataIndex: 'action', render: words },
             { title: 'Area', width: 160, dataIndex: 'entityType', render: (v: string | null) => (v ? words(v) : '') },
             { title: 'Performed By', width: 180, dataIndex: 'performedBy' },

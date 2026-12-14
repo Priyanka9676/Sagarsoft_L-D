@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Button, Input } from 'antd'
-import { ArrowRight, Ban, Building2, Check, Lock, RotateCcw, ShieldCheck, X } from 'lucide-react'
+import { ArrowRight, Ban, Check, RotateCcw, ShieldCheck, X } from 'lucide-react'
 import { updateCourse } from '../../../api/authoring'
 import type { CourseDetail } from '../../../api/types'
 import { BrandModal } from '../../../components/ui/BrandModal'
@@ -16,9 +16,8 @@ const RESTORES = ['It shows in learner course lists again', 'Learners can start 
 const KEPT = ['Modules and quiz questions', 'Enrollments and progress', 'Issued certificates']
 
 /**
- * Deactivate (an Active course: a reason is required) or Re-activate (an Inactive course) a course the tenant created,
- * laid out like the platform's course status popup: the course on a rail on the left, what changes and the reason on
- * the right. Deactivating hides the course from learners; existing enrollments are not deleted.
+ * Deactivate (an Active course: a reason is required) or Re-activate (an Inactive course) a course: the course on a
+ * rail on the left, what changes and the reason on the right. Deactivating hides the course from learners; existing enrollments are not deleted.
  */
 export function DeactivateCourseModal({ course, onClose, onDone }: { course: CourseDetail | null; onClose: () => void; onDone: () => void }) {
   const notify = useNotify()
@@ -33,65 +32,6 @@ export function DeactivateCourseModal({ course, onClose, onDone }: { course: Cou
   const reasonError = deactivating && touched && trimmed.length < REASON_MIN ? `Please enter a reason (at least ${REASON_MIN} characters).` : ''
   const action = deactivating ? 'Deactivate course' : 'Re-activate course'
   const cover = courseCoverUrl(course, coverFailed)
-  // A course assigned from the Sagarsoft platform can't be deactivated here (the server refuses it): like the platform's
-  // "Can't deactivate this course" popup, say why instead of offering the action.
-  const blocked = !course.isTenantCreation
-  const rail = (
-    <aside className="csm-rail">
-      <div className="csm-cover-wrap">
-        <img className="csm-cover" src={cover} onError={() => setCoverFailed(cover)} alt="" />
-        {course.code && <span className="csm-cover-code">{course.code}</span>}
-      </div>
-      <div className="csm-course-name" title={course.name}>{course.name}</div>
-      <div className="csm-meta"><span className="csm-cat">{course.category}</span></div>
-      <div className="csm-kept">
-        <div className="csm-kept-title"><ShieldCheck size={14} aria-hidden="true" /> Always Kept</div>
-        {KEPT.map((k) => <div key={k} className="csm-kept-row"><Check size={12} aria-hidden="true" /> {k}</div>)}
-      </div>
-    </aside>
-  )
-  if (blocked) {
-    return (
-      <BrandModal
-        open
-        destroyOnHidden
-        title="Can't Deactivate This Course"
-        subtitle="It is assigned to your organisation from the Sagarsoft platform."
-        icon={<Lock size={20} />}
-        onCancel={onClose}
-        footer={
-          <div className="d-flex align-items-center justify-content-end gap-3">
-            <Button size="large" type="primary" onClick={onClose}>Got It</Button>
-          </div>
-        }
-      >
-        <div className="csm is-blocked" style={{ minHeight: 'min(560px, calc(100vh - 240px))' }}>
-          {rail}
-          <div className="csm-main">
-            <div className="csm-loaded">
-              <div className="csm-blocked">
-                <span className="csm-blocked-icon"><Lock size={18} aria-hidden="true" /></span>
-                <div>
-                  <b>Assigned from the platform - it can't be deactivated here</b>
-                  <span>Only courses your organisation created can be edited or deactivated. Sagarsoft manages the courses it assigns.</span>
-                </div>
-              </div>
-              <section>
-                <div className="csm-section-head"><span>What You Can Do</span></div>
-                <div className="csm-empty">
-                  <Building2 size={18} aria-hidden="true" />
-                  <div>
-                    <b>Preview it, schedule batches and enrol learners</b>
-                    <span>To stop using it, ask Sagarsoft support to remove it from your organisation.</span>
-                  </div>
-                </div>
-              </section>
-            </div>
-          </div>
-        </div>
-      </BrandModal>
-    )
-  }
 
   const close = () => { if (!saving) onClose() }
   const confirm = async () => {

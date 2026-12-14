@@ -53,6 +53,8 @@ const ALL_PRIVS = [
   "user.manage",
   "role.manage",
   "settings.manage",
+  "course_category.manage",
+  "audit_log.view",
   "notification_template.manage",
   "notification_log.view",
   "announcement.manage",
@@ -68,8 +70,10 @@ const ALL_PRIVS = [
   "batch.approve",
   "enrollment.manage",
   "content.view",
-  "certificate_template.view",
   "learning.view",
+  "training_history.view",
+  "calendar.view",
+  "course_catalog.view",
   "learning.launch",
   "progress.write_own",
   "certificate.view_own",
@@ -79,6 +83,9 @@ const LEARNER_PRIVS = [
   "policy.acknowledge",
   "dashboard.view",
   "learning.view",
+  "training_history.view",
+  "calendar.view",
+  "course_catalog.view",
   "learning.launch",
   "progress.write_own",
   "certificate.view_own",
@@ -88,6 +95,9 @@ const LEARNER_PRIVS = [
 const privNames: Record<string, string> = {
   "dashboard.view": "View Dashboard",
   "learning.view": "View My Learning",
+  "training_history.view": "My Training History",
+  "calendar.view": "Calendar",
+  "course_catalog.view": "Course Catalog",
   "learning.launch": "Launch Courses",
   "progress.write_own": "Save Own Course Progress",
   "certificate.view_own": "View Own Certificates",
@@ -95,6 +105,8 @@ const privNames: Record<string, string> = {
   "user.manage": "Manage Users",
   "role.manage": "Manage Roles and Privileges",
   "settings.manage": "Manage LMS Settings",
+  "course_category.manage": "Course Categories",
+  "audit_log.view": "Audit Log",
   "notification_template.manage": "Manage Notification Templates",
   "notification_log.view": "View Notification Log",
   "announcement.manage": "Post Course Announcements",
@@ -110,13 +122,12 @@ const privNames: Record<string, string> = {
   "batch.approve": "Approve or Reject Batches",
   "enrollment.manage": "Manage Enrollments",
   "content.view": "View LMS Content",
-  "certificate_template.view": "View Certificate Templates",
 };
 const moduleOf = (code: string) => {
   if (code.startsWith("dashboard")) return "dashboard";
   if (/^(learning|progress|certificate\.view_own|feedback)/.test(code)) return "self_service";
   if (code.startsWith("report")) return "reports";
-  if (/^(batch|enrollment|content|certificate_template|calendar)/.test(code))
+  if (/^(batch|enrollment|content|calendar)/.test(code))
     return "learning_mgmt";
   return "administration";
 };
@@ -223,7 +234,7 @@ const courses: CourseDetail[] = [
     passScore: 70,
     hasScorm: true,
     moduleCount: 3,
-    isTenantCreation: false,
+    isTenantCreation: true,
     courseCertificateId: "00000000-0000-4000-8000-0000000000c1",
     tenantCertificateId: "00000000-0000-4000-8000-0000000000a1",
     tenantCertificateName: "Workplace Safety Award",
@@ -242,7 +253,7 @@ const courses: CourseDetail[] = [
     passScore: 80,
     hasScorm: true,
     moduleCount: 2,
-    isTenantCreation: false,
+    isTenantCreation: true,
     courseCertificateId: "00000000-0000-4000-8000-0000000000c1",
     tenantCertificateId: "00000000-0000-4000-8000-000000000001",
     tenantCertificateName: null,
@@ -269,7 +280,7 @@ const courses: CourseDetail[] = [
     passScore: 75,
     hasScorm: false,
     moduleCount: 4,
-    isTenantCreation: false,
+    isTenantCreation: true,
     courseCertificateId: null,
     tenantCertificateId: "00000000-0000-4000-8000-000000000001",
     tenantCertificateName: null,
@@ -443,7 +454,7 @@ let inbox: InboxItem[] = [
     readAt: minutesAgo(1400), createdAt: minutesAgo(1500) },
 ];
 const unreadCount = () => inbox.filter((n) => !n.isRead).length;
-const SAMPLE_PLACEHOLDERS = ["recipient_name", "learner_name", "tenant_name", "course_name"];
+const SAMPLE_PLACEHOLDERS = ["recipient_name", "learner_name", "company_name", "course_name"];
 const notifType = (eventType: string, name: string, trigger: NotificationType["trigger"], extra: Partial<NotificationType> = {}): NotificationType => ({
   eventType, name, description: `When ${name.toLowerCase()} happens.`, trigger, isCustomized: false, isEnabled: true,
   emailEnabled: true, inappEnabled: true, recipientGroups: ["learner"], allowedRecipientGroups: ["learner", "reporting_manager"],
@@ -480,6 +491,7 @@ const learning: MyLearningItem[] = [
     startDate: "2026-10-01",
     endDate: "2026-11-30",
     dueDate: "2026-11-15",
+    assignedAt: "2026-10-01T09:00:00Z",
     status: "in_progress",
     progressPct: 40,
     isExpired: false,
@@ -493,6 +505,7 @@ const learning: MyLearningItem[] = [
     batchName: "POSH Pune",
     startDate: "2026-11-01",
     endDate: "2026-12-15",
+    assignedAt: "2026-12-02T09:00:00Z",
     status: "enrolled",
     progressPct: 0,
     isExpired: false,
@@ -506,6 +519,8 @@ const learning: MyLearningItem[] = [
     batchName: "InfoSec 2025",
     startDate: "2026-01-01",
     endDate: "2027-02-01",
+    assignedAt: "2026-12-01T09:00:00Z",
+    completedAt: "2026-12-07T09:00:00Z",
     status: "completed",
     progressPct: 100,
     isExpired: false,
@@ -523,6 +538,7 @@ const learning: MyLearningItem[] = [
     progressPct: 10,
     isExpired: true,
     endDate: "2026-03-01",
+    assignedAt: "2026-02-02T09:00:00Z",
     feedbackSubmitted: false,
   },
 ];
@@ -541,7 +557,7 @@ const completionRows: CompletionRow[] = Array.from({ length: 37 }, (_, i) => {
     category: courses[i % 3].category,
     batchName: "Batch " + ((i % 3) + 1),
     status,
-    statusLabel: status === "completed" ? `Pass (${attempts} attempt${attempts === 1 ? "" : "s"})` : attempts ? `Failed (${attempts} attempt${attempts === 1 ? "" : "s"})` : "Enrolled",
+    statusLabel: status === "completed" ? (attempts ? `Pass (${attempts} attempt${attempts === 1 ? "" : "s"})` : "Completed") : attempts ? `Failed (${attempts} attempt${attempts === 1 ? "" : "s"})` : "Enrolled",
     attemptCount: attempts,
     progressPct: [100, 55, 0][i % 3],
     score: i % 3 === 0 ? 70 + (i % 30) : null,

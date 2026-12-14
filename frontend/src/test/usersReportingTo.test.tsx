@@ -37,7 +37,7 @@ describe('Users: "Reporting To" in the add-user popup', () => {
     const { restore, dialog } = await openAddUser()
     await userEvent.click(dialog.getByLabelText('Reporting To'))
     expect(await screen.findByText('Asha Rao (Admin)', {}, T)).toBeInTheDocument()
-    expect(screen.getByText('Vikram Shah (Hr)')).toBeInTheDocument()
+    expect(screen.getByText('Vikram Shah (HR)')).toBeInTheDocument()
     expect(screen.getByText('Vikram Shah 7 (Manager)')).toBeInTheDocument()
     expect(screen.queryByText('Meera Iyer (Employee)')).not.toBeInTheDocument() // an employee
     expect(screen.queryByText(/Kiran Patel 21/)).not.toBeInTheDocument() // a manager who is inactive

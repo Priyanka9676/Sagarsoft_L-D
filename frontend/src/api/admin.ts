@@ -1,6 +1,6 @@
 import { REFERENCE_TTL_MS, buildPath, downloadFile, get, invalidate, patch, post, put, type Query } from './client'
 import type {
-  CertificateTemplateInput, CertificateTemplateUpdate, CreatedUser, LmsSettings, LmsUser, NotificationLogItem, Paged, Privilege, Role,
+  CertificateTemplateInput, CertificateTemplateUpdate, CreatedUser, LmsSettings, LmsUser, Privilege, Role,
   ReportingToOption, TenantCertificateTemplate, UserFilterOptions, UserImportResult, UserInput, UsersPage,
 } from './types'
 
@@ -23,7 +23,6 @@ export const adminPaths = {
   CERTIFICATE_DEFAULT_LOGO: '/lms/certificate-templates/default-logo',
   CERTIFICATE_UPLOAD_IMAGE: '/lms/certificate-templates/upload-image',
   CERTIFICATE_UPLOAD_SIGNATURE: '/lms/certificate-templates/upload-signature',
-  NOTIFICATION_LOGS: '/lms/notifications/logs',
 } as const
 
 // ---- users ----
@@ -94,11 +93,6 @@ export async function saveSettings(body: LmsSettings) {
   invalidate(adminPaths.SETTINGS)
   return r
 }
-
-// ---- notifications ----
-// the per-type settings (texts, channels, recipients, reminders), the inbox and announcements are in notifications.ts
-export const listNotificationLogs = (query: Query, signal?: AbortSignal) =>
-  get<Paged<NotificationLogItem>>(adminPaths.NOTIFICATION_LOGS, { query, signal })
 
 // ---- certificate templates (Admin Panel > Certificate): the tenant's own, and the Kanvas ones it can use
 export const listCertificateTemplates = (signal?: AbortSignal) => get<TenantCertificateTemplate[]>(adminPaths.CERTIFICATE_TEMPLATES, { signal })

@@ -3,7 +3,8 @@ import { Link, useParams } from 'react-router-dom'
 import { Button, Form, Input, Modal } from 'antd'
 import { Archive, ArrowLeft, Check, CircleAlert, CloudUpload, Download, Eye, FolderCheck, History, Megaphone, Send, X } from 'lucide-react'
 import {
-  downloadVersion, getPolicy, policyFilters, updatePolicy, uploadVersion, versionAction, versionFile,
+  downloadVersion, downloadVersionVideo, getPolicy, policyFilters, updatePolicy, uploadVersion, versionAction, versionFile,
+  versionVideo,
   type PolicyDetail, type PolicyVersion, type VersionAction,
 } from '../../api/hrPolicies'
 import { useAuth } from '../../auth/AuthContext'
@@ -16,7 +17,7 @@ import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
 import { ContentLook } from '../learning-management/content/ContentLook'
 import { DetailFields, FileFields, MandatoryField, toFormData, type DetailValues, type FileValues } from './policyForm'
-import { day, dayTime, PolicyDocument, PolicyStatusBadge, PreviewModal, records } from './policyParts'
+import { day, dayTime, PolicyMedia, PolicyStatusBadge, PreviewModal, records } from './policyParts'
 
 /** A card's header, as the previous LMS's: icon, title and (optionally) the count. */
 function CardHead({ icon, title, count }: { icon: ReactNode; title: string; count?: number }) {
@@ -123,7 +124,7 @@ function NewVersion({ policyId, onUploaded }: { policyId: number; onUploaded: (p
     <div className="policy-card">
       <CardHead icon={<CloudUpload size={16} />} title="Upload New Version" />
       <Form<FileValues> form={form} layout="vertical" requiredMark={false} className="policy-form">
-        <FileFields documentLabel="Replacement Document" missing="A replacement document is required." />
+        <FileFields documentLabel="Replacement Document" missing="Add a replacement document or a video." />
         <div>
           <Button type="primary" loading={busy} onClick={upload}>Upload as New Version</Button>
           <p className="policy-help">Starts as Draft — it won&apos;t affect the currently published version until it goes through review and is published.</p>
@@ -183,12 +184,14 @@ function VersionEntry({ version, live, onAction, onReject, onPreview }: {
             <PolicyStatusBadge status={version.status} />
             {live && <Badge tone="purple">Live</Badge>}
           </div>
-          <div className="policy-sub">{version.fileName} · uploaded {day(version.uploadedAt)}</div>
+          <div className="policy-sub">{[version.fileName, version.content && 'Written content', version.videoName ?? (version.videoUrl && 'Video link')].filter(Boolean).join(' · ')} · uploaded {day(version.uploadedAt)}</div>
           {version.rejectionReason && <div className="policy-error"><CircleAlert size={13} aria-hidden="true" /> Rejected: {version.rejectionReason}</div>}
         </div>
         <div className="d-flex gap-1 flex-shrink-0">
           <IconButton icon={<Eye size={14} />} title="Preview" tone="purple" onClick={() => onPreview(version)} />
-          <IconButton icon={<Download size={14} />} title="Download" tone="slate" onClick={() => downloadVersion(version.id, version.fileName).catch((e) => notify.error(e))} />
+          {version.fileName && (
+            <IconButton icon={<Download size={14} />} title="Download" tone="slate" onClick={() => downloadVersion(version.id, version.fileName!).catch((e) => notify.error(e))} />
+          )}
         </div>
       </div>
       {steps.length > 0 && <div className="d-flex gap-2 flex-wrap mt-2">{steps}</div>}
@@ -257,11 +260,18 @@ function EditPolicy({ initial }: { initial: PolicyDetail }) {
 
       {preview && (
         <PreviewModal title={`v${preview.versionNumber}`} onClose={() => setPreview(null)}>
-          <PolicyDocument
+          <PolicyMedia
             loadKey={`policy-preview-${preview.id}`}
-            load={(signal) => versionFile(preview.id, signal)}
-            fileName={preview.fileName}
-            onDownload={() => downloadVersion(preview.id, preview.fileName)}
+            document={preview.fileName ? {
+              name: preview.fileName, load: (signal) => versionFile(preview.id, signal),
+              onDownload: () => downloadVersion(preview.id, preview.fileName!),
+            } : null}
+            video={preview.videoName ? {
+              name: preview.videoName, load: (signal) => versionVideo(preview.id, signal),
+              onDownload: () => downloadVersionVideo(preview.id, preview.videoName!),
+            } : null}
+            videoUrl={preview.videoUrl}
+            content={preview.content}
           />
         </PreviewModal>
       )}

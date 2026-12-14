@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Button, ConfigProvider, Input, Pagination, Select, Tooltip } from 'antd'
 import dayjs from 'dayjs'
-import { CalendarDays, Clock, Languages, LucideProvider, MonitorPlay, Search, Star, UserRound, Users, X } from 'lucide-react'
+import { ArrowRight, CalendarDays, CircleCheck, Clock, Languages, LucideProvider, MonitorPlay, Search, Star, UserRound, Users, X } from 'lucide-react'
 import { getCourseSearchOptions, searchCourses } from '../../api/learning'
 import type { CourseSearchItem, CourseSearchQuery, CourseSort } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
@@ -87,27 +87,28 @@ function Tags({ label, values }: { label: string; values?: string[] }) {
   )
 }
 
+/** One state per card: being enrolled matters more to the learner than whether others can still join. */
+function Status({ item }: { item: CourseSearchItem }) {
+  if (item.myEnrollmentId != null) return <span className="catalog-status is-enrolled"><CircleCheck size={13} aria-hidden="true" />Enrolled</span>
+  const closed = item.enrollmentOpen === false
+  return <span className={`catalog-status ${closed ? 'is-closed' : 'is-open'}`}><span className="dot" />{closed ? 'Enrollment Closed' : 'Open for Enrollment'}</span>
+}
+
 function CatalogCard({ item }: { item: CourseSearchItem }) {
   const { has } = useAuth()
-  const enrolled = item.myEnrollmentId != null
+  const canOpen = item.myEnrollmentId != null && has(P.learningLaunch)
   return (
-    <article className="course-grid-card catalog-card h-100 d-flex flex-column" data-testid="catalog-card" aria-label={item.name}>
-      <div className="course-grid-cover position-relative">
+    <article className={`course-grid-card catalog-card h-100 d-flex flex-column${canOpen ? ' is-openable' : ''}`} data-testid="catalog-card" aria-label={item.name}>
+      <div className="course-grid-cover">
         <Cover item={item} />
-        <div className="catalog-badges">
-          {enrolled && <span className="course-status-pill is-blue"><span className="dot" />Enrolled</span>}
-          <span className={`course-status-pill ${item.enrollmentOpen === false ? 'is-slate' : 'is-active'}`}>
-            <span className="dot" />{item.enrollmentOpen === false ? 'Enrollment Closed' : 'Open for Enrollment'}
-          </span>
-        </div>
       </div>
       <div className="course-grid-body">
         <div className="catalog-card-head">
           <span className="course-grid-code">{item.code}</span>
-          {item.level && <span className="catalog-level">{item.level}</span>}
+          <Status item={item} />
         </div>
         <h3 className="course-grid-name" title={item.name}>{item.name}</h3>
-        <div className="catalog-category">{item.category}</div>
+        <div className="catalog-category">{item.category}{item.level && <span className="catalog-level">{item.level}</span>}</div>
         {item.description && <p className="catalog-desc" title={item.description}>{item.description}</p>}
         <div className="course-grid-facts catalog-facts">
           {hoursLabel(item.durationHours) && <span><Clock size={13} aria-hidden="true" />{hoursLabel(item.durationHours)}</span>}
@@ -123,13 +124,27 @@ function CatalogCard({ item }: { item: CourseSearchItem }) {
         <div className="catalog-card-foot">
           <Rating item={item} />
           <span className="catalog-stat"><Users size={13} aria-hidden="true" />{plural(item.learnerCount, 'learner')}</span>
-          {item.publishedAt && <span className="catalog-stat" title="Published"><CalendarDays size={13} aria-hidden="true" />{day(item.publishedAt)}</span>}
+          {item.publishedAt && <span className="catalog-stat catalog-date" title="Published"><CalendarDays size={13} aria-hidden="true" />{day(item.publishedAt)}</span>}
         </div>
-        {enrolled && has(P.learningLaunch) && (
-          <Link to={courseOutlinePath(item.myEnrollmentId!)} className="catalog-open">Go to Course</Link>
+        {canOpen && (
+          <Link to={courseOutlinePath(item.myEnrollmentId!)} className="catalog-open">Go to Course<ArrowRight size={15} aria-hidden="true" /></Link>
         )}
       </div>
     </article>
+  )
+}
+
+/** The categories as one-click chips (several can be on at once; "All courses" turns them off). */
+function CategoryChips({ value, options, onChange }: { value: string; options: string[]; onChange: (v: string) => void }) {
+  const picked = listOf(value)
+  const chip = (label: string, on: boolean, next: string[]) => (
+    <button key={label} type="button" className={`catalog-chip${on ? ' is-active' : ''}`} aria-pressed={on} onClick={() => onChange(next.join(','))}>{label}</button>
+  )
+  return (
+    <div className="catalog-chips" role="group" aria-label="Category">
+      {chip('All courses', !picked.length, [])}
+      {options.map((o) => chip(o, picked.includes(o), picked.includes(o) ? picked.filter((v) => v !== o) : [...picked, o]))}
+    </div>
   )
 }
 
@@ -154,8 +169,8 @@ function MultiFilter({ label, value, options, onChange, empty }: { label: string
 
 /**
  * Course Catalog: search the organisation's published courses by title, code, description, instructor, keywords, band
- * and grade; filter by category, difficulty, duration, delivery mode, language and enrollment availability; sort by
- * title, publication date, rating or popularity. Every choice lives in the URL, so a search can be bookmarked or shared.
+ * and grade; filter by category (chips), difficulty, duration, delivery mode, language, band, grade and enrollment
+ * availability; sort by title, publication date, rating or popularity. Every choice lives in the URL, so a search can be bookmarked or shared.
  */
 export default function CourseCatalogPage() {
   const contentTheme = useContentTheme()
@@ -174,10 +189,10 @@ export default function CourseCatalogPage() {
     level: f.level || undefined,
     deliveryMode: f.deliveryMode || undefined,
     language: f.language || undefined,
-    band: f.band || undefined,
-    grade: f.grade || undefined,
     minHours: duration?.minHours,
     maxHours: duration?.maxHours,
+    band: f.band || undefined,
+    grade: f.grade || undefined,
     availability: f.availability === 'open' || f.availability === 'closed' ? f.availability : undefined,
     sort: sortChoice.sort,
     order: sortChoice.order,
@@ -201,18 +216,46 @@ export default function CourseCatalogPage() {
     <ConfigProvider theme={contentTheme}>
     <LucideProvider strokeWidth={1.75}>
     <div className="lms-content-page course-catalog" ref={top}>
-      <ListCard className="mb-3">
+      <ListCard className="catalog-panel">
         <div className="pill-toolbar catalog-toolbar">
           <Input
             allowClear
             aria-label="Search Courses"
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Search by title, code, description, instructor, keyword, band or grade"
-            prefix={<Search size={14} color="var(--shell-text-400)" aria-hidden="true" />}
+            placeholder="Search by title, code, instructor or keyword"
+            prefix={<Search size={15} color="var(--shell-text-400)" aria-hidden="true" />}
             className="catalog-search"
           />
-          <div className="ms-auto d-flex align-items-center gap-2">
+          <div className="catalog-filters" role="group" aria-label="Filters">
+            <MultiFilter label="Difficulty Level" value={f.level} options={o?.levels ?? []} onChange={(v) => set({ level: v })} />
+            <Select
+              aria-label="Duration"
+              placeholder="Duration"
+              allowClear
+              className="catalog-filter"
+              popupMatchSelectWidth={false}
+              value={duration?.value}
+              options={DURATION_CHOICES.map(({ value, label }) => ({ value, label }))}
+              onChange={(v?: string) => set({ duration: v ?? '' })}
+            />
+            <MultiFilter label="Delivery Mode" value={f.deliveryMode} options={o?.deliveryModes ?? []} onChange={(v) => set({ deliveryMode: v })} />
+            <MultiFilter label="Language" value={f.language} options={o?.languages ?? []} onChange={(v) => set({ language: v })} empty="No course lists a language yet" />
+            <MultiFilter label="Band" value={f.band} options={o?.bands ?? []} onChange={(v) => set({ band: v })} empty="No course lists a band yet" />
+            <MultiFilter label="Grade" value={f.grade} options={o?.grades ?? []} onChange={(v) => set({ grade: v })} empty="No course lists a grade yet" />
+            <Select
+              aria-label="Enrollment"
+              placeholder="Enrollment"
+              allowClear
+              className="catalog-filter"
+              popupMatchSelectWidth={false}
+              value={f.availability || undefined}
+              options={AVAILABILITY_CHOICES}
+              onChange={(v?: string) => set({ availability: v ?? '' })}
+            />
+            {filtered && <Button type="link" icon={<X size={14} />} onClick={clearAll}>Clear All</Button>}
+          </div>
+          <div className="catalog-sortby">
             <span className="catalog-muted small">Sort by</span>
             <Select
               aria-label="Sort By"
@@ -223,43 +266,18 @@ export default function CourseCatalogPage() {
             />
           </div>
         </div>
-        <div className="catalog-filters" role="group" aria-label="Filters">
-          <MultiFilter label="Category" value={f.category} options={o?.categories ?? []} onChange={(v) => set({ category: v })} />
-          <MultiFilter label="Difficulty Level" value={f.level} options={o?.levels ?? []} onChange={(v) => set({ level: v })} />
-          <Select
-            aria-label="Duration"
-            placeholder="Duration"
-            allowClear
-            className="catalog-filter"
-            popupMatchSelectWidth={false}
-            value={duration?.value}
-            options={DURATION_CHOICES.map(({ value, label }) => ({ value, label }))}
-            onChange={(v?: string) => set({ duration: v ?? '' })}
-          />
-          <MultiFilter label="Delivery Mode" value={f.deliveryMode} options={o?.deliveryModes ?? []} onChange={(v) => set({ deliveryMode: v })} />
-          <MultiFilter label="Language" value={f.language} options={o?.languages ?? []} onChange={(v) => set({ language: v })} empty="No course lists a language yet" />
-          <MultiFilter label="Band" value={f.band} options={o?.bands ?? []} onChange={(v) => set({ band: v })} empty="No course lists a band yet" />
-          <MultiFilter label="Grade" value={f.grade} options={o?.grades ?? []} onChange={(v) => set({ grade: v })} empty="No course lists a grade yet" />
-          <Select
-            aria-label="Enrollment"
-            placeholder="Enrollment"
-            allowClear
-            className="catalog-filter"
-            popupMatchSelectWidth={false}
-            value={f.availability || undefined}
-            options={AVAILABILITY_CHOICES}
-            onChange={(v?: string) => set({ availability: v ?? '' })}
-          />
-          {filtered && <Button type="link" icon={<X size={14} />} onClick={clearAll}>Clear All</Button>}
-        </div>
       </ListCard>
+
+      <div className="catalog-bar">
+        <CategoryChips value={f.category} options={o?.categories ?? []} onChange={(v) => set({ category: v })} />
+        <div className="catalog-summary" aria-live="polite">
+          {data && data.total > 0 && <><strong>{plural(data.total, 'course')}</strong>{f.q && <> for &ldquo;{f.q}&rdquo;</>}</>}
+          {data && results.loading && <span className="catalog-muted ms-2">Updating…</span>}
+        </div>
+      </div>
 
       {!data && results.loading ? <LoadingBlock /> : !data && results.error ? <ErrorBlock error={results.error} onRetry={results.refetch} /> : data && (
         <>
-          <div className="catalog-summary" aria-live="polite">
-            {data.total === 0 ? null : <><strong>{plural(data.total, 'course')}</strong>{f.q && <> for &ldquo;{f.q}&rdquo;</>}</>}
-            {results.loading && <span className="catalog-muted ms-2">Updating…</span>}
-          </div>
           {data.total === 0 ? (
             filtered ? (
               <EmptyBlock text="No courses match your search. Try other words or fewer filters.">

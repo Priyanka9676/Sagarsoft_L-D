@@ -87,24 +87,18 @@ describe('LMS Content: the merged Courses tab', () => {
     restore()
   })
 
-  it('shows Edit and Deactivate disabled for assigned courses and enabled for a created one; an Inactive one only under All / Inactive', async () => {
+  it('offers Edit and Deactivate on every course; an Inactive one only under All / Inactive', async () => {
     setup()
     const { restore } = await renderApp('/course-content', ALL_PRIVILEGES)
     await showList()
     expect(await screen.findByText('Assigned Safety')).toBeInTheDocument()
     expect(screen.queryByText('Created Retired')).not.toBeInTheDocument() // default filter is Active
 
-    expect(screen.getByRole('button', { name: 'Preview Assigned Safety' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Edit course Assigned Safety' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Deactivate Assigned Safety' })).toBeEnabled() // it explains why it can't be done
-    expect(screen.getByRole('button', { name: 'Preview Assigned Safety' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Edit course Created Onboarding' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Deactivate Created Onboarding' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Preview Created Onboarding' })).toBeInTheDocument()
-
-    await userEvent.click(screen.getByRole('button', { name: 'Deactivate Assigned Safety' }))
-    expect(await screen.findByText("Can't Deactivate This Course")).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Got It' }))
+    for (const name of ['Assigned Safety', 'Created Onboarding']) {
+      expect(screen.getByRole('button', { name: `Edit course ${name}` })).toBeEnabled()
+      expect(screen.getByRole('button', { name: `Deactivate ${name}` })).toBeEnabled()
+      expect(screen.getByRole('button', { name: `Preview ${name}` })).toBeEnabled()
+    }
 
     await userEvent.click(screen.getByRole('radio', { name: 'Inactive' }).closest('label')!)
     expect(await screen.findByText('Created Retired')).toBeInTheDocument()
@@ -115,43 +109,32 @@ describe('LMS Content: the merged Courses tab', () => {
     restore()
   })
 
-  it('marks created courses with the organisation name and says so in the expanded row; assigned ones get no marking', async () => {
+  it('shows no ownership marking; a course without modules says so in its row', async () => {
     setup()
     const { restore } = await renderApp('/course-content', ALL_PRIVILEGES)
     await showList()
     await screen.findByText('Assigned Safety')
 
-    expect(within(rowOf('Created Onboarding')).getByText('Acme')).toBeInTheDocument()
-    expect(within(rowOf('Created Empty')).getByText('Acme')).toBeInTheDocument()
+    expect(within(rowOf('Created Onboarding')).queryByText('Acme')).not.toBeInTheDocument()
     expect(within(rowOf('Created Empty')).getByText('0 modules')).toBeInTheDocument()
-    // an assigned course never gets the marking, even without modules (the tenant cannot change it)
-    expect(within(rowOf('Assigned Safety')).queryByText('Acme')).not.toBeInTheDocument()
-    expect(within(rowOf('Assigned Empty')).queryByText('Acme')).not.toBeInTheDocument()
 
-    // said in words in the expanded row
     await userEvent.click(rowOf('Created Empty'))
-    expect(await screen.findByText('Created by your organisation')).toBeInTheDocument()
-    expect(screen.getByText('No modules yet. Learners cannot start it until you add one.')).toBeInTheDocument()
+    expect(await screen.findByText('No modules yet. Learners cannot start it until you add one.')).toBeInTheDocument()
+    expect(screen.queryByText(/your organisation/i)).not.toBeInTheDocument()
     expect(screen.getAllByText('Default template').length).toBeGreaterThan(0) // its certificate
     restore()
   })
 
-  it('the grid shows the status chip, the owner marking on the cover and the red strip for a created course without modules', async () => {
+  it('the grid shows the status chip and the red strip for a course without modules', async () => {
     setup()
     const { restore } = await renderApp('/course-content', ALL_PRIVILEGES)
     // the grid is the default view and the first category starts open
     const cards = await screen.findAllByTestId('course-card')
     expect(cards).toHaveLength(4) // the four Active courses
     const empty = cards.find((c) => within(c).queryByText('Created Empty'))!
-    expect(within(empty).getByText('Acme')).toBeInTheDocument()
+    expect(within(empty).queryByText('Acme')).not.toBeInTheDocument()
     expect(within(empty).getByText('No modules yet')).toBeInTheDocument()
     expect(empty.querySelector('.course-grid-status.is-active')).not.toBeNull()
-    const assigned = cards.find((c) => within(c).queryByText('Assigned Empty'))!
-    expect(within(assigned).queryByText('No modules yet')).not.toBeInTheDocument()
-    expect(within(assigned).queryByText('Acme')).not.toBeInTheDocument()
-    // preview only: Edit is off; Deactivate stays clickable to explain why it can't be done
-    expect(within(assigned).getByRole('button', { name: 'Edit course Assigned Empty' })).toBeDisabled()
-    expect(within(assigned).getByRole('button', { name: 'Preview Assigned Empty' })).toBeEnabled()
     restore()
   })
 

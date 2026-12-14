@@ -2,6 +2,7 @@ import { lazy, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { RequireAuth, RequirePrivilege, useAuth } from './auth/AuthContext'
 import { P } from './auth/privileges'
+import { CALENDAR_ENABLED } from './features/flags'
 import { AppLayout } from './layouts/AppLayout'
 import { firstAllowedPath } from './layouts/navConfig'
 
@@ -10,8 +11,8 @@ const LoginPage = lazy(() => import('./features/auth/LoginPage'))
 const DashboardPage = lazy(() => import('./features/dashboard/DashboardPage'))
 const AdminPanelPage = lazy(() => import('./features/administration/AdminPanelPage'))
 const RolesPrivilegesPage = lazy(() => import('./features/administration/RolesPrivilegesPage'))
-const NotificationSettingsPage = lazy(() => import('./features/administration/notification-settings/NotificationSettingsPage'))
-const NotificationLogPage = lazy(() => import('./features/administration/NotificationLogPage'))
+const NotificationSettingsPage = lazy(() => import('./features/notifications/settings/NotificationSettingsPage'))
+const NotificationLogPage = lazy(() => import('./features/notifications/log/NotificationLogPage'))
 const AuditLogPage = lazy(() => import('./features/administration/AuditLogPage'))
 const CourseCategoriesPage = lazy(() => import('./features/administration/course-categories'))
 const CompletionReportPage = lazy(() => import('./features/reports/CompletionReportPage'))
@@ -25,7 +26,7 @@ const MyTrainingHistoryPage = lazy(() => import('./features/reports/employee-his
 const LmsAdminPage = lazy(() => import('./features/learning-management/LmsAdminPage'))
 const LmsContentPage = lazy(() => import('./features/learning-management/LmsContentPage'))
 const AnnouncementsPage = lazy(() => import('./features/learning-management/AnnouncementsPage'))
-const MyNotificationsPage = lazy(() => import('./features/notifications/MyNotificationsPage'))
+const MyNotificationsPage = lazy(() => import('./features/notifications/inbox/MyNotificationsPage'))
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage'))
 const MyLearningPage = lazy(() => import('./features/self-service/MyLearningPage'))
 const CourseCatalogPage = lazy(() => import('./features/self-service/CourseCatalogPage'))
@@ -70,8 +71,8 @@ export function App() {
         <Route path="/admin/notification-settings" element={guard(P.templateManage, <NotificationSettingsPage />)} />
         <Route path="/admin/notification-templates" element={<Moved to="/admin/notification-settings" />} />
         <Route path="/admin/notification-log" element={guard(P.logView, <NotificationLogPage />)} />
-        <Route path="/admin/course-categories" element={guard(P.settingsManage, <CourseCategoriesPage />)} />
-        <Route path="/admin/audit-log" element={guard(P.settingsManage, <AuditLogPage />)} />
+        <Route path="/admin/course-categories" element={guard(P.categoryManage, <CourseCategoriesPage />)} />
+        <Route path="/admin/audit-log" element={guard(P.auditLogView, <AuditLogPage />)} />
 
         <Route path="/reports/completion" element={guard(P.reportCompletion, <CompletionReportPage />)} />
         <Route path="/reports/group-training" element={guard(P.reportGroup, <GroupTrainingPage />)} />
@@ -93,9 +94,9 @@ export function App() {
 
         <Route path="/my-learning" element={guard(P.learningView, <MyLearningPage />)} />
         {/* each employee's own training history; the organisation's is the report /reports/employee-history */}
-        <Route path="/my-training-history" element={guard(P.learningView, <MyTrainingHistoryPage />)} />
+        <Route path="/my-training-history" element={guard(P.trainingHistoryView, <MyTrainingHistoryPage />)} />
         {/* learners and course content managers search the published courses */}
-        <Route path="/course-catalog" element={<RequirePrivilege anyOf={[P.learningView, P.contentView]}><CourseCatalogPage /></RequirePrivilege>} />
+        <Route path="/course-catalog" element={<RequirePrivilege anyOf={[P.catalogView]}><CourseCatalogPage /></RequirePrivilege>} />
         <Route path="/my-learning/:enrollmentId" element={guard(P.learningLaunch, <CoursePlayerPage />)} />
         <Route path="/my-learning/:enrollmentId/learn" element={guard(P.learningLaunch, <CoursePlayerPage fullScreen />)} />
         <Route path="/my-learning/:enrollmentId/feedback" element={guard(P.feedbackSubmit, <FeedbackPage />)} />
@@ -110,7 +111,10 @@ export function App() {
         {/* every signed-in user has notifications: no privilege */}
         <Route path="/notifications" element={<MyNotificationsPage />} />
         {/* every signed-in user has a calendar (their own courses); calendar.manage also sees and changes every event */}
-        <Route path="/calendar" element={<CalendarPage />} />
+        <Route
+          path="/calendar"
+          element={CALENDAR_ENABLED ? <RequirePrivilege anyOf={[P.calendarView, P.calendarManage]}><CalendarPage /></RequirePrivilege> : <Navigate to="/" replace />}
+        />
 
         <Route path="/403" element={<ForbiddenPage />} />
         <Route path="*" element={<NotFoundPage />} />

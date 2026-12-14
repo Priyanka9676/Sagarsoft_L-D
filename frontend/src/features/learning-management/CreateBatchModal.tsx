@@ -149,7 +149,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
             showSearch
             optionFilterProp="label"
             loading={courses.loading}
-            loadingIcon={<TenantRing size={16} />}
+            suffixIcon={courses.loading ? <TenantRing size={16} /> : undefined}
             placeholder="Select a course"
             // a course closed for enrollment is listed but cannot be picked (the API refuses a batch for it)
             options={asItems(courses.data).map((c) => (
@@ -184,7 +184,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
                 value={location}
                 onChange={changeLocation}
                 loading={locationOptions.loading}
-                loadingIcon={<TenantRing size={16} />}
+                suffixIcon={locationOptions.loading ? <TenantRing size={16} /> : undefined}
                 options={[{ value: ALL, label: 'All' }, ...locations.map((l) => ({ value: l, label: l }))]}
               />
             </Form.Item>
@@ -197,7 +197,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
                 value={department}
                 onChange={changeDepartment}
                 loading={location !== ALL && scoped.loading}
-                loadingIcon={<TenantRing size={16} />}
+                suffixIcon={location !== ALL && scoped.loading ? <TenantRing size={16} /> : undefined}
                 options={[{ value: ALL, label: 'All' }, ...departments.map((d) => ({ value: d, label: d }))]}
               />
             </Form.Item>

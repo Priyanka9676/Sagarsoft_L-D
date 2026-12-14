@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from 'react-dom'
 import { Select, Tooltip } from 'antd'
 import {
-  AlertTriangle, Award, BookOpen, Ban, Building2, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Eye,
+  AlertTriangle, Award, BookOpen, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Eye,
   HelpCircle, Layers, LayoutGrid, List, Pencil, ShieldCheck, Target,
 } from 'lucide-react'
 import type { CourseDetail as Course } from '../../../api/types'
@@ -11,7 +11,6 @@ import { IconButton } from '../../../components/ui/IconButton'
 import { ListCard } from '../../../components/ui/ListCard'
 import { StatCard } from '../../../components/ui/StatCard'
 import { PillToolbar } from '../../../components/ui/Toolbar'
-import { useAuth } from '../../../auth/AuthContext'
 import { durationLabel } from '../../../utils/duration'
 import { ContentCoursePreview, hasFinalAssessment } from '../ContentCoursePreview'
 import { CourseCertificate } from './CourseCertificate'
@@ -27,19 +26,11 @@ const categoryOf = (c: Course) => c.category || 'Uncategorised'
 const modulesOf = (c: Course) => [...(c.modules ?? [])].sort((a, b) => a.order - b.order)
 /** Modules learners can see: the Active ones. */
 const activeModulesOf = (c: Course) => modulesOf(c).filter((m) => m.status !== 'Inactive')
-const moduleCountOf = (c: Course) => (c.isTenantCreation ? c.moduleCount ?? 0 : activeModulesOf(c).length || c.moduleCount || 0)
-/** A course the tenant created and has not given a module yet: learners cannot start it. */
-const hasNoModules = (c: Course) => c.isTenantCreation && (c.moduleCount ?? 0) === 0
+const moduleCountOf = (c: Course) => c.moduleCount ?? 0
+/** A course with no module yet: learners cannot start it. */
+const hasNoModules = (c: Course) => moduleCountOf(c) === 0
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-/** The ownership chip's text: just the tenant's own name (the course is theirs), or "You" when the session carries none. */
-const useOwnerLabel = () => {
-  const { user } = useAuth()
-  return user?.tenant.name?.trim() || 'You'
-}
-
-const OWNER_TEXT = 'Created by your organisation'
-const LOCKED_TEXT = 'Assigned courses are preview only'
 const NO_MODULES_TEXT = 'No modules yet. Learners cannot start it until you add one.'
 
 function CoverThumb({ course }: { course: Course }) {
@@ -75,11 +66,8 @@ let activePopup: { owner: HTMLElement | null; close: () => void } | null = null
 
 interface CardActions { onPreview: () => void; onEdit: () => void; onToggleStatus: () => void }
 
-/** One course card of the grid, the platform's card: cover with quick actions, name, code and one facts line. */
+/** One course card of the grid: cover with quick actions, name, code and one facts line. */
 function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Course } & CardActions) {
-  const ownerLabel = useOwnerLabel()
-  // Courses assigned from the platform are preview only: no Edit or Deactivate on them.
-  const editable = course.isTenantCreation
   const modules = activeModulesOf(course)
   const outcomes = (course.learningOutcomes ?? []).filter(Boolean)
   const [failedCover, setFailedCover] = useState<string | null>(null)
@@ -149,7 +137,6 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Cours
       <div className="chp-head">
         <span className="chp-kicker">{categoryOf(course)} · {course.code}</span>
         <h3 className="chp-title">{course.name}</h3>
-        {course.isTenantCreation && <span className="chp-owner"><Building2 size={13} aria-hidden="true" /> {OWNER_TEXT}</span>}
       </div>
       <div className="chp-main">
         <div className="chp-stats">
@@ -207,26 +194,21 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Cours
         {/* The uploaded cover, or the category's default artwork when there is none (or it fails to load). */}
         <img src={cover} alt="" onError={() => setFailedCover(cover)} />
         <span className="course-grid-cover-hover" aria-hidden="true"><Eye size={16} /> Preview course</span>
-        {/* Both buttons on every card, as on the platform; on a course assigned from the platform they are disabled
-            (preview only). A disabled button shows no tooltip, so the reason sits on its wrapper. */}
         <span className="course-grid-quick" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <span className="course-grid-quick-slot" title={editable ? 'Edit Course' : LOCKED_TEXT}>
-            <button type="button" aria-label={`Edit course ${course.name}`} disabled={!editable} onClick={act(onEdit)}><Pencil size={14} /></button>
+          <span className="course-grid-quick-slot" title="Edit Course">
+            <button type="button" aria-label={`Edit course ${course.name}`} onClick={act(onEdit)}><Pencil size={14} /></button>
           </span>
           {course.status === 'Active' ? (
             <span className="course-grid-quick-slot" title="Deactivate">
               <button type="button" aria-label={`Deactivate ${course.name}`} className="is-warn" onClick={act(onToggleStatus)}><Ban size={14} /></button>
             </span>
           ) : (
-            <span className="course-grid-quick-slot" title={editable ? 'Re-Activate' : LOCKED_TEXT}>
-              <button type="button" aria-label={`Re-Activate ${course.name}`} className="is-ok" disabled={!editable} onClick={act(onToggleStatus)}><CheckCircle2 size={14} /></button>
+            <span className="course-grid-quick-slot" title="Re-Activate">
+              <button type="button" aria-label={`Re-Activate ${course.name}`} className="is-ok" onClick={act(onToggleStatus)}><CheckCircle2 size={14} /></button>
             </span>
           )}
         </span>
         <span className={`course-grid-status ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{course.status}</span>
-        {course.isTenantCreation && (
-          <span className="course-grid-owner"><Building2 size={12} className="flex-shrink-0" aria-hidden="true" /><span className="text-truncate">{ownerLabel}</span></span>
-        )}
       </div>
       <div className="course-grid-body">
         <h3 className="course-grid-name">{course.name}</h3>
@@ -264,17 +246,13 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Cours
   )
 }
 
-/**
- * Every row shows the same buttons so they line up. Edit and Deactivate / Re-Activate are disabled for courses
- * assigned from the platform (preview only); they only work on courses the tenant created.
- */
+/** Every row shows the same buttons so they line up. */
 function RowActions({ course, onPreview, onEdit, onToggleStatus }: { course: Course } & CardActions) {
-  const locked = !course.isTenantCreation
   return (
     <div className="course-row-actions d-flex align-items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-      <IconButton icon={<Pencil size={14} />} title={locked ? LOCKED_TEXT : 'Edit Course'} ariaLabel={`Edit course ${course.name}`} tone="blue" disabled={locked} onClick={onEdit} />
+      <IconButton icon={<Pencil size={14} />} title="Edit Course" ariaLabel={`Edit course ${course.name}`} tone="blue" onClick={onEdit} />
       {course.status === 'Inactive'
-        ? <IconButton icon={<CheckCircle2 size={14} />} title="Re-Activate" ariaLabel={`Re-Activate ${course.name}`} tone="green" disabled={locked} onClick={onToggleStatus} />
+        ? <IconButton icon={<CheckCircle2 size={14} />} title="Re-Activate" ariaLabel={`Re-Activate ${course.name}`} tone="green" onClick={onToggleStatus} />
         : <IconButton icon={<Ban size={14} />} title="Deactivate" ariaLabel={`Deactivate ${course.name}`} tone="amber" onClick={onToggleStatus} />}
       <IconButton icon={<Eye size={14} />} title="Full Preview" ariaLabel={`Preview ${course.name}`} tone="purple" onClick={onPreview} />
     </div>
@@ -282,7 +260,6 @@ function RowActions({ course, onPreview, onEdit, onToggleStatus }: { course: Cou
 }
 
 function ListRow({ course, expanded, onToggle, first, ...actions }: { course: Course; expanded: boolean; onToggle: () => void; first: boolean } & CardActions) {
-  const ownerLabel = useOwnerLabel()
   const modules = moduleCountOf(course)
   const questions = course.quizQuestionCount ?? 0
   return (
@@ -304,7 +281,6 @@ function ListRow({ course, expanded, onToggle, first, ...actions }: { course: Co
             <span className="course-row-code">{course.code}</span>
             <span className="course-row-stat"><Layers size={13} aria-hidden="true" /> {plural(modules, 'module')}</span>
             <span className="course-row-stat"><HelpCircle size={13} aria-hidden="true" /> {plural(questions, 'question')}</span>
-            {course.isTenantCreation && <span className="course-flag is-owner"><Building2 size={11} aria-hidden="true" />{ownerLabel}</span>}
           </div>
         </div>
         <span className={`course-status-pill ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{course.status}</span>
@@ -331,7 +307,6 @@ function RowDetail({ course: c }: { course: Course }) {
   return (
     <div className="course-row-detail">
       <div className="crd-main">
-        {c.isTenantCreation && <p className="crd-note"><Building2 size={14} aria-hidden="true" /> {OWNER_TEXT}</p>}
         {hasNoModules(c) && <p className="crd-note is-warn"><AlertTriangle size={14} aria-hidden="true" /> {NO_MODULES_TEXT}</p>}
         {c.description && <p className="crd-desc">{c.description}</p>}
 
@@ -399,7 +374,7 @@ function RowDetail({ course: c }: { course: Course }) {
 }
 
 /**
- * The Courses tab: the organisation's courses (assigned and created) of the selected status, grouped by category, as a grid or a list. Assigned courses are preview only; created ones can be edited and deactivated.
+ * The Courses tab: the courses of the selected status, grouped by category, as a grid or a list.
  */
 export function CoursesTab({
   courses, status, onStatusChange, categoryTypes, onNewCourse, onEdit, onToggleStatus,
@@ -419,7 +394,7 @@ export function CoursesTab({
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [previewing, setPreviewing] = useState<Course | null>(null)
 
-  // Category order follows the platform's category list; any other category comes after them.
+  // Category order follows the category list; any other category comes after them.
   const categories = useMemo(() => {
     const present = [...new Set(courses.map(categoryOf))]
     const known = categoryTypes.filter((t) => present.includes(t))
@@ -488,7 +463,7 @@ export function CoursesTab({
       </ListCard>
 
       {courses.length === 0 ? (
-        <EmptyBlock text="No courses are assigned to your organisation yet." />
+        <EmptyBlock text="No courses yet. Use New Course to add the first one." />
       ) : filtered.length === 0 ? (
         <EmptyBlock text="No courses match your search." />
       ) : (

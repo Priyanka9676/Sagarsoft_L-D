@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { ROUTES } from '../api/paths'
 import { NAV } from '../layouts/navConfig'
@@ -24,7 +24,9 @@ const ADMIN_P = 'policy.admin'
 const APPROVE_P = 'policy.approve'
 /** What the API gives each role by default while the tenant has the feature on. */
 const POLICY: Record<RoleCode, string[]> = {
-  admin: [ACK_P, DASH_P, ADMIN_P, APPROVE_P],
+  super_admin: [ACK_P, DASH_P, ADMIN_P, APPROVE_P],
+  l_and_d: [ACK_P],
+  admin:[ACK_P, DASH_P, ADMIN_P, APPROVE_P],
   hr: [ACK_P, DASH_P, ADMIN_P],
   manager: [ACK_P, DASH_P, APPROVE_P],
   employee: [ACK_P],
@@ -36,7 +38,7 @@ const signedInAs = (role: RoleCode, enabled = true) => {
   return privileges
 }
 
-const ACK = 'Policy Acknowledgement'
+const ACK = 'General Documents'
 const ADMIN = 'Policy Creation'
 const DASHBOARD = 'Policy Dashboard'
 const menu = (name: string) => screen.queryByRole('link', { name })
@@ -107,6 +109,156 @@ describe('General Policy Documents screens', () => {
   it.each(['employee-status', 'viewed', 'pending', 'departments', 'version-history'])('the %s report opens', async (report) => {
     const { restore } = await renderApp(`/reports/hr-policy/${report}`, signedInAs('hr'))
     expect(await screen.findByRole('link', { name: /Back to Policy Dashboard/ }, T)).toBeInTheDocument()
+    restore()
+  })
+})
+
+describe('A policy with a document and a video', () => {
+  const view = (fileName: string | null, videoName: string | null, videoUrl: string | null = null, content: string | null = null) => server.use(
+    http.post(url(ROUTES.HRP_VIEW.replace('{versionId}', '7')), () => HttpResponse.json({
+      versionId: 7, versionNumber: '1.0', policyNumber: 'HR-1', policyName: 'Leave', isMandatory: false,
+      fileName, videoName, videoUrl, content, viewedAt: '2026-12-14T10:00:00Z', acknowledgedAt: null,
+    })),
+    http.get(url(ROUTES.HRP_VIEW_FILE.replace('{versionId}', '7')), () => new HttpResponse('x', { headers: { 'Content-Type': 'application/octet-stream' } })),
+  )
+  const switchOption = (name: string) => screen.findByText(name, { selector: '.policy-media-option' }, T)
+
+  it('plays the video first: the document and Acknowledge wait until it has ended', async () => {
+    URL.createObjectURL = () => 'blob:video'
+    URL.revokeObjectURL = () => undefined
+    view('leave.doc', 'intro.mp4')
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    const player = await screen.findByLabelText('intro.mp4', {}, T)
+    expect(player).toBeInstanceOf(HTMLVideoElement)
+    expect(screen.queryByText(/cannot be previewed/)).toBeNull()
+    expect(screen.getByRole('button', { name: /Acknowledge/ })).toBeDisabled()
+    expect(screen.getByRole('checkbox')).toBeDisabled()
+    expect(screen.getByText(/Watch the video to the end/)).toBeInTheDocument()
+    fireEvent.ended(player) // watched to the end: the document opens and Acknowledge is on
+    expect(await screen.findByText(/cannot be previewed/, {}, T)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Acknowledge/ })).toBeEnabled()
+    expect(screen.getByRole('checkbox')).toBeEnabled()
+    fireEvent.click(await switchOption('Video')) // and the reader may go back to it
+    expect(await screen.findByLabelText('intro.mp4', {}, T)).toBeInstanceOf(HTMLVideoElement)
+    restore()
+  })
+
+  it('offers no choice when there is only a video', async () => {
+    URL.createObjectURL = () => 'blob:video'
+    URL.revokeObjectURL = () => undefined
+    view(null, 'intro.mp4')
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    expect(await screen.findByLabelText('intro.mp4', {}, T)).toBeInstanceOf(HTMLVideoElement)
+    expect(document.querySelector('.policy-media-switch')).toBeNull()
+    expect(screen.getByRole('button', { name: /Acknowledge/ })).toBeDisabled()
+    fireEvent.ended(document.querySelector('video')!)
+    expect(await screen.findByRole('button', { name: /Acknowledge/ })).toBeEnabled()
+    restore()
+  })
+
+  it('a linked video holds Acknowledge back the same way (a YouTube link in its frame)', async () => {
+    view(null, null, 'https://www.youtube.com/watch?v=abcdefghijk')
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    const frame = await screen.findByTitle('Leave', {}, T)
+    expect(frame.tagName).toBe('IFRAME')
+    expect(frame.getAttribute('src')).toContain('youtube-nocookie.com/embed/abcdefghijk')
+    expect(screen.getByRole('button', { name: /Acknowledge/ })).toBeDisabled()
+    // a player that cannot report its end (a blocker) still leaves the reader a way on
+    fireEvent.click(screen.getByRole('button', { name: /I Have Finished Watching/ }))
+    expect(await screen.findByRole('button', { name: /Acknowledge/ })).toBeEnabled()
+    restore()
+  })
+
+  it('a linked .mp4 plays in the browser and unlocks Acknowledge when it ends', async () => {
+    view(null, null, 'https://cdn.example.com/intro.mp4')
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    const player = await screen.findByLabelText('Leave', {}, T)
+    expect(player).toBeInstanceOf(HTMLVideoElement)
+    expect(screen.queryByRole('button', { name: /Download/ })).toBeNull() // a link has nothing to download
+    fireEvent.ended(player)
+    expect(await screen.findByRole('button', { name: /Acknowledge/ })).toBeEnabled()
+    restore()
+  })
+})
+
+describe('A policy of written (hybrid) content', () => {
+  const view = (fileName: string | null, content: string) => server.use(
+    http.post(url(ROUTES.HRP_VIEW.replace('{versionId}', '7')), () => HttpResponse.json({
+      versionId: 7, versionNumber: '1.0', policyNumber: 'HR-1', policyName: 'Leave', isMandatory: false,
+      fileName, videoName: null, videoUrl: null, content, viewedAt: '2026-12-14T10:00:00Z', acknowledgedAt: null,
+    })),
+  )
+
+  it('shows the written content, cleaned, and needs no video first', async () => {
+    view(null, '<p>Leave is <b>earned</b>.</p><script>window.hacked = 1</script>')
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    expect(await screen.findByText(/Leave is/, {}, T)).toBeInTheDocument()
+    expect(document.querySelector('.policy-content script')).toBeNull()
+    expect(screen.getByRole('button', { name: /Acknowledge/ })).toBeEnabled()
+    restore()
+  })
+
+  it('opens on the content, with the document one click away on the left', async () => {
+    view('leave.doc', '<p>Summary of the policy</p>')
+    const { restore } = await renderApp('/hr-policies/view/7', signedInAs('employee'))
+    expect(await screen.findByText('Summary of the policy', {}, T)).toBeInTheDocument()
+    const options = [...document.querySelectorAll('.policy-media-option')].map((e) => e.textContent?.trim())
+    expect(options).toEqual(['Document', 'Content'])
+    fireEvent.click(screen.getByText('Document', { selector: '.policy-media-option' }))
+    expect(await screen.findByText(/cannot be previewed/, {}, T)).toBeInTheDocument()
+    restore()
+  })
+})
+
+describe('The Create New Policy popup', () => {
+  const chooseType = async (name: string) => {
+    fireEvent.mouseDown(screen.getByRole('combobox', { name: 'Content Type' }))
+    const option = await waitFor(() => {
+      const found = [...document.querySelectorAll('.ant-select-item-option')].find((e) => e.textContent === name)
+      expect(found).toBeTruthy()
+      return found as HTMLElement
+    }, T)
+    fireEvent.click(option)
+  }
+  const dropText = 'Click to upload or drag a file here'
+
+  it('is a Content Type like Course Content: Document, Video or Hybrid, the last two with an optional document', async () => {
+    const { restore } = await renderApp('/hr-policy-admin', signedInAs('hr'))
+    fireEvent.click(await screen.findByRole('button', { name: /New Policy/ }, T))
+    expect(await screen.findByText(dropText, {}, T)).toBeInTheDocument() // Document: the file, required
+    expect(screen.queryByRole('checkbox', { name: /Also add a document/ })).toBeNull()
+
+    await chooseType('Video')
+    expect(await screen.findByText('Click to upload or drag a video here', {}, T)).toBeInTheDocument()
+    expect(screen.queryByLabelText('External Video URL')).toBeNull() // a video is a file here
+    expect(screen.getByText('Click to upload or drag a video here')).toBeInTheDocument()
+    expect(screen.queryByText(dropText)).toBeNull() // the document waits for the checkbox
+    fireEvent.click(await screen.findByRole('checkbox', { name: /Also add a document/ }))
+    expect(await screen.findByText(dropText, {}, T)).toBeInTheDocument()
+
+    await chooseType('Hybrid')
+    expect(await screen.findByText('Policy Content (v1.0)', {}, T)).toBeInTheDocument() // the editor
+    expect(screen.queryByLabelText('External Video URL')).toBeNull()
+    expect(screen.getByRole('checkbox', { name: /Also add a document/ })).toBeChecked() // the choice carries over
+    await chooseType('Document')
+    await waitFor(() => expect(screen.queryByRole('checkbox', { name: /Also add a document/ })).toBeNull(), T) // a document needs no checkbox
+    expect(await screen.findByText(dropText, {}, T)).toBeInTheDocument()
+    restore()
+  })
+
+  it('shows the picked file inside the drop area, with a button to remove it', async () => {
+    const { restore } = await renderApp('/hr-policy-admin', signedInAs('hr'))
+    fireEvent.click(await screen.findByRole('button', { name: /New Policy/ }, T))
+    await screen.findByText(dropText, {}, T)
+    const input = document.querySelector('.policy-drop input[type=file]') as HTMLInputElement
+    fireEvent.change(input, { target: { files: [new File(['%PDF'], 'leave.pdf', { type: 'application/pdf' })] } })
+    const name = await screen.findByText('leave.pdf', {}, T)
+    expect(name.closest('.policy-drop')).not.toBeNull() // inside the area
+    expect(document.querySelector('.ant-upload-list-item')).toBeNull() // not in a list under it
+    expect(screen.queryByText(dropText)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Remove File' }))
+    expect(await screen.findByText(dropText, {}, T)).toBeInTheDocument()
+    expect(screen.queryByText('leave.pdf')).toBeNull()
     restore()
   })
 })

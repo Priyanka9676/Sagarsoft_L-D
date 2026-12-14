@@ -113,7 +113,7 @@ describe('one employee\'s record', () => {
 })
 
 describe("My Training History (an employee's own)", () => {
-  const EMPLOYEE = ['dashboard.view', 'learning.view', 'learning.launch', 'certificate.view_own']
+  const EMPLOYEE = ['dashboard.view', 'learning.view', 'learning.launch', 'certificate.view_own', 'training_history.view']
 
   it("is in Self-Service for an employee and loads only their own record, never the organisation's list", async () => {
     const { calls, restore } = await renderApp('/my-training-history', EMPLOYEE)
@@ -134,6 +134,14 @@ describe("My Training History (an employee's own)", () => {
 
     await userEvent.click(screen.getByRole('button', { name: /Export My History/ }))
     await waitFor(() => expect(calls.some((c) => c.path === ROUTES.MY_TRAINING_HISTORY_EXPORT)).toBe(true), { timeout: 4000 })
+    restore()
+  })
+
+  it('continues an In Progress course from its row', async () => {
+    const { restore } = await renderApp('/my-training-history', EMPLOYEE)
+    const links = await screen.findAllByRole('link', { name: /^Continue / })
+    expect(links).toHaveLength(1) // only the training that is under way
+    expect(links[0].getAttribute('href')).toMatch(/^\/my-learning\/\d+\/learn\?from=in_progress$/)
     restore()
   })
 

@@ -176,7 +176,7 @@ function LeftLogo({ d, small }: { d: SheetData; small?: boolean }) {
 
 /** The tenant's logo, or (in the editor) a dashed box where it goes, about the size of the Kanvas logo beside it. */
 function TenantLogo({ d, small }: { d: SheetData; small?: boolean }) {
-  if (d.tenantSrc) return <LogoImage src={d.tenantSrc} alt="Tenant logo" box={small ? LOGO_SMALL : LOGO} />
+  if (d.tenantSrc) return <LogoImage src={d.tenantSrc} alt="Partner logo" box={small ? LOGO_SMALL : LOGO} />
   if (!d.tenantPlaceholder) return null
   return (
     <span
@@ -196,7 +196,7 @@ function TenantLogo({ d, small }: { d: SheetData; small?: boolean }) {
         background: 'rgba(255,255,255,0.75)',
       }}
     >
-      Tenant logo
+      Partner logo
     </span>
   )
 }
@@ -342,8 +342,14 @@ function SignerText({ s, size = 13.5 }: { s: SheetData['signers'][number]; size?
   )
 }
 
-/** The page around every design: the page colour, the paper (and its picture). */
-function Paper({ d, cream, children, border }: { d: SheetData; cream?: boolean; children: ReactNode; border?: boolean }) {
+/** How faint the watermark is: seen on the paper, never competing with the words over it. */
+const WATERMARK_OPACITY = 0.07
+
+/**
+ * The page around every design: the page colour, the paper (and its picture) and the faint Sagarsoft watermark.
+ * `clear`: how far a design's bands or side panel reach in, so the watermark is centred on the paper left beside them.
+ */
+function Paper({ d, cream, children, border, clear }: { d: SheetData; cream?: boolean; children: ReactNode; border?: boolean; clear?: CSSProperties }) {
   const base = cream ? CREAM : WHITE
   return (
     <div
@@ -362,6 +368,13 @@ function Paper({ d, cream, children, border }: { d: SheetData; cream?: boolean; 
           boxShadow: border ? 'inset 0 0 0 1px #ece8f2' : undefined,
         }}
       >
+        {/* first, so everything else on the certificate is drawn over it */}
+        <div
+          aria-hidden="true"
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, ...clear, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+        >
+          <img data-watermark src={SAGARSOFT_LOGO} alt="" style={{ width: 330, opacity: WATERMARK_OPACITY }} />
+        </div>
         {children}
       </div>
     </div>
@@ -604,7 +617,7 @@ function LeftAlignedPage({ d }: { d: SheetData }) {
   const badge = corporate ? 80 : 88
   const textTop = corporate ? 226 : 236
   return (
-    <Paper d={d}>
+    <Paper d={d} clear={corporate ? { top: 199, bottom: 44 } : undefined}>
       {corporate ? (
         <>
           <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 196, background: primary }} />
@@ -861,7 +874,7 @@ function SidebarPage({ d }: { d: SheetData }) {
   const signLine = H - 84
   const label: CSSProperties = { fontSize: 9.5, lineHeight: '12px', letterSpacing: '0.18em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.6)' }
   return (
-    <Paper d={d}>
+    <Paper d={d} clear={{ left: panel + 4 }}>
       <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: panel, background: primary }} />
       <div style={{ position: 'absolute', top: 0, bottom: 0, left: panel, width: 4, background: accent }} />
 

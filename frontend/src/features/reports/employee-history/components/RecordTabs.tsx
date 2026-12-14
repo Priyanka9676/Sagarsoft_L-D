@@ -28,21 +28,19 @@ export function RecordTabs({ tab, onTab, counts, policies, show, onShow, filterC
     ...(policies ? [{ key: 'policies' as const, label: `Policy Acknowledgements (${counts.policies})` }] : []),
   ]
   return (
-    <>
+    <div className="erd-bar">
       <div className="erd-tabs">
         <Tabs variant="line" tabs={tabs} active={tab} onChange={(k) => onTab(k as RecordTab)} icons={ICONS} />
       </div>
       {tab === 'trainings' && (
-        <div className="report-filters">
-          <Segmented
-            className="pill-filters"
-            aria-label="Show Trainings"
-            value={show}
-            onChange={(v) => onShow(v as TrainingFilter)}
-            options={TRAINING_FILTERS.map((f) => ({ value: f.value, label: `${f.label} (${filterCounts[f.value]})` }))}
-          />
-        </div>
+        <Segmented
+          className="pill-filters"
+          aria-label="Show Trainings"
+          value={show}
+          onChange={(v) => onShow(v as TrainingFilter)}
+          options={TRAINING_FILTERS.map((f) => ({ value: f.value, label: `${f.label} (${filterCounts[f.value]})` }))}
+        />
       )}
-    </>
+    </div>
   )
 }

@@ -73,7 +73,7 @@ export default function BrandingTab() {
   const hero = useWorkingImage(fromBrand.loginHeroImageUrl)
   const shown: Shown = {
     d: { ...fromBrand, logoUrl: logo, faviconUrl: favicon, loginHeroImageUrl: hero },
-    tenantName: user?.tenant.name ?? brand?.tenantName ?? (fromBrand.displayName || 'Your organization'),
+    tenantName: user?.tenant.name ?? brand?.tenantName ?? (fromBrand.displayName || 'Sagarsoft'),
     domain: window.location.host,
   }
   const template = fromBrand.loginPage.template

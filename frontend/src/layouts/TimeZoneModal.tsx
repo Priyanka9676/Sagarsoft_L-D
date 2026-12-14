@@ -3,24 +3,25 @@ import { Modal, Select } from 'antd'
 import { setTimeZone } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
 import { allZones, zoneLabel } from '../features/calendar/zone'
+import { CALENDAR_ENABLED } from '../features/flags'
 import { useNotify } from '../hooks/useNotify'
 
-const ORGANISATION = ''
+const COMPANY_ZONE = ''
 
-/** The time zone the user sees times in: the calendar, and the times written in their notifications. */
+/** The time zone the user sees times in, including the times written in their notifications. */
 export function TimeZoneModal({ onClose }: { onClose: () => void }) {
   const { user, reloadMe } = useAuth()
   const notify = useNotify()
-  const organisation = user?.tenant.timeZone ?? 'UTC'
-  const [value, setValue] = useState(user?.timeZone ?? ORGANISATION)
+  const companyZone = user?.tenant.timeZone ?? 'UTC'
+  const [value, setValue] = useState(user?.timeZone ?? COMPANY_ZONE)
   const [busy, setBusy] = useState(false)
   const browser = new Intl.DateTimeFormat().resolvedOptions().timeZone
   const options = useMemo(
     () => [
-      { value: ORGANISATION, label: `Organisation’s time zone: ${zoneLabel(organisation)}` },
+      { value: COMPANY_ZONE, label: `Sagarsoft time zone: ${zoneLabel(companyZone)}` },
       ...allZones(user?.timeZone, browser).map((z) => ({ value: z, label: zoneLabel(z) })),
     ],
-    [organisation, user?.timeZone, browser],
+    [companyZone, user?.timeZone, browser],
   )
 
   const save = async () => {
@@ -28,7 +29,7 @@ export function TimeZoneModal({ onClose }: { onClose: () => void }) {
     try {
       await setTimeZone(value || null)
       await reloadMe()
-      notify.success('Time zone saved', `Times are now shown in ${zoneLabel(value || organisation)}.`)
+      notify.success('Time zone saved', `Times are now shown in ${zoneLabel(value || companyZone)}.`)
       onClose()
     } catch (e) {
       notify.error(e, 'Could not save the time zone')
@@ -40,7 +41,7 @@ export function TimeZoneModal({ onClose }: { onClose: () => void }) {
   return (
     <Modal open centered title="Time Zone" okText="Save" okButtonProps={{ loading: busy }} onOk={save} onCancel={busy ? undefined : onClose}>
       <p className="tenant-muted">
-        The calendar and the times in your notifications use this time zone.
+        {CALENDAR_ENABLED ? 'The calendar and the times in your notifications' : 'The times in your notifications'} use this time zone.
       </p>
       <label htmlFor="tz-select" className="form-label">Time zone</label>
       <Select
@@ -53,7 +54,7 @@ export function TimeZoneModal({ onClose }: { onClose: () => void }) {
         options={options}
         onChange={setValue}
       />
-      {browser && browser !== (value || organisation) && (
+      {browser && browser !== (value || companyZone) && (
         <button type="button" className="btn btn-link btn-sm px-0 mt-2" onClick={() => setValue(browser)}>
           Use this device’s time zone ({zoneLabel(browser)})
         </button>

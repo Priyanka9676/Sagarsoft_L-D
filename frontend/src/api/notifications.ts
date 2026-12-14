@@ -1,12 +1,12 @@
 import { buildPath, del, downloadFile, get, patch, post, put, type Query } from './client'
 import type {
-  Announcement, AnnouncementInput, InboxFilter, InboxItem, InboxPage, NotificationConfig, NotificationLogItem, NotificationLogSummary,
+  InboxFilter, InboxItem, InboxPage, NotificationConfig, NotificationLogItem, NotificationLogSummary,
   NotificationPreview, NotificationTestResult, NotificationType, NotificationTypeUpdate, Paged,
 } from './types'
 
 /**
- * Notifications: the signed-in user's inbox (the bell), the per-type settings (admins), the history extras and course
- * announcements. The original template / log routes stay in admin.ts. {param} placeholders are filled by buildPath.
+ * Notifications: the signed-in user's inbox (the bell), the per-type settings (admins) and the history.
+ * {param} placeholders are filled by buildPath.
  */
 export const notificationPaths = {
   MY_NOTIFICATIONS: '/lms/notifications/me',
@@ -18,11 +18,10 @@ export const notificationPaths = {
   NOTIFICATION_TYPE_RESET: '/lms/notifications/types/{eventType}/reset',
   NOTIFICATION_TYPE_PREVIEW: '/lms/notifications/types/{eventType}/preview',
   NOTIFICATION_TYPE_TEST: '/lms/notifications/types/{eventType}/test',
+  NOTIFICATION_LOGS: '/lms/notifications/logs',
   NOTIFICATION_LOGS_SUMMARY: '/lms/notifications/logs/summary',
   NOTIFICATION_LOGS_EXPORT: '/lms/notifications/logs/export',
   NOTIFICATION_LOG_RESEND: '/lms/notifications/logs/{id}/resend',
-  ANNOUNCEMENTS: '/lms/announcements',
-  ANNOUNCEMENT: '/lms/announcements/{id}',
 } as const
 const P = notificationPaths
 
@@ -47,15 +46,12 @@ export const previewNotificationType = (eventType: string, body: Partial<Pick<No
 /** Sends the saved texts, with sample values, to the caller's inbox and e-mail. */
 export const testNotificationType = (eventType: string) => post<NotificationTestResult>(buildPath(P.NOTIFICATION_TYPE_TEST, { eventType }))
 
-// ---- history extras (notification_log.view); the list itself is admin.listNotificationLogs ----
+// ---- history (notification_log.view) ----
+export const listNotificationLogs = (query: Query, signal?: AbortSignal) =>
+  get<Paged<NotificationLogItem>>(P.NOTIFICATION_LOGS, { query, signal })
 export const getNotificationLogSummary = (query: Query, signal?: AbortSignal) =>
   get<NotificationLogSummary>(P.NOTIFICATION_LOGS_SUMMARY, { query, signal })
 export const exportNotificationLogs = (query: Query, format: 'xlsx' | 'csv') =>
   downloadFile(P.NOTIFICATION_LOGS_EXPORT, { ...query, format }, `notification-history.${format}`)
 /** Queues a failed or skipped e-mail again (also needs notification_template.manage). */
 export const resendNotification = (id: number) => post<NotificationLogItem>(buildPath(P.NOTIFICATION_LOG_RESEND, { id }))
-
-// ---- course announcements (announcement.manage) ----
-export const listAnnouncements = (query: Query, signal?: AbortSignal) => get<Paged<Announcement>>(P.ANNOUNCEMENTS, { query, signal })
-export const postAnnouncement = (body: AnnouncementInput) => post<Announcement>(P.ANNOUNCEMENTS, { body })
-export const withdrawAnnouncement = (id: number) => del(buildPath(P.ANNOUNCEMENT, { id }))

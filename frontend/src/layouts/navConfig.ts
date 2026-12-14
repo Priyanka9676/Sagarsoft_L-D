@@ -24,6 +24,7 @@ import {
   Table2,
 } from "lucide-react";
 import { P } from "../auth/privileges";
+import { CALENDAR_ENABLED } from "../features/flags";
 
 export interface NavItem {
   path: string;
@@ -33,6 +34,8 @@ export interface NavItem {
   /** further privileges that also open the item */
   anyOf?: string[];
   icon: LucideIcon;
+  /** built, but not in the menu yet (features/flags.ts) */
+  hidden?: boolean;
 }
 export interface NavGroup {
   label?: string;
@@ -71,28 +74,28 @@ export const NAV: NavGroup[] = [
         path: "/my-training-history",
         label: "My Training History",
         subtitle: "Your own trainings, certificates and policy acknowledgements over your time here",
-        privilege: P.learningView,
+        privilege: P.trainingHistoryView,
         icon: History,
       },
       {
         path: "/calendar",
         label: "Calendar",
         subtitle: "Training sessions, live classes, examinations and deadlines, in your time zone",
-        privilege: P.learningView,
+        privilege: P.calendarView,
         anyOf: [P.calendarManage],
         icon: CalendarDays,
+        hidden: !CALENDAR_ENABLED,
       },
       {
         path: "/course-catalog",
         label: "Course Catalog",
         subtitle: "Search published courses by title, code, instructor, keyword, band or grade",
-        privilege: P.learningView,
-        anyOf: [P.contentView],
+        privilege: P.catalogView,
         icon: Compass,
       },
       {
         path: "/hr-policies",
-        label: "Policy Acknowledgement",
+        label: "General Documents",
         subtitle:
           "Published Policies Applicable to You — Mandatory Policies Require Acknowledgement",
         privilege: P.policyAck,
@@ -202,7 +205,7 @@ export const NAV: NavGroup[] = [
       {
         path: "/admin/roles-privileges",
         label: "Roles & Privileges",
-        subtitle: "Choose what each role can do in your organisation",
+        subtitle: "Choose what each role can do in Sagarsoft",
         privilege: P.roleManage,
         icon: ShieldCheck,
       },
@@ -224,14 +227,14 @@ export const NAV: NavGroup[] = [
         path: "/admin/course-categories",
         label: "Course Categories",
         subtitle: "The categories courses are grouped under",
-        privilege: P.settingsManage,
+        privilege: P.categoryManage,
         icon: FolderTree,
       },
       {
         path: "/admin/audit-log",
         label: "Audit Log",
         subtitle: "What was done, by whom and when",
-        privilege: P.settingsManage,
+        privilege: P.auditLogView,
         icon: ScrollText,
       },
     ],
@@ -317,7 +320,7 @@ export const EXTRA_TITLES: {
   { prefix: "/403", title: "Access Denied", subtitle: "", icon: ShieldCheck },
 ];
 
-export const allItems = () => NAV.flatMap((g) => g.items);
+export const allItems = () => NAV.flatMap((g) => g.items).filter((i) => !i.hidden);
 
 /** The most specific menu item for a pathname. */
 export function matchItem(pathname: string): NavItem | undefined {
@@ -331,7 +334,7 @@ export function matchItem(pathname: string): NavItem | undefined {
 }
 
 const allowed = (i: NavItem, has: (p: string) => boolean) =>
-  has(i.privilege) || !!i.anyOf?.some(has);
+  !i.hidden && (has(i.privilege) || !!i.anyOf?.some(has));
 
 export function visibleGroups(has: (p: string) => boolean): NavGroup[] {
   return NAV.map((g) => ({

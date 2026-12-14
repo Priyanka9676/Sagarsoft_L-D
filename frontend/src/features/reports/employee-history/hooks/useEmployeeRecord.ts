@@ -38,6 +38,7 @@ export function useEmployeeRecord(self = false) {
     setTab: (tab: RecordTab) => set({ tab }),
     show,
     setShow: (f: TrainingFilter) => set({ show: f }),
+    showOverdue: () => set({ tab: 'trainings', show: 'overdue' }),
     counts,
     shownTrainings: trainings.filter(keep),
     certificates: trainings.filter((t) => t.certificateId != null),

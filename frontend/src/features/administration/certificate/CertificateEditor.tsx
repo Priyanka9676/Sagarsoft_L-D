@@ -58,7 +58,7 @@ const SETTINGS = {
   accent: { section: 'colors', label: 'Accent Color', field: 'accent' },
   background: { section: 'colors', label: 'Page Color', field: 'background' },
   logo: { section: 'images', label: 'Logo', field: 'logo' },
-  tenantLogo: { section: 'images', label: 'Tenant Logo', field: 'tenantlogo' },
+  tenantLogo: { section: 'images', label: 'Partner Logo', field: 'tenantlogo' },
   backgroundImage: { section: 'images', label: 'Background Image', field: 'bgimage' },
   titleText: { section: 'wording', label: 'Title', field: 'title' },
   introText: { section: 'wording', label: 'Introductory Text', field: 'intro' },
@@ -433,7 +433,7 @@ function CertificateEditorForm({
               </div>
             </Section>
 
-            <Section n={4} id="images" tab={tab} title="Logos & Background" desc="Logos must be transparent PNGs. The Sagarsoft logo is displayed in the top-left, and the tenant logo in the top-right.">
+            <Section n={4} id="images" tab={tab} title="Logos & Background" desc="Logos must be transparent PNGs. The Sagarsoft logo is displayed in the top-left, and an optional partner logo in the top-right.">
               <div className="ce-logos">
                 <div className="ce-logo-slot">
                   <div className="ce-slot-head">
@@ -479,16 +479,16 @@ function CertificateEditorForm({
                 <div className="ce-logo-slot">
                   <div className="ce-slot-head">
                     <span>
-                      <strong>Tenant Logo</strong>
+                      <strong>Partner Logo</strong>
                       <span>Top-right</span>
                     </span>
                   </div>
                   <ImageDrop
                     kind="logo"
-                    label="Tenant Logo"
+                    label="Partner Logo"
                     optional
-                    spec="Transparent PNG only. If no tenant logo is uploaded, no logo is shown top-right."
-                    emptyText="No tenant logo"
+                    spec="Transparent PNG only. If no partner logo is uploaded, no logo is shown top-right."
+                    emptyText="No partner logo"
                     src={draft.tenantLogo ? pictureUrl(draft.tenantLogo) : null}
                     busy={!!busy.tenantLogo}
                     onFile={(f) => void uploadPicture('tenantLogo', f)}

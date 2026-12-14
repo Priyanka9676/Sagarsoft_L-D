@@ -6,6 +6,7 @@ export const hrPolicyPaths = {
   HRP_ADMIN: '/lms/hr-policies/admin',
   HRP_ADMIN_FILTERS: '/lms/hr-policies/admin/filters',
   HRP_CREATE: '/lms/hr-policies',
+  HRP_UPLOAD_MEDIA: '/lms/hr-policies/uploads/media',
   HRP_POLICY: '/lms/hr-policies/{policyId}',
   HRP_RESTORE: '/lms/hr-policies/{policyId}/restore',
   HRP_NEW_VERSION: '/lms/hr-policies/{policyId}/versions',
@@ -42,6 +43,10 @@ export interface AdminPolicy {
   status: PolicyStatus | null
   effectiveDate: string | null
   fileName: string | null
+  videoName: string | null
+  videoUrl: string | null
+  /** written (hybrid) content; its text is read from the policy */
+  hasContent: boolean
 }
 export interface PolicyFilters {
   locations: string[]
@@ -57,8 +62,13 @@ export interface PolicyVersion {
   author: string | null
   effectiveDate: string | null
   expiryDate: string | null
-  fileName: string
-  fileSizeBytes: number
+  fileName: string | null
+  fileSizeBytes: number | null
+  videoName: string | null
+  videoSizeBytes: number | null
+  /** a link to the video (YouTube, Vimeo or a direct file); used only when there is no video file */
+  videoUrl: string | null
+  content: string | null
   uploadedAt: string
   rejectionReason: string | null
   history: PolicyHistory[]
@@ -103,7 +113,11 @@ export interface PolicyView {
   policyNumber: string
   policyName: string
   isMandatory: boolean
-  fileName: string
+  /** the document and the video of the version; a version has at least one */
+  fileName: string | null
+  videoName: string | null
+  videoUrl: string | null
+  content: string | null
   viewedAt: string | null
   acknowledgedAt: string | null
 }
@@ -150,6 +164,12 @@ const versionPath = (path: string, versionId: number) => buildPath(path, { versi
 export const adminPolicies = (query: Query, signal?: AbortSignal) => get<Paged<AdminPolicy>>(P.HRP_ADMIN, { query, signal })
 export const policyFilters = (signal?: AbortSignal) => get<PolicyFilters>(P.HRP_ADMIN_FILTERS, { signal })
 export const getPolicy = (id: number, signal?: AbortSignal) => get<PolicyDetail>(policyPath(P.HRP_POLICY, id), { signal })
+/** A picture or video for the written content's editor; the file's name. */
+export const uploadPolicyMedia = (file: File, kind: 'image' | 'video') => {
+  const form = new FormData()
+  form.append('file', file)
+  return post<{ media: string }>(P.HRP_UPLOAD_MEDIA, { query: { kind }, form })
+}
 export const createPolicy = (form: FormData) => post<PolicyDetail>(P.HRP_CREATE, { form })
 export const updatePolicy = (id: number, body: PolicyDetailsBody) => put<PolicyDetail>(policyPath(P.HRP_POLICY, id), { body })
 export const removePolicy = (id: number) => del<PolicyDetail>(policyPath(P.HRP_POLICY, id))
@@ -162,6 +182,10 @@ export const versionAction = (versionId: number, action: VersionAction, comment?
 export const versionFile = (versionId: number, signal?: AbortSignal) => getBlob(versionPath(P.HRP_VERSION_FILE, versionId), undefined, signal)
 export const downloadVersion = (versionId: number, fileName: string) =>
   downloadFile(versionPath(P.HRP_VERSION_FILE, versionId), { download: true }, fileName)
+export const versionVideo = (versionId: number, signal?: AbortSignal) =>
+  getBlob(versionPath(P.HRP_VERSION_FILE, versionId), { video: true }, signal)
+export const downloadVersionVideo = (versionId: number, fileName: string) =>
+  downloadFile(versionPath(P.HRP_VERSION_FILE, versionId), { download: true, video: true }, fileName)
 
 export const myPolicies = (query: Query, signal?: AbortSignal) => get<Paged<MyPolicy>>(P.HRP_MY, { query, signal })
 export const myPendingPolicies = (signal?: AbortSignal) => get<MyPolicy[]>(P.HRP_MY_PENDING, { signal })
@@ -169,6 +193,9 @@ export const myPendingPolicies = (signal?: AbortSignal) => get<MyPolicy[]>(P.HRP
 export const publishedFile = (versionId: number, signal?: AbortSignal) => getBlob(versionPath(P.HRP_VIEW_FILE, versionId), undefined, signal)
 export const downloadPublished = (versionId: number, fileName: string) =>
   downloadFile(versionPath(P.HRP_VIEW_FILE, versionId), undefined, fileName)
+export const publishedVideo = (versionId: number, signal?: AbortSignal) => getBlob(versionPath(P.HRP_VIEW_FILE, versionId), { video: true }, signal)
+export const downloadPublishedVideo = (versionId: number, fileName: string) =>
+  downloadFile(versionPath(P.HRP_VIEW_FILE, versionId), { video: true }, fileName)
 export const acknowledgePolicy = (versionId: number) =>
   post<{ message: string }>(versionPath(P.HRP_ACKNOWLEDGE, versionId), { body: { confirm: true } })
 

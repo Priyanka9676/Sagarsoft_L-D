@@ -427,7 +427,8 @@ describe('course player: per-module progress', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Submit Final Assessment?' })
       await userEvent.click(within(dialog).getByRole('button', { name: 'Submit Quiz' }))
       await screen.findByRole('dialog', { name: /^Certificate/ })
-      expect(screen.getByRole('radio', { name: 'Completed', checked: true })).toBeInTheDocument()
+      // the certificate can open before the tiles behind it have loaded
+      expect(within(await screen.findByRole('group', { name: 'Course Status' })).getByRole('button', { name: /^Completed/ })).toHaveAttribute('aria-pressed', 'true')
       restore()
     }, 30000)
   })

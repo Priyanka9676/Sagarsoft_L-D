@@ -3,7 +3,9 @@ import { useState } from 'react'
 import { Alert, Button, ConfigProvider, Form, Input, Modal, Select } from 'antd'
 import { KeyRound, LucideProvider, PenLine, /* Upload, */ UserPlus } from 'lucide-react'
 import { createUser, getUserFilterOptions, listReportingTo, listRoles, listUsers, resetUserPassword, updateUser } from '../../api/admin'
-import type { LmsUser, UserInput } from '../../api/types'
+import type { LmsUser, RoleCode, UserInput } from '../../api/types'
+import { canManageRole } from '../../auth/accountRank'
+import { useAuth } from '../../auth/AuthContext'
 import { Badge } from '../../components/ui/Badge'
 import { BrandModal } from '../../components/ui/BrandModal'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
@@ -47,6 +49,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
   const [form] = Form.useForm<FormValues>()
   const [busy, setBusy] = useState(false)
   const notify = useNotify()
+  const me = useAuth().user
   const roles = useQuery(listRoles, 'roles', open)
   // fetched each time the popup opens, so a manager added a moment ago is offered
   const reporting = useQuery(listReportingTo, 'reporting-to', open)
@@ -75,6 +78,9 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
           ...rest,
           name: rest.name.trim(),
           managerUserId: rest.managerUserId ?? null,
+          // cleared fields: a blank email or gender is sent as null, so it is removed rather than refused or ignored
+          email: rest.email?.trim() || null,
+          gender: rest.gender ?? null,
           ...(employeeCode?.trim() ? { employeeCode: employeeCode.trim() } : {}),
         }
         await updateUser(user.id, changes as Partial<UserInput> & { isActive?: boolean })
@@ -82,10 +88,11 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
         onSaved()
       } else {
         // optional fields: blanks are left out rather than sent as ''
-        const { employeeCode, ...others } = v
+        const { employeeCode, email, ...others } = v
         const created = await createUser({
           ...others,
           name: others.name.trim(),
+          ...(email?.trim() ? { email: email.trim() } : {}),
           ...(employeeCode?.trim() ? { employeeCode: employeeCode.trim() } : {}),
         } as UserInput)
         notify.success('User created.')
@@ -105,14 +112,14 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
         <BrandModal
           open={open}
           title={user ? 'Edit User' : 'Add User'}
-          subtitle={user ? `${user.name} · ${user.employeeCode ?? user.email ?? 'user'}` : 'Add a person to your organisation'}
+          subtitle={user ? `${user.name} · ${user.employeeCode ?? user.email ?? 'user'}` : 'Add a person to Sagarsoft'}
           icon={<UserPlus size={20} />}
           footer={null}
           onCancel={busy ? undefined : onClose}
           destroyOnHidden
           afterOpenChange={(o) => {
             if (!o) return
-            form.setFieldsValue((user ?? { roleCode: 'admin' }) as unknown as FormValues)
+            form.setFieldsValue((user ?? { roleCode: 'employee' }) as unknown as FormValues)
           }}
         >
           <Form<FormValues>
@@ -120,7 +127,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
             layout="vertical"
             requiredMark={false}
             validateTrigger="onBlur"
-            initialValues={user ?? { roleCode: 'admin' }}
+            initialValues={user ?? { roleCode: 'employee' }}
             preserve={false}
             onFinish={(v) => void submit(v)}
             onFinishFailed={showFirstError}
@@ -153,7 +160,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
                       dependencies={['employeeCode']}
                       rules={[{ type: 'email', message: 'Enter a valid email' }, eitherIdOrEmail]}
                     >
-                      <Input placeholder="name@company.com" />
+                      <Input placeholder="name@sagarsoft.com" />
                     </Form.Item>
                   </div>
                 </div>
@@ -165,6 +172,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
                   <div className="col-md-6">
                     <Form.Item name="roleCode" label={<L label="Role" required />} rules={[{ required: true, message: 'Required' }]}>
                       <Select aria-label="Role" loading={roles.loading} options={[...(roles.data ?? [])]
+  .filter((r) => canManageRole(me?.role, r.code))
   .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
   .map((r) => ({ value: r.code, label: r.name }))} />
                     </Form.Item>
@@ -239,6 +247,8 @@ export default function UsersTab() {
   const key = JSON.stringify(query)
   const users = useQuery((signal) => listUsers(query, signal), key)
   const roles = useQuery(listRoles, 'roles')
+  const me = useAuth().user
+  const roleName = (code: RoleCode) => roles.data?.find((r) => r.code === code)?.name ?? code
   // Locations come from the unfiltered call; the departments offered are narrowed to the chosen location.
   const filterOptions = useQuery((s) => getUserFilterOptions(undefined, s), 'user-filter-options')
   const scoped = useQuery((s) => getUserFilterOptions({ location: values.location }, s), `user-filter-options-${values.location}`, !!values.location)
@@ -263,7 +273,7 @@ export default function UsersTab() {
     { title: 'Name', width: '12%', dataIndex: 'name', render: oneLine },
     { title: 'Employee Code', width: '8%', dataIndex: 'employeeCode', render: oneLine },
     { title: 'Email', width: '13%', dataIndex: 'email', render: oneLine },
-    { title: 'Role', width: '8%', dataIndex: 'roleCode', render: (r: string) => <Badge tone="purple">{r}</Badge> },
+    { title: 'Role', width: '8%', dataIndex: 'roleCode', render: (r: RoleCode) => <Badge tone="purple">{roleName(r)}</Badge> },
     { title: 'Location', width: '8%', dataIndex: 'location', render: oneLine },
     { title: 'Department', width: '9%', dataIndex: 'department', render: oneLine },
     { title: 'Designation', width: '10%', dataIndex: 'designation', render: oneLine },
@@ -273,7 +283,9 @@ export default function UsersTab() {
       title: 'Actions',
       key: 'actions',
       fixed: 'right' as const,
-      render: (_: unknown, u: LmsUser) => (
+      render: (_: unknown, u: LmsUser) => !canManageRole(me?.role, u.roleCode) ? (
+        <div className="d-flex justify-content-center"><span className="tenant-muted" title={`Only a higher role can manage this ${roleName(u.roleCode)} account`}>-</span></div>
+      ) : (
         <div className="d-flex justify-content-center gap-2">
           <IconButton icon={<PenLine size={17} />} title="Edit User" ariaLabel={`Edit ${u.name}`} tone="neutral" onClick={() => { setEditing(u); setFormOpen(true) }} />
           <IconButton icon={<KeyRound size={17} />} title="Reset Password" ariaLabel={`Reset password for ${u.name}`} tone="neutral" onClick={() => setResetFor(u)} />

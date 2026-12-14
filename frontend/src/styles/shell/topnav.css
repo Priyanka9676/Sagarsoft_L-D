@@ -1,0 +1,180 @@
+/* App shell for employees: one top bar (logo, menu links, bell, profile) in place of the sidebar. */
+
+.lms-topnav {
+  position: relative;
+  z-index: 10;
+  flex-shrink: 0;
+  background: var(--shell-side); /* the brand's primary colour, as the sidebar */
+  color: var(--shell-on-side);
+  box-shadow: 0 2px 12px color-mix(in srgb, var(--shell-shade) 16%, transparent);
+}
+/* the bar's contents and the page under it use the full width of the screen */
+.lms-topnav-inner,
+.lms-topnav-page {
+  width: 100%;
+}
+.lms-topnav-inner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  height: 68px;
+  padding: 0 24px;
+}
+.lms-topnav-brand {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+  color: var(--shell-on-side);
+  text-decoration: none;
+}
+.lms-topnav-brand:hover {
+  color: var(--shell-on-side);
+}
+.lms-topnav-logo {
+  display: block;
+  height: 40px;
+  max-width: 160px;
+  object-fit: contain;
+}
+.lms-topnav-mark {
+  width: 42px;
+  height: 40px;
+  padding: 5px;
+  border-radius: 10px;
+  background: #fff; /* a plate: the orange mark must show on any brand colour */
+  object-fit: contain;
+}
+.lms-topnav-name {
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+/* the links take the room that is left, and scroll sideways when a window is too narrow for them */
+.lms-topnav-links {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.lms-topnav-link {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--shell-on-side);
+  font-size: 13.5px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease;
+}
+.lms-topnav-link:hover {
+  background: color-mix(in srgb, var(--shell-on-side) 12%, transparent);
+  color: var(--shell-on-side);
+}
+/* the current page: the bar's two colours swapped, so it reads on any brand */
+.lms-topnav-link.active,
+.lms-topnav-link.active:hover {
+  background: var(--shell-on-side);
+  color: var(--shell-side);
+  font-weight: 600;
+}
+.lms-topnav-brand:focus-visible,
+.lms-topnav-link:focus-visible,
+.lms-topnav .lms-user-pill:focus-visible {
+  outline: 2px solid var(--shell-on-side);
+  outline-offset: -2px;
+}
+
+.lms-topnav-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 10px;
+}
+/* the buttons and profile pill sit on the brand colour here, not on the card colour */
+.lms-topnav .lms-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-color: transparent;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--shell-on-side) 10%, transparent);
+  color: var(--shell-on-side);
+}
+.lms-topnav .lms-icon-btn:hover {
+  background: color-mix(in srgb, var(--shell-on-side) 20%, transparent);
+}
+.lms-topnav .lms-icon-btn:focus-visible {
+  outline: 2px solid var(--shell-on-side);
+  outline-offset: 2px;
+}
+.lms-topnav .ant-badge-count {
+  box-shadow: 0 0 0 2px var(--shell-side);
+}
+.lms-topnav .lms-user-pill {
+  margin-left: 2px;
+}
+.lms-topnav .lms-user-name,
+.lms-topnav .lms-user-role,
+.lms-topnav .lms-user-caret,
+.lms-topnav .lms-user-pill[aria-expanded='true'] .lms-user-caret {
+  color: var(--shell-on-side);
+}
+.lms-topnav .lms-user-avatar {
+  background: var(--shell-on-side);
+  color: var(--shell-side);
+}
+.lms-topnav .lms-user-pill:hover,
+.lms-topnav .lms-user-pill[aria-expanded='true'] {
+  border-color: transparent;
+  background: var(--shell-side-active);
+}
+
+/* The page's title, which the sidebar layout shows in its header. */
+.lms-pagehead {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+.lms-pagehead .lms-topbar-icon {
+  width: 46px;
+  height: 46px;
+  border: 1px solid var(--shell-line-200);
+  border-radius: 14px;
+  background: var(--shell-surface);
+}
+.lms-pagehead .lms-topbar-title {
+  font-size: 22px;
+  font-weight: 700;
+}
+.lms-pagehead .lms-topbar-sub {
+  margin-top: 2px;
+  font-size: 13.5px;
+}
+
+/* room for the link names comes first: the icons and the name beside the avatar go before them */
+@media (max-width: 1439.98px) {
+  .lms-topnav-link > svg:first-child { display: none; }
+}
+@media (max-width: 1299.98px) {
+  .lms-topnav-inner { gap: 12px; padding: 0 16px; }
+  .lms-topnav-link { padding: 0 11px; }
+  .lms-topnav-name { display: none; }
+  .lms-topnav .lms-user-pill > span.text-start { display: none !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lms-topnav-link { transition: none; }
+}

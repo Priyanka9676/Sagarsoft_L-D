@@ -77,7 +77,7 @@ describe('CertificateModal', () => {
     })
     render(<AntApp><CertificateModal certificateId={5} onClose={() => {}} /></AntApp>)
     await screen.findByText('Sara Khan')
-    expect(screen.getByAltText('Tenant logo').getAttribute('src')).toMatch(/\/lms\/branding\/logo\/acme\.png$/)
+    expect(screen.getByAltText('Partner logo').getAttribute('src')).toMatch(/\/lms\/branding\/logo\/acme\.png$/)
     expect(screen.getByAltText('Logo')).toHaveAttribute('src', '/sagarsoft-logo.png')
     expect(screen.queryByText(/with a score of/)).toBeNull() // the template hides the score
     expect(screen.getByRole('img', { name: 'Certificate of Sara Khan for POSH' })).toBeInTheDocument()

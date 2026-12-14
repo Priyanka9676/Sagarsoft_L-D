@@ -1,8 +1,9 @@
 import { createElement, type ReactNode } from 'react'
 import { Tooltip } from 'antd'
-import type { InboxItem } from '../../api/types'
+import type { InboxItem } from '../../../api/types'
 import { typeIcon, typeTone } from './eventLook'
 import { timeAgo } from './inboxSync'
+import { fmtDateTime } from '../../../utils/dates'
 import './notifications.css'
 
 /**
@@ -32,7 +33,7 @@ export function NotificationItem({
         <div className="notif-meta">
           <span>{item.eventName}</span>
           <span className="notif-sep" aria-hidden="true" />
-          <Tooltip title={new Date(item.createdAt).toLocaleString()}>
+          <Tooltip title={fmtDateTime(item.createdAt)}>
             <time dateTime={item.createdAt}>{timeAgo(item.createdAt)}</time>
           </Tooltip>
         </div>

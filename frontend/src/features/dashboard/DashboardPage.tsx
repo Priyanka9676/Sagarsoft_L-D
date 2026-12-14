@@ -11,6 +11,7 @@ import { PendingPolicies } from '../hr-policies/PendingPolicies'
 import { ContentLook } from '../learning-management/content/ContentLook'
 import { courseCoverUrl } from '../learning-management/content/courseCover'
 import { coursePath, feedbackPath } from '../self-service/learningTabs'
+import { EmployeeDashboard } from './EmployeeDashboard'
 
 interface QuickAccess { to: string; title: string; sub: string; icon: ReactNode; tone: string; allowed: boolean }
 
@@ -21,11 +22,17 @@ function CourseThumb({ item }: { item: MyLearningItem }) {
   return <img src={src} alt="" className="course-row-cover" onError={() => setFailed(src)} />
 }
 
+/** Employees get their own home page; every other role gets the welcome page below. */
+export default function DashboardPage() {
+  const { user } = useAuth()
+  return user?.role === 'employee' ? <EmployeeDashboard /> : <WelcomePage />
+}
+
 /**
  * The source LMS's dashboard: a welcome page (the title is in the topbar) with "Quick access" cards to the areas the
  * user may open, and the training feedback still waiting for them. Cards follow the user's privileges.
  */
-export default function DashboardPage() {
+function WelcomePage() {
   const { has } = useAuth()
 
   const firstReport = [
@@ -38,7 +45,7 @@ export default function DashboardPage() {
 
   const cards: QuickAccess[] = [
     { to: '/my-learning', title: 'My Learning', sub: 'Courses, Quizzes & Certificates', icon: <BookOpen size={20} />, tone: 'purple', allowed: has(P.learningView) },
-    { to: '/hr-policies', title: 'Policy Acknowledgement', sub: 'Published Policies & Acknowledgements', icon: <FileCheck2 size={20} />, tone: 'green', allowed: has(P.policyAck) },
+    { to: '/hr-policies', title: 'General Documents', sub: 'Published Policies & Acknowledgements', icon: <FileCheck2 size={20} />, tone: 'green', allowed: has(P.policyAck) },
     { to: '/course-admin', title: 'Course Schedule', sub: 'Batches, Enrollments & Approvals', icon: <LibraryBig size={20} />, tone: 'green', allowed: has(P.batchManage) },
     { to: '/course-content', title: 'Course Content', sub: 'Courses, Modules & Quiz Questions', icon: <FileText size={20} />, tone: 'amber', allowed: has(P.contentView) },
     { to: firstReport?.to ?? '/reports/completion', title: 'Reports', sub: 'Completion, Training & Feedback', icon: <BarChart3 size={20} />, tone: 'pink', allowed: Boolean(firstReport) },

@@ -55,11 +55,9 @@
 .ant-btn.policy-btn-approve:not(:disabled):hover { color: var(--tone-116b33) !important; border-color: var(--tone-15803d) !important; background: var(--tone-f0faf3) !important; }
 
 /* The viewer: the title over the document, then the acknowledgement card (status left, confirmation right) */
-.policy-viewer-title { margin: 0 0 2px; color: var(--shell-primary); font-size: 16px; font-weight: 700; }
-.policy-viewer-sub { margin: 0 0 14px; color: var(--shell-text-500); font-size: 13px; }
-.policy-document-card { padding: 12px; margin-bottom: 12px; }
 .policy-document .doc-pages { max-height: 70vh; }
-.policy-ack { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; }
+.policy-document-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.policy-document-name { min-width: 0; color: var(--shell-text-900); font-size: 14px; font-weight: 700; }
 .policy-ack-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
 .policy-viewed { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: 999px; color: var(--tone-16804a); background: var(--tone-edf8f1); font-size: 12px; font-weight: 600; }
 .policy-acknowledged { display: inline-flex; align-items: center; gap: 6px; color: var(--tone-16804a); font-size: 13.5px; font-weight: 600; }
@@ -93,3 +91,47 @@
 .lms-dashboard .qa-card.is-stacked { flex-direction: column; align-items: center; justify-content: flex-start; gap: 0; padding: 20px 16px; text-align: center; }
 .lms-dashboard .qa-card.is-stacked .qa-icon { margin: 0 0 12px; }
 .lms-dashboard .qa-card.is-stacked .qa-title { margin-bottom: 4px; }
+
+/* ---- Reading a policy: the page itself never scrolls, so the document gets all the height under the top bar ---- */
+main.lms-content:has(.policy-reader) { display: flex; flex-direction: column; overflow: hidden; padding: 12px 16px; }
+.lms-topnav-page:has(.policy-reader), .lms-content-page:has(> .policy-reader) { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+/* the reader names the policy itself; the page title stays for screen readers only */
+.lms-topnav-page:has(.policy-reader) > .lms-pagehead { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+.policy-reader { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--shell-surface); border: 1px solid var(--shell-line-150); border-radius: 14px; }
+.policy-reader.is-expanded { position: fixed; inset: 0; z-index: 1000; border: 0; border-radius: 0; }
+.policy-reader-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--shell-line-150); }
+.policy-reader-back { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--shell-line-200); border-radius: 10px; color: var(--shell-text-700); }
+.policy-reader-back:hover, .policy-reader-back:focus-visible { border-color: var(--shell-primary-soft); color: var(--shell-primary); }
+.policy-reader-heading { flex: 1 1 220px; min-width: 0; }
+.policy-reader-title { margin: 0; color: var(--shell-text-900); font-size: 15px; font-weight: 700; line-height: 20px; }
+.policy-reader-meta { color: var(--shell-text-500); font-size: 12px; line-height: 16px; }
+.policy-reader-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.policy-reader-zoom { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--shell-line-200); border-radius: 8px; }
+/* only the percentage: the buttons' icons are spans too */
+.policy-reader-zoom > span { min-width: 42px; color: var(--shell-text-700); font-size: 12.5px; font-weight: 600; text-align: center; }
+.policy-reader-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-top: 1px solid var(--shell-line-150); }
+/* every box between the reader and the scrolling document passes the height down */
+.policy-reader-body, .policy-reader-body .policy-document, .policy-reader-body .policy-document > div { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.policy-reader-body .policy-document > .doc-card { flex: none; flex-direction: row; margin: 12px; }
+.policy-reader-body .policy-document .doc-pages:not(.is-hidden) { flex: 1 1 auto; min-height: 0; max-height: none; overflow: auto; scrollbar-gutter: stable; border: 0; border-radius: 0; }
+.policy-reader-body .policy-document .doc-sheet-tabs { flex: none; flex-direction: row; padding: 8px 12px 0; }
+.policy-reader-body .doc-pages > * { zoom: var(--doc-zoom, 1); }
+.policy-reader-body .doc-pages > .pptx-preview-wrapper { margin-inline: auto !important; }
+
+/* ---- A version with a document and a video: Document (left) / Video (right) choose which one is shown ---- */
+.policy-media-bar { display: flex; justify-content: center; margin-bottom: 10px; }
+.policy-media-switch .policy-media-option { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.policy-video-player { display: block; width: 100%; max-height: 70vh; border-radius: 10px; background: #000; }
+.policy-reader-body .policy-video { align-items: center; justify-content: center; background: #000; }
+.policy-reader-body .policy-video .policy-video-player { height: 100%; max-height: none; border-radius: 0; }
+.policy-ack-confirm .policy-help { margin: 0; }
+.policy-video-frame { display: block; width: 100%; aspect-ratio: 16 / 9; max-height: 70vh; border: 0; border-radius: 10px; background: #000; }
+.policy-video-done { display: flex; justify-content: flex-end; padding: 8px 12px; background: var(--shell-surface); }
+.policy-reader-body .policy-video > .policy-video-frame { flex: 1 1 auto; min-height: 0; max-height: none; aspect-ratio: auto; border-radius: 0; }
+.policy-content { padding: 4px 6px; }
+.policy-reader-body .policy-content { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 20px; scrollbar-gutter: stable; }
+.policy-content img, .policy-content video { max-width: 100%; height: auto; }
+/* the picked file, inside the drop area */
+.policy-drop .policy-drop-picked { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.policy-drop .policy-drop-name { min-width: 0; color: var(--shell-text-900); font-size: 13px; font-weight: 600; }
+.policy-drop.has-file .ant-upload-drag { border-style: solid; border-color: var(--shell-line-200); }

@@ -103,7 +103,7 @@ export function UserMultiSelect({
           </>
         )}
         loading={loading}
-        loadingIcon={<TenantRing size={16} />}
+        suffixIcon={loading ? <TenantRing size={16} /> : undefined}
         disabled={disabled}
         value={shownValue}
         onChange={onSelect}

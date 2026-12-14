@@ -1,21 +1,21 @@
 import { useState } from 'react'
 import { Button, Dropdown, Select, Tag, Tooltip } from 'antd'
 import { BellRing, CheckCircle2, Download, Mail, MailX, RotateCw, SkipForward } from 'lucide-react'
-import { listNotificationLogs } from '../../api/admin'
-import { exportNotificationLogs, getNotificationLogSummary, resendNotification } from '../../api/notifications'
-import type { NotificationLogItem } from '../../api/types'
-import { useAuth } from '../../auth/AuthContext'
-import { P } from '../../auth/privileges'
-import { DateRangeFilter } from '../../components/ui/DateRangeFilter'
-import { ListCard } from '../../components/ui/ListCard'
-import { StatCard, StatGrid } from '../../components/ui/StatCard'
-import { ErrorBlock, LoadingBlock } from '../../components/ui/State'
-import { StatusBadge } from '../../components/ui/StatusBadge'
-import { PillToolbar, SearchInput } from '../../components/ui/Toolbar'
-import { useNotify } from '../../hooks/useNotify'
-import { useQuery } from '../../hooks/useQuery'
-import { PAGE_SIZES, useSearchText, useUrlFilters } from '../../hooks/useUrlFilters'
-import { ContentTable } from '../learning-management/content/ContentTable'
+import { exportNotificationLogs, getNotificationLogSummary, listNotificationLogs, resendNotification } from '../../../api/notifications'
+import type { NotificationLogItem } from '../../../api/types'
+import { useAuth } from '../../../auth/AuthContext'
+import { P } from '../../../auth/privileges'
+import { DateRangeFilter } from '../../../components/ui/DateRangeFilter'
+import { ListCard } from '../../../components/ui/ListCard'
+import { StatCard, StatGrid } from '../../../components/ui/StatCard'
+import { ErrorBlock, LoadingBlock } from '../../../components/ui/State'
+import { StatusBadge } from '../../../components/ui/StatusBadge'
+import { PillToolbar, SearchInput } from '../../../components/ui/Toolbar'
+import { useNotify } from '../../../hooks/useNotify'
+import { useQuery } from '../../../hooks/useQuery'
+import { PAGE_SIZES, useSearchText, useUrlFilters } from '../../../hooks/useUrlFilters'
+import { ContentTable } from '../../learning-management/content/ContentTable'
+import { fmtDateTime } from '../../../utils/dates'
 
 const FILTERS = ['All', 'Sent', 'Pending', 'Failed', 'No Recipient', 'Not Configured'] as const
 const STATUS_OF: Record<(typeof FILTERS)[number], string> = {
@@ -123,7 +123,7 @@ export default function NotificationLogPage() {
               showTotal: (total, [from, to]) => (total === 0 ? '0 items' : `Showing ${from}–${to} of ${total} ${total === 1 ? 'item' : 'items'}`),
             }}
             columns={[
-              { title: 'When', width: 180, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{new Date(v).toLocaleString()}</span> },
+              { title: 'When', width: 180, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{fmtDateTime(v)}</span> },
               { title: 'Notification', width: 190, dataIndex: 'eventType', render: (v: string, r) => r.eventName ?? v },
               {
                 title: 'Channel', width: 100, dataIndex: 'channel',
@@ -146,7 +146,7 @@ export default function NotificationLogPage() {
                     {r.errorMessage ? <Tooltip title={r.errorMessage}><span><StatusBadge status={v} /></span></Tooltip> : <StatusBadge status={v} />}
                     {r.channel === 'in_app' && v === 'sent' && (
                       r.readAt
-                        ? <Tooltip title={`Read ${new Date(r.readAt).toLocaleString()}`}><Tag color="green">Read</Tag></Tooltip>
+                        ? <Tooltip title={`Read ${fmtDateTime(r.readAt)}`}><Tag color="green">Read</Tag></Tooltip>
                         : <Tag>Unread</Tag>
                     )}
                     {canResend && r.canResend && (
