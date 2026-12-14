@@ -126,7 +126,7 @@ def public_client(Session):
 
 @pytest.fixture()
 def admin_client(Session, world, public_client):
-    """The same client signed in as a user who holds `privileges` (settings.manage and content.view by default).
+    """The same client signed in as a user who holds `privileges` (the administration and content privileges by default).
     `role` is the role code it signs in with (admin by default)."""
     from app.core.security import current_user
     from app.main import app
@@ -139,7 +139,7 @@ def admin_client(Session, world, public_client):
             sessions.append(s)
             user = s.get(lm.LmsUser, user_id)
             ctx = AuthContext(user=user, role_id=1, role_code=role or "admin", claims={}, db=s)
-            ctx._privileges = set(privileges or ("settings.manage", "content.view"))
+            ctx._privileges = set(privileges or ("settings.manage", "content.view", "course_category.manage", "audit_log.view"))
             return ctx
 
         app.dependency_overrides[current_user] = _ctx
@@ -152,7 +152,7 @@ def admin_client(Session, world, public_client):
 
 @pytest.fixture()
 def api(admin_client):
-    """`api(user_id)` -> the client signed in as that user with settings.manage and content.view."""
+    """`api(user_id)` -> the client signed in as that user with the administration and content privileges."""
     return lambda user_id: admin_client(user_id=user_id)
 
 

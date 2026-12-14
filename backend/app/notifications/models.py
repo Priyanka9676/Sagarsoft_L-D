@@ -1,16 +1,15 @@
-"""Notifications: the per-type configuration (templates), the delivery history, the in-app inbox and course announcements.
+"""Notifications: the per-type configuration (templates), the delivery history and the in-app inbox.
 
 DDL for an existing database: sql_change_scripts/03-12-2026/lms_notifications.sql (a new database gets these tables from
 `python -m app.setup_db`).
 """
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 from typing import Any
 
 from sqlalchemy import BigInteger, Boolean, DateTime, ForeignKey, Index, Integer, String, Text, text
-from sqlalchemy.dialects.postgresql import JSONB, UUID
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.utils import utcnow
@@ -23,7 +22,7 @@ class NotificationTemplate(AuditedBase):
 
     is_default true = the built-in default row; the row saved from the Admin Panel (is_default false) overrides it as a
     whole. `is_active` is the type's master switch. A NULL
-    in-app text or delivery column means "the built-in default" (services/notifications/catalog.py), so defaults can
+    in-app text or delivery column means "the built-in default" (services/catalog.py), so defaults can
     improve without touching rows an admin never changed."""
     __tablename__ = "notification_templates"
     __table_args__ = (
@@ -48,7 +47,7 @@ class NotificationLog(AuditedBase):
     """The notification history: one row per recipient and channel.
 
     E-mail rows are written as `pending` in the same transaction as the event that caused them and sent after it commits
-    (services/notifications/delivery.py), so an event that rolls back never mails anyone. The message body is NOT stored:
+    (services/delivery.py), so an event that rolls back never mails anyone. The message body is NOT stored:
     `context` keeps only the placeholder values it is rendered from, which is what a resend needs. `dedupe_key` makes a
     scheduled reminder go out once per recipient and channel however often the scheduler runs."""
     __tablename__ = "notification_log"
@@ -109,19 +108,3 @@ class UserNotification(AuditedBase):
     entity_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-
-class CourseAnnouncement(AuditedBase):
-    """An announcement posted to the learners of a course (or of one batch of it). The learners get it as a
-    `course_announcement` notification; withdrawing it removes it from their inboxes."""
-    __tablename__ = "course_announcements"
-    __table_args__ = (
-        Index("ix_announce_course", "course_id", "created_at"),
-    )
-
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"))
-    batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)  # NULL = every batch
-    title: Mapped[str] = mapped_column(String(200))
-    message: Mapped[str] = mapped_column(Text)
-    recipient_count: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))

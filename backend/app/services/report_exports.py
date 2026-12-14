@@ -14,7 +14,7 @@ from ..schemas.reports import ReminderIn, ReminderOut
 from ..core.security import AuthContext
 from . import audit, reports as rs
 from .batch_filter import batch_filter_id
-from .notifications import events as notification_events
+from ..notifications.services import events as notification_events
 
 COMPLETION_COLUMNS = [
     ("Employee", "employeeName"), ("Email", "email"), ("Location", "location"), ("Department", "department"),

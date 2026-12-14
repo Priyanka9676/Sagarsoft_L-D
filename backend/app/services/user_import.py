@@ -16,13 +16,14 @@ from sqlalchemy.exc import IntegrityError
 
 from ..core.config import get_settings
 from ..core.utils import utcnow
-from ..core.constants import ADMIN
+from ..core.constants import ADMIN, SUPER_ADMIN
 from ..core.enums import Gender, RoleCode
 from ..core.exceptions import ExcelValidationException
 from ..repositories import auth_tokens, users as repo
 from ..schemas.admin import UserImportOut
 from ..core.security import AuthContext, hash_password
 from . import audit, user_excel
+from .account_rank import outranks
 from .emails import normalize_email
 from .names import CODE_RULE, EMAIL_MAX, NAME_RULE, PLACE_RULE, is_employee_code, is_person_name, is_place
 
@@ -136,6 +137,7 @@ class _Lookups:
     """What the rows are matched against, read from the database once."""
     employee: Any  # the Employee role
     admin: Any  # the Admin role, None if there is none
+    ranked: dict  # role id -> code, of the roles only some may manage (account_rank)
     by_code: dict  # codes and emails are unique
     by_email: dict
 
@@ -157,13 +159,13 @@ def _load(ctx: AuthContext, rows: list[_Row], problems: Problems) -> tuple[_Look
     """The lookups: a fixed number of queries, whatever the number of rows."""
     db = ctx.db
     repo.lock_users(db)
-    roles = repo.roles_by_codes(db, [RoleCode.EMPLOYEE.value, ADMIN])
+    roles = repo.roles_by_codes(db, [RoleCode.EMPLOYEE.value, ADMIN, SUPER_ADMIN])
     employee, admin = roles.get(RoleCode.EMPLOYEE.value), roles.get(ADMIN)
     if employee is None:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown role")
     emails = {r.email for r in rows if r.email}
     look = _Lookups(
-        employee, admin,
+        employee, admin, {r.id: code for code, r in roles.items() if code in (ADMIN, SUPER_ADMIN)},
         by_code={u.employee_code: u for u in repo.users_by_employee_codes(db, {r.code for r in rows if r.code})},
         by_email={u.email: u for u in repo.users_by_emails(db, emails)},
     )
@@ -220,8 +222,6 @@ def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Pla
     if user.id in plan.handled:
         _bad(plan.problems, r.number, f"This employee was already updated in row {plan.handled[user.id]}")
         return
-    if not _change_status(r, user, look, plan):
-        return
     # the values the user ends up with: an empty cell keeps what is stored
     values = {
         "name": r.name or user.name,
@@ -229,8 +229,15 @@ def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Pla
         "department": r.department or user.department, "gender": r.gender or user.gender, "is_active": r.active,
         "employee_code": user.employee_code or r.code, "email": user.email or r.email,
     }
+    changes = any(getattr(user, field_name) != value for field_name, value in values.items())
+    refused = outranks(look.ranked.get(user.role_id, ""), ctx.role_code) if changes else None
+    if refused:
+        _bad(plan.problems, r.number, refused)
+        return
+    if not _change_status(r, user, look, plan):
+        return
     plan.handled[user.id] = r.number
-    if all(getattr(user, field_name) == value for field_name, value in values.items()):
+    if not changes:
         plan.unchanged += 1
         return
     plan.updates.append({

@@ -14,7 +14,7 @@ from ..core.utils import utcnow
 from ..repositories import authoring as repo, certificate_templates as template_repo
 from ..schemas.authoring import TenantCourseOut, TenantModuleIn, TenantQuizQuestionIn
 from ..core.security import AuthContext
-from .notifications import events as notification_events
+from ..notifications.services import events as notification_events
 
 DEFAULT_CERTIFICATE_TEMPLATE = "Default (no template)"  # a course without a template of its own
 

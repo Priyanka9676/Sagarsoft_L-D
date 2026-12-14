@@ -51,11 +51,11 @@ def _avg(values) -> float | None:
 
 # ------------------------------------------------------------------------------------------- completion
 def status_label(status: str, attempts: int) -> str:
-    """"Pass (1 attempt)" / "Failed (3 attempts)" / "In Progress" / "Enrolled" - as the source report's status column. Reports
+    """"Pass (1 attempt)" / "Completed" (no assessment) / "Failed (3 attempts)" / "In Progress" / "Enrolled" - as the source report's status column. Reports
     keep showing how many attempts a learner made; there is just no "of N allowed" any more (attempts are not limited)."""
     noun = "attempt" if attempts == 1 else "attempts"
     if status == "completed":
-        return f"Pass ({attempts} {noun})"
+        return f"Pass ({attempts} {noun})" if attempts else "Completed"
     if attempts:
         return f"Failed ({attempts} {noun})"
     return "In Progress" if status == "in_progress" else "Enrolled"

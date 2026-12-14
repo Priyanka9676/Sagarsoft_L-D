@@ -68,7 +68,7 @@ def export_employee(
 
 
 @self_router.get("", response_model=EmployeeHistoryOut)
-def my_record(rng: DateRange = Depends(date_range), ctx: AuthContext = Depends(require_privilege("learning.view"))):
+def my_record(rng: DateRange = Depends(date_range), ctx: AuthContext = Depends(require_privilege("training_history.view"))):
     """The signed-in employee's own training history, in the same shape as an employee's record in the report."""
     return service.my_record(ctx, rng)
 
@@ -76,6 +76,6 @@ def my_record(rng: DateRange = Depends(date_range), ctx: AuthContext = Depends(r
 @self_router.get("/export")
 def export_my_record(
     request: Request, fmt: Literal["csv", "xlsx"] = Query("xlsx", alias="format"), rng: DateRange = Depends(date_range),
-    ctx: AuthContext = Depends(require_privilege("learning.view")),
+    ctx: AuthContext = Depends(require_privilege("training_history.view")),
 ):
     return service.export_my_record(ctx, request, fmt, rng)

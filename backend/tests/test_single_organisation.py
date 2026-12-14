@@ -228,7 +228,7 @@ def test_the_admin_sees_and_edits_the_default_template_but_cannot_switch_it_off(
     ("post", "/lms/brand/images"), ("post", "/lms/course-categories"), ("patch", "/lms/course-categories/1"),
     ("post", "/lms/certificate-templates/default-logo"), ("delete", "/lms/certificate-templates/default-logo"),
 ])
-def test_administration_needs_settings_manage(admin_client, method, path):
+def test_administration_needs_its_privilege(admin_client, method, path):
     assert getattr(admin_client("content.view", "learning.view"), method)(path).status_code == 403
 
 

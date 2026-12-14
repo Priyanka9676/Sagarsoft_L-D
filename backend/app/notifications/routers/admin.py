@@ -1,5 +1,5 @@
 """/lms/notifications: notification configuration (`notification_template.manage`) and the notification history
-(`notification_log.view`). A user's own inbox is in notification_inbox.py (/lms/notifications/me)."""
+(`notification_log.view`). A user's own inbox is in inbox.py (/lms/notifications/me)."""
 from __future__ import annotations
 
 from datetime import date
@@ -7,15 +7,15 @@ from typing import Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
 
-from ..core.enums import NotificationChannel, NotificationEvent, NotificationStatus
-from ..schemas.notifications import LogFilter
-from ..schemas.common import PageParams
-from ..schemas.notifications import (
+from ...core.enums import NotificationChannel, NotificationEvent, NotificationStatus
+from ..schemas import LogFilter
+from ...schemas.common import PageParams
+from ..schemas import (
     LogSummaryOut, NotificationConfigOut, NotificationLogOut, NotificationPreviewIn, NotificationPreviewOut,
     NotificationTypeIn, NotificationTypeOut, TestSendOut,
 )
-from ..core.security import AuthContext, require_privilege
-from ..services.notifications import admin, history
+from ...core.security import AuthContext, require_privilege
+from ..services import admin, history
 
 MANAGE = "notification_template.manage"
 VIEW_LOG = "notification_log.view"

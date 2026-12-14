@@ -8,9 +8,9 @@ from fastapi import HTTPException, status
 
 from ...core.utils import utcnow
 from ...models import UserNotification
-from ...repositories import notifications as repo
+from ..repositories import store as repo
 from ...schemas.common import PageParams
-from ...schemas.notifications import InboxItemOut, InboxPageOut, UnreadCountOut, UpdatedCountOut
+from ..schemas import InboxItemOut, InboxPageOut, UnreadCountOut, UpdatedCountOut
 from ...core.security import AuthContext
 from . import catalog
 

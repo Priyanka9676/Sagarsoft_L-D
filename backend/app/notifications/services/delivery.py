@@ -19,7 +19,7 @@ from ...core.database import SessionLocal
 from ...core.utils import utcnow
 from ...core.enums import NotificationEvent, NotificationStatus
 from ...models import NotificationLog
-from ...repositories import notifications as repo
+from ..repositories import store as repo
 from . import catalog, config, layout, mailer, render
 
 log = logging.getLogger("kanvas.lms.notifications")

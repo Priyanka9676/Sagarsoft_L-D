@@ -5,6 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 
 from .core.config import get_settings
 from .core.constants import DISPLAY_TIMEZONE
@@ -13,7 +14,7 @@ from .core.exceptions import ExcelValidationException
 from .core.utils import set_display_tz
 from .routers import public, router as lms_router  # /lms/...
 from .services.maintenance import run_maintenance
-from .services.notifications.scheduler import run_scheduled_notifications
+from .notifications.services.scheduler import run_scheduled_notifications
 
 log = logging.getLogger("kanvas")
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -76,6 +77,9 @@ async def excel_file_rejected(_request: Request, exc: ExcelValidationException):
 async def unexpected_errors_as_json(request: Request, call_next):
     try:
         return await call_next(request)
+    except (DataError, OverflowError):  # a number or date in the request is beyond what the database can hold
+        log.warning("Out-of-range value on %s %s", request.method, request.url.path)
+        return JSONResponse(status_code=422, content={"detail": "A value in the request is out of range"})
     except Exception:
         log.exception("Unhandled error on %s %s", request.method, request.url.path)
         return JSONResponse(

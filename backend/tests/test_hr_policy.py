@@ -199,7 +199,7 @@ class TestAuthoring:
     def test_rules(self, call, storage):
         assert create(call, number=" ").json()["detail"] == "Policy Number and Policy Name are required."
         r = call(HR, "POST", "", data={"policyNumber": "A", "policyName": "B"})
-        assert (r.status_code, r.json()["detail"]) == (422, "A policy document is required.")
+        assert (r.status_code, r.json()["detail"]) == (422, "A policy document, video or written content is required.")
         assert create(call, filename="virus.exe").status_code == 422
         assert create(call, effectiveDate="31-12-2026").status_code == 422
         assert create(call).status_code == 201
@@ -208,6 +208,84 @@ class TestAuthoring:
         same_name = create(call, number="HR-2", policyName=" policy hr-1 ")
         assert (same_name.status_code, same_name.json()["detail"]) == (409, "That Policy Name is already in use.")
         assert len(list(storage.rglob("*.pdf"))) == 1
+
+    def test_a_version_can_have_a_document_a_video_or_both(self, call, storage):
+        mp4 = b"\x00\x00\x00\x18ftypmp42video"
+        both = call(HR, "POST", "", data={"policyNumber": "V-1", "policyName": "Both"}, files={
+            "document": ("leave.pdf", PDF, "application/pdf"), "video": ("intro.mp4", mp4, "video/mp4")})
+        assert both.status_code == 201, both.text
+        [v] = both.json()["versions"]
+        assert (v["fileName"], v["videoName"], v["videoSizeBytes"]) == ("leave.pdf", "intro.mp4", len(mp4))
+        only_video = call(HR, "POST", "", data={"policyNumber": "V-2", "policyName": "Video only"}, files={
+            "video": ("intro.mp4", mp4, "video/mp4")})
+        assert only_video.status_code == 201, only_video.text
+        [w] = only_video.json()["versions"]
+        assert (w["fileName"], w["videoName"]) == (None, "intro.mp4")
+        listed = call(HR, "GET", "/admin").json()["items"]
+        assert {r["policyNumber"]: (r["fileName"], r["videoName"]) for r in listed} == {
+            "V-1": ("leave.pdf", "intro.mp4"), "V-2": (None, "intro.mp4")}
+        # each file is served from its own address, and a missing one is a 404
+        assert call(HR, "GET", f"/versions/{v['id']}/file").content == PDF
+        r = call(HR, "GET", f"/versions/{v['id']}/file", params={"video": "true"})
+        assert (r.content, r.headers["content-type"], r.headers["content-disposition"].split(";")[0]) == (
+            mp4, "video/mp4", "inline")
+        assert call(HR, "GET", f"/versions/{w['id']}/file").status_code == 404
+
+    def test_a_video_can_be_a_link_and_a_file_wins_over_it(self, call, storage):
+        link = "https://www.youtube.com/watch?v=abcdefghijk"
+        r = call(HR, "POST", "", data={"policyNumber": "L-1", "policyName": "Link", "videoUrl": link})
+        assert r.status_code == 201, r.text
+        [v] = r.json()["versions"]
+        assert (v["fileName"], v["videoName"], v["videoUrl"]) == (None, None, link)
+        assert call(HR, "GET", f"/versions/{v['id']}/file", params={"video": "true"}).status_code == 404
+        both = call(HR, "POST", "", data={"policyNumber": "L-2", "policyName": "File wins", "videoUrl": link},
+                    files={"video": ("intro.mp4", b"\x00\x00ftyp", "video/mp4")})
+        assert (both.json()["versions"][0]["videoName"], both.json()["versions"][0]["videoUrl"]) == ("intro.mp4", None)
+
+    @pytest.mark.parametrize("link, message", [
+        ("ftp://x.example/v.mp4", "The video link must start with https://"),
+        ("javascript:alert(1)", "The video link must start with https://"),
+        ("https://a.example/a b", "The video link cannot contain spaces."),
+        ("https://a.example/" + "x" * 500, "The video link is too long."),
+    ])
+    def test_a_video_link_must_be_a_plain_web_address(self, call, link, message):
+        r = call(HR, "POST", "", data={"policyNumber": "L-3", "policyName": "Bad link", "videoUrl": link})
+        assert (r.status_code, r.json()["detail"]) == (422, message)
+
+    def test_a_version_can_be_written_content_with_or_without_a_document(self, call, storage):
+        html = "<p>Leave is <b>earned</b>.</p>"
+        r = call(HR, "POST", "", data={"policyNumber": "C-1", "policyName": "Written", "content": html})
+        assert r.status_code == 201, r.text
+        [v] = r.json()["versions"]
+        assert (v["content"], v["fileName"], v["videoName"]) == (html, None, None)
+        assert call(HR, "GET", "/admin").json()["items"][0]["hasContent"] is True
+        both = call(HR, "POST", "", data={"policyNumber": "C-2", "policyName": "Written + file", "content": html},
+                    files={"document": ("leave.pdf", PDF, "application/pdf")})
+        assert (both.json()["versions"][0]["content"], both.json()["versions"][0]["fileName"]) == (html, "leave.pdf")
+        # an editor with nothing in it is no content; a picture alone is content
+        empty = call(HR, "POST", "", data={"policyNumber": "C-3", "policyName": "Empty", "content": "<p></p>"})
+        assert (empty.status_code, empty.json()["detail"]) == (422, "A policy document, video or written content is required.")
+        pic = call(HR, "POST", "", data={"policyNumber": "C-4", "policyName": "Picture", "content": '<p><img src="https://x.example/a.png"></p>'})
+        assert pic.status_code == 201, pic.text
+        too_long = call(HR, "POST", "", data={"policyNumber": "C-5", "policyName": "Long", "content": "<p>" + "x" * 200_001 + "</p>"})
+        assert (too_long.status_code, too_long.json()["detail"]) == (422, "The content is too long.")
+
+    def test_the_editor_can_upload_pictures_and_videos_for_admins_only(self, call, storage):
+        png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+        r = call(HR, "POST", "/uploads/media", params={"kind": "image"}, files={"file": ("a.png", png, "image/png")})
+        assert r.status_code == 201 and r.json()["media"].endswith(".png"), r.text
+        r = call(HR, "POST", "/uploads/media", params={"kind": "document"}, files={"file": ("a.pdf", PDF, "application/pdf")})
+        assert r.status_code == 422
+        r = call(EMPLOYEE, "POST", "/uploads/media", params={"kind": "image"}, files={"file": ("a.png", png, "image/png")})
+        assert r.status_code == 403
+
+    def test_video_rules(self, call, storage):
+        data = {"policyNumber": "V-3", "policyName": "Bad video"}
+        r = call(HR, "POST", "", data=data, files={"video": ("clip.exe", b"x", "video/mp4")})
+        assert (r.status_code, r.json()["detail"]) == (422, "Unsupported video type. Allowed: MP4, WebM, MOV, M4V, OGV.")
+        r = call(HR, "POST", "", data=data, files={"video": ("clip.mp4", b"", "video/mp4")})
+        assert (r.status_code, r.json()["detail"]) == (422, "The uploaded video is empty.")
+        assert not list(storage.rglob("*.mp4"))
 
     def test_update_keeps_the_number_and_remove_restore(self, call):
         pid = create(call).json()["id"]

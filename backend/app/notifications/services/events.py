@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from ...models import Course, Batch, CourseAnnouncement, Enrollment, LmsCertificate, LmsUser
 from ...core.utils import to_local, utcnow
 from ...core.enums import NotificationEvent as E
-from ...repositories import notification_audience as audience_repo
+from ..repositories import audience as audience_repo
 from .dispatcher import Learner, Notice, Outcome, notify
 
 

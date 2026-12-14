@@ -172,7 +172,7 @@ MINE = "/lms/my/training-history"
 
 
 def test_an_employee_sees_only_their_own_history(admin_client, world, bob_done):
-    bob = admin_client("learning.view", user_id=world.learner_b)
+    bob = admin_client("training_history.view", user_id=world.learner_b)
 
     rec = bob.get(MINE).json()
     assert rec["employee"]["name"] == "Bob"
@@ -185,7 +185,7 @@ def test_an_employee_sees_only_their_own_history(admin_client, world, bob_done):
 
 
 def test_an_employee_exports_their_own_history_without_the_report_privileges(admin_client, world, bob_done):
-    r = admin_client("learning.view", user_id=world.learner_b).get(f"{MINE}/export", params={"format": "xlsx"})
+    r = admin_client("training_history.view", user_id=world.learner_b).get(f"{MINE}/export", params={"format": "xlsx"})
     assert r.status_code == 200
     col_a = [c.value for c in load_workbook(io.BytesIO(r.content)).active["A"]]
     assert "Employee: Bob" in col_a and "Course C010" in col_a

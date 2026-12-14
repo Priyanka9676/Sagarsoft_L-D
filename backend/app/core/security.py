@@ -206,6 +206,23 @@ ROLE_NAMES = {
 }
 
 
+# Screens that got a privilege of their own, and the older ones that used to open each (the same pairs as
+# sql_change_scripts/10-12-2026/screen_privileges.sql). A database that has not had that script yet has no such
+# privilege, so whoever holds an older one keeps the screen. Once the privilege exists, only the database decides.
+SPLIT_FROM = {
+    "training_history.view": {"learning.view"},
+    "calendar.view": {"learning.view", "calendar.manage"},
+    "course_catalog.view": {"learning.view", "content.view"},
+    "course_category.manage": {"settings.manage"},
+    "audit_log.view": {"settings.manage"},
+}
+
+
+def with_split_screens(db: Session, granted: set[str]) -> set[str]:
+    wanted = {new for new, old in SPLIT_FROM.items() if new not in granted and granted & old}
+    return granted | (wanted - role_repo.existing_codes(db, wanted)) if wanted else granted
+
+
 def overlay(rows: list[tuple[str, bool, bool]]) -> set[str]:
     """rows = (privilege_code, is_default, is_active): the defaults, then the saved changes on top."""
     granted: set[str] = set()
@@ -261,7 +278,7 @@ class AuthContext:
     def privileges(self) -> set[str]:
         """Effective privileges of the user's role (one query, cached for this request)."""
         if self._privileges is None:
-            self._privileges = effective_privileges(self.db, self.role_id)
+            self._privileges = with_split_screens(self.db, effective_privileges(self.db, self.role_id))
         return self._privileges
 
     @property

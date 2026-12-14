@@ -45,18 +45,6 @@ BEGIN
 END $$;
 
 -- 2) the tenant tables ---------------------------------------------------------------------------------------------------------
--- the Helpdesk / Ticket Queue tables of the removed feature (they carry tenant_id); refuse to drop them if they hold rows
-DO $$
-DECLARE t text; n bigint;
-BEGIN
-  FOREACH t IN ARRAY ARRAY['ticket_attachments', 'ticket_history', 'tickets'] LOOP
-    IF to_regclass('lms_ss.' || t) IS NOT NULL THEN
-      EXECUTE format('SELECT count(*) FROM lms_ss.%I', t) INTO n;
-      IF n > 0 THEN RAISE EXCEPTION 'lms_ss.% still has % rows; back them up and empty it first.', t, n; END IF;
-      EXECUTE format('DROP TABLE lms_ss.%I', t);
-    END IF;
-  END LOOP;
-END $$;
 DROP TABLE IF EXISTS lms_ss.tenant_courses;
 DROP TABLE IF EXISTS lms_ss.tenants;
 

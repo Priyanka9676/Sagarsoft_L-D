@@ -16,6 +16,7 @@ _PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 _FORBIDDEN_MARKUP = re.compile(r"<\s*(script|iframe|object|embed|form|meta|link|base)\b|\bon\w+\s*=|javascript\s*:", re.I)
 _TAG = re.compile(r"<[^>]+>")
 _BLOCK_END = re.compile(r"</\s*(p|div|h[1-6]|li|tr)\s*>|<\s*br\s*/?\s*>", re.I)
+_OLD_NAMES = {"tenant_name": "company_name"}  # saved templates may still use a former variable name
 _LABEL_END = re.compile(r"</\s*th\s*>", re.I)  # a details row's label: "Course: ..."
 _CELL_END = re.compile(r"</\s*td\s*>", re.I)
 
@@ -36,7 +37,7 @@ def validate(
         if text is None:
             continue
         for name in _PLACEHOLDER.findall(text):
-            if name not in allowed:
+            if _OLD_NAMES.get(name, name) not in allowed:
                 raise TemplateError(f"Unknown variable '{name}' in the {label}. Allowed: {', '.join(sorted(allowed))}")
         leftover = _PLACEHOLDER.sub("", text)
         if any(tok in leftover for tok in ("{{", "}}", "{%", "%}", "{#", "#}")):
@@ -52,7 +53,7 @@ def render(text: str, values: Mapping[str, object], *, escape: bool) -> str:
     """`escape=True` for HTML (an e-mail body), False for plain text (subject, in-app texts)."""
 
     def sub(m: re.Match) -> str:
-        v = str(values.get(m.group(1), "") or "")
+        v = str(values.get(_OLD_NAMES.get(m.group(1), m.group(1)), "") or "")
         return html.escape(v).replace("\r\n", "\n").replace("\n", "<br>") if escape else v.replace("\r", "")
 
     return _PLACEHOLDER.sub(sub, text)

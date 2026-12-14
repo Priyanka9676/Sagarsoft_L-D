@@ -21,9 +21,9 @@ from ...core.config import get_settings
 from ...core.database import SessionLocal
 from ...core.utils import utcnow
 from ...core.enums import NotificationEvent as E
-from ...repositories import notification_audience as audience_repo, notifications as repo
-from ..branding import organization_name
-from ..learning_progress import FINAL_CATEGORY
+from ..repositories import audience as audience_repo, store as repo
+from ...services.branding import organization_name
+from ...services.learning_progress import FINAL_CATEGORY
 from . import catalog, config
 from .delivery import deliver_emails
 from .dispatcher import Learner, Notice, notify
@@ -75,7 +75,7 @@ def _queue_reminders(db: Session, org_name: str, today: date, totals) -> list[in
         if not cfg.sends_anything or not cfg.reminder_days:
             continue
         for notice in job(db, today, cfg.reminder_days):
-            notice.values = {**notice.values, "tenant_name": org_name}
+            notice.values = {**notice.values, "company_name": org_name}
             outcome = notify(db, notice)
             totals[event.value] += outcome.recipients
             email_ids += outcome.email_log_ids

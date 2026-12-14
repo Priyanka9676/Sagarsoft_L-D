@@ -10,6 +10,7 @@ from ..models import Role, RolePrivilege
 from ..repositories import roles as repo
 from ..schemas.admin import PrivilegeOut, RoleOut, RolePrivilegesIn
 from . import audit
+from .account_rank import require_may_manage
 
 PROTECTED_ADMIN_PRIVILEGES = frozenset({"role.manage", "user.manage"})
 PROTECTED_ROLES = frozenset({ADMIN, SUPER_ADMIN})
@@ -72,9 +73,16 @@ def _record(ctx: AuthContext, request: Request, action: str, role: Role, before:
     )
 
 
+def _require_own(ctx: AuthContext, added: set[str]) -> None:
+    """Nobody hands out what they do not have, so editing roles cannot widen the editor's own access."""
+    if added - ctx.privileges:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "You can only grant permissions that you have yourself")
+
+
 def set_role_privileges(ctx: AuthContext, request: Request, role_id: int, body: RolePrivilegesIn) -> RoleOut:
     db = ctx.db
     role = _role_or_404(ctx, role_id)
+    require_may_manage(ctx.role_code, role.code)
     desired = set(body.privileges)
     unknown = sorted(desired - set(repo.privilege_catalog(db)))
     if unknown:
@@ -86,6 +94,7 @@ def set_role_privileges(ctx: AuthContext, request: Request, role_id: int, body: 
         raise HTTPException(status.HTTP_409_CONFLICT, "The admin and Super Admin roles must keep role.manage and user.manage")
     repo.lock_roles(db)
     before = effective_privileges(db, role.id)
+    _require_own(ctx, desired - before)
     after = _apply(ctx, role, desired)
     _record(ctx, request, "role_privileges_updated", role, before, after)
     db.commit()
@@ -95,9 +104,13 @@ def set_role_privileges(ctx: AuthContext, request: Request, role_id: int, body: 
 def reset_role_privileges(ctx: AuthContext, request: Request, role_id: int) -> RoleOut:
     db = ctx.db
     role = _role_or_404(ctx, role_id)
+    require_may_manage(ctx.role_code, role.code)
     repo.lock_roles(db)
     before = effective_privileges(db, role.id)
     after = _apply(ctx, role, None)
+    if (after - before) - ctx.privileges:
+        db.rollback()
+        _require_own(ctx, after - before)
     if role.code in PROTECTED_ROLES and not PROTECTED_ADMIN_PRIVILEGES <= after:  # a misconfigured default must not lock admins out
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "The admin and Super Admin roles must keep role.manage and user.manage")

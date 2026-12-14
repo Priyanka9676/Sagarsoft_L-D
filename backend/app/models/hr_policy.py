@@ -63,11 +63,21 @@ class HrPolicyVersion(AuditedBase):
     author: Mapped[str | None] = mapped_column(String(150), nullable=True)
     effective_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     expiry_date: Mapped[date | None] = mapped_column(Date, nullable=True)
-    original_filename: Mapped[str] = mapped_column(String(255))
-    stored_filename: Mapped[str] = mapped_column(String(300))
-    storage_path: Mapped[str] = mapped_column(String(500))  # relative to the hr-policy root; never sent to clients
-    file_type: Mapped[str] = mapped_column(String(150))
-    file_size_bytes: Mapped[int] = mapped_column(BigInteger)
+    # A version has a document, a video, or both (at least one). Paths are relative to the hr-policy root and never
+    # sent to clients.
+    original_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    stored_filename: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    storage_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    file_type: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    file_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    video_filename: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    video_stored_filename: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    video_storage_path: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    video_file_type: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    video_size_bytes: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    # Hybrid content written in the editor (HTML, pictures and videos embedded); shown to employees after DOMPurify
+    content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    video_url: Mapped[str | None] = mapped_column(String(500), nullable=True)  # a YouTube / Vimeo / .mp4 link; used only when there is no video file
     uploaded_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
     uploaded_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)

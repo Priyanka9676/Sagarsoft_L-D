@@ -53,7 +53,7 @@ def schedule(cal, **body):
 
 
 def calendar(cal, user_id, *, days=(0, 60), scope="mine", **params):
-    privileges = MANAGE if scope == "manage" else ("learning.view",)
+    privileges = MANAGE if scope == "manage" else ("calendar.view",)
     r = cal(user_id, *privileges).get("/lms/calendar/events", params={
         "start": iso(at(days[0], 0)), "end": iso(at(days[1], 0)), "scope": scope, **params,
     })
@@ -114,7 +114,7 @@ def test_the_manage_view_filters_by_course_and_needs_the_privilege(cal, batch):
     schedule(cal)
     assert keys(calendar(cal, ADMIN, scope="manage", courseId=W.live)) == ["Fire drill walkthrough"]
     assert keys(calendar(cal, ADMIN, scope="manage", courseId=W.tenant_made)) == []
-    r = cal(LINA, "learning.view").get("/lms/calendar/events", params={
+    r = cal(LINA, "calendar.view").get("/lms/calendar/events", params={
         "start": iso(at(0, 0)), "end": iso(at(30, 0)), "scope": "manage",
     })
     assert r.status_code == 403
@@ -122,8 +122,8 @@ def test_the_manage_view_filters_by_course_and_needs_the_privilege(cal, batch):
 
 def test_one_event_can_be_opened_by_its_learners_only(cal, batch):
     ev = schedule(cal, batchId=batch)["event"]
-    assert cal(LINA, "learning.view").get(f"/lms/calendar/events/{ev['id']}").json()["enrollmentId"]
-    assert cal(W.learner_a, "learning.view").get(f"/lms/calendar/events/{ev['id']}").status_code == 404
+    assert cal(LINA, "calendar.view").get(f"/lms/calendar/events/{ev['id']}").json()["enrollmentId"]
+    assert cal(W.learner_a, "calendar.view").get(f"/lms/calendar/events/{ev['id']}").status_code == 404
     assert cal().get(f"/lms/calendar/events/{ev['id']}").status_code == 200  # a manager
 
 
@@ -150,7 +150,7 @@ def test_a_span_over_midnight_names_both_days():
 
 
 def test_a_user_sets_and_clears_their_time_zone(db, cal):
-    api = cal(LINA, "learning.view")
+    api = cal(LINA, "calendar.view")
     me = api.put("/lms/auth/me/time-zone", json={"timeZone": NEW_YORK}).json()
     assert me["timeZone"] == NEW_YORK and me["tenant"]["timeZone"] == "Asia/Kolkata"
     db.expire_all()
@@ -273,7 +273,7 @@ def test_a_batch_of_another_course_is_refused(cal, client):
 
 def test_only_instructors_and_administrators_change_events(cal, batch):
     ev = schedule(cal)["event"]
-    learner = cal(LINA, "learning.view")
+    learner = cal(LINA, "calendar.view")
     body = {"courseId": W.live, "eventType": "live_class", "title": "Mine", "startsAt": iso(at(12, 15)), "endsAt": iso(at(12, 16))}
     assert learner.post("/lms/calendar/events", json=body).status_code == 403
     assert learner.put(f"/lms/calendar/events/{ev['id']}", json=body).status_code == 403

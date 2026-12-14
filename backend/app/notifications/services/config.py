@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from ...core.enums import NotificationEvent, RecipientGroup
 from ...models import NotificationTemplate
-from ...repositories import notifications as repo
+from ..repositories import store as repo
 from . import catalog
 from .catalog import EventSpec
 

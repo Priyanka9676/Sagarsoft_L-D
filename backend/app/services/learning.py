@@ -19,7 +19,7 @@ from . import audit, learning_progress as lp, quiz as quiz_service
 from .certificates import detail_out
 from .content import check_enrollment_open, evaluate_and_notify
 from .courses import cover_url
-from .notifications import events as notification_events
+from ..notifications.services import events as notification_events
 from .report_exports import export_filename, render_grid
 
 TABS = ("not_started", "in_progress", "completed", "expired")  # the buckets: a course is in exactly one
@@ -54,7 +54,7 @@ def _items(ctx: AuthContext) -> tuple[list[tuple[str, MyLearningItem]], dict[str
                 MyLearningItem(
                     enrollment_id=e.id, course_id=e.course_id, course_name=r.name, cover_image_url=cover_url(r.cover_image),
                     category=r.category, batch_name=r.batch_name,
-                    start_date=r.start_date, end_date=r.end_date, due_date=r.due_date, status=e.status, progress_pct=e.progress_pct,
+                    start_date=r.start_date, end_date=r.end_date, due_date=r.due_date, assigned_at=e.created_at, completed_at=e.completed_at, status=e.status, progress_pct=e.progress_pct,
                     is_expired=expired, can_review=can_review(e.status, r.end_date, today), certificate_id=r.cert_id, certificate_number=r.cert_no, feedback_submitted=bool(r.feedback_done),
                     assessment_required=bool(r.pass_score),
                 ),

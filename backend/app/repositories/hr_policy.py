@@ -145,7 +145,7 @@ def admin_list_select(
     status: HrPolicyStatus | None, mandatory_only: bool, include_deleted: bool,
 ):
     stmt = (
-        select(P, V.id.label("version_id"), V.version_number, V.status, V.effective_date, V.original_filename)
+        select(P, V.id.label("version_id"), V.version_number, V.status, V.effective_date, V.original_filename, V.video_filename, V.video_url, V.content)
         .outerjoin(V, V.id == P.current_version_id)
     )
     if not include_deleted:

@@ -82,8 +82,15 @@ def _upload(data: bytes, filename="users.xlsx") -> UploadFile:
     return UploadFile(file=io.BytesIO(data), filename=filename)
 
 
+def _admin(learner):
+    """The signed-in uploader: an Admin (only an Admin or a Super Admin may change an Admin's account)."""
+    ctx = learner(W.learner_a)
+    ctx.role_code = "admin"
+    return ctx
+
+
 def _import(learner, rows, **kw):
-    return user_import.import_users(learner(W.learner_a), _request(), _upload(_xlsx(rows, **kw)))
+    return user_import.import_users(_admin(learner), _request(), _upload(_xlsx(rows, **kw)))
 
 
 def _rejected(learner, rows, db=None, **kw) -> ExcelValidationException:

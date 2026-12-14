@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 
-from ..core.constants import ADMIN, NO_STORE, REPORTING_ROLES
+from ..core.constants import ADMIN, NO_STORE, REPORTING_ROLES, SUPER_ADMIN
 from ..core.utils import filter_value, utcnow
 from ..models import LmsUser, Role
 from ..repositories import batches as batch_repo, users as repo
@@ -15,6 +15,7 @@ from ..schemas.admin import (
 from ..schemas.common import PageParams, paged
 from ..core.security import AuthContext, generate_temp_password, hash_password
 from . import audit
+from .account_rank import require_may_manage
 from .emails import normalize_email
 from .auth import revoke_user_tokens
 
@@ -92,6 +93,7 @@ def create_user(ctx: AuthContext, request: Request, body: UserCreateIn) -> Respo
     db = ctx.db
     employee_code = body.employee_code or None  # saved exactly as typed (the schema limits it to letters, digits and hyphens)
     role = _role_by_code(ctx, body.role_code.value)
+    require_may_manage(ctx.role_code, role.code)
     repo.lock_users(db)
     if employee_code and repo.employee_code_exists(db, employee_code):
         raise HTTPException(status.HTTP_409_CONFLICT, "Employee code already exists")
@@ -141,11 +143,13 @@ def patch_user(ctx: AuthContext, request: Request, user_id: int, body: UserPatch
     new_role = _role_by_code(ctx, body.role_code.value) if "role_code" in sent and body.role_code else current_role
     new_active = body.is_active if "is_active" in sent and body.is_active is not None else u.is_active
 
-    # guard rail: there must be at least one active admin
-    was_admin_active = current_role.code == ADMIN and u.is_active
-    still_admin_active = new_role.code == ADMIN and new_active
-    if was_admin_active and not still_admin_active and repo.other_active_admins(db, u.id, current_role.id) == 0:
-        raise HTTPException(status.HTTP_409_CONFLICT, "The last active admin cannot be deactivated or moved to another role")
+    require_may_manage(ctx.role_code, current_role.code, new_role.code)
+
+    # guard rail: there must be at least one active admin, and one active Super Admin once there is one
+    leaving = u.is_active and not (new_role.code == current_role.code and new_active)
+    if current_role.code in (ADMIN, SUPER_ADMIN) and leaving and repo.other_active_admins(db, u.id, current_role.id) == 0:
+        label = "admin" if current_role.code == ADMIN else "Super Admin"
+        raise HTTPException(status.HTTP_409_CONFLICT, f"The last active {label} cannot be deactivated or moved to another role")
 
     if "employee_code" in sent and body.employee_code:
         new_code = body.employee_code
@@ -210,6 +214,7 @@ def reset_password(ctx: AuthContext, request: Request, user_id: int) -> Response
     u = find_user(db, user_id, lock=True)
     if u is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "User not found")
+    require_may_manage(ctx.role_code, repo.role_by_id(db, u.role_id).code)
     temp = generate_temp_password()
     u.password_hash = hash_password(temp)
     u.token_epoch += 1

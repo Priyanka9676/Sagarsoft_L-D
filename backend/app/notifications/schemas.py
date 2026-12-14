@@ -1,14 +1,13 @@
-"""Request / response bodies of the notification API (inbox, configuration, history) and of course announcements."""
+"""Request / response bodies of the notification API (inbox, configuration, history)."""
 from __future__ import annotations
 
-import uuid
 from dataclasses import dataclass, field
 from typing import Literal
 
 from pydantic import Field, field_validator
 
 from ..core.enums import NotificationChannel, NotificationEvent, NotificationStatus, RecipientGroup
-from .common import CamelModel, DateRange, UtcDateTime
+from ..schemas.common import CamelModel, DateRange, UtcDateTime
 
 # ----------------------------------------------------------------------------------------------- inbox
 class InboxItemOut(CamelModel):
@@ -170,37 +169,6 @@ class LogSummaryOut(CamelModel):
     in_app_read: int
     in_app_unread: int
     by_channel_and_status: list[LogCountOut]
-
-
-# ------------------------------------------------------------------------------------------ announcements
-class AnnouncementIn(CamelModel):
-    course_id: int
-    batch_id: uuid.UUID | None = None  # None: every learner of the course
-    title: str = Field(min_length=3, max_length=200)
-    message: str = Field(min_length=1, max_length=5000)
-
-    @field_validator("title", "message")
-    @classmethod
-    def _strip(cls, v: str) -> str:
-        v = v.strip()
-        if not v:
-            raise ValueError("Must not be blank")
-        return v
-
-
-class AnnouncementOut(CamelModel):
-    id: int
-    course_id: int
-    course_name: str
-    batch_id: uuid.UUID | None = None
-    batch_name: str | None = None
-    title: str
-    message: str
-    recipient_count: int
-    is_active: bool
-    posted_by: int | None = None
-    posted_by_name: str | None = None
-    created_at: UtcDateTime
 
 
 # The Notification history filters (a query dependency, not a request body).

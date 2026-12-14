@@ -1,4 +1,4 @@
-"""/lms/audit-log (settings.manage)."""
+"""/lms/audit-log (audit_log.view)."""
 from datetime import date
 from typing import Literal
 
@@ -19,7 +19,7 @@ def list_entries(
     date_from: date | None = Query(None, alias="dateFrom"),
     date_to: date | None = Query(None, alias="dateTo"),
     p: PageParams = Depends(),
-    ctx: AuthContext = Depends(require_privilege("settings.manage")),
+    ctx: AuthContext = Depends(require_privilege("audit_log.view")),
 ):
     return service.page(ctx, q=q, entity_type=entity_type, date_from=date_from, date_to=date_to, p=p)
 
@@ -32,6 +32,6 @@ def export_entries(
     entity_type: str | None = Query(None, alias="entityType", max_length=40),
     date_from: date | None = Query(None, alias="dateFrom"),
     date_to: date | None = Query(None, alias="dateTo"),
-    ctx: AuthContext = Depends(require_privilege("settings.manage")),
+    ctx: AuthContext = Depends(require_privilege("audit_log.view")),
 ):
     return service.export(ctx, request, fmt, q=q, entity_type=entity_type, date_from=date_from, date_to=date_to)

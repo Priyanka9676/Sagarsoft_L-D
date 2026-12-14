@@ -62,13 +62,23 @@ def create_policy(
     effective_date: str | None = Form(None, alias="effectiveDate"),
     expiry_date: str | None = Form(None, alias="expiryDate"),
     document: UploadFile | None = File(None),
+    video: UploadFile | None = File(None),
+    video_url: str | None = Form(None, alias="videoUrl", max_length=600),
+    content: str | None = Form(None, max_length=250000),
     ctx: AuthContext = Depends(_manager),
 ):
     return service.create(
         ctx, policy_number=policy_number, policy_name=policy_name, category=category, department=department,
         location=location, description=description, is_mandatory=is_mandatory, author=author,
-        effective_date=effective_date, expiry_date=expiry_date, document=document,
+        effective_date=effective_date, expiry_date=expiry_date, document=document, video=video,
+        video_url=video_url, content=content,
     )
+
+
+@router.post("/uploads/media", status_code=status.HTTP_201_CREATED)
+def upload_media(kind: str = Query(...), file: UploadFile = File(...), ctx: AuthContext = Depends(_manager)):
+    """A picture or video for the written content's editor; returns the stored file's name."""
+    return service.upload_media(file, kind)
 
 
 @router.post("/versions/{version_id}/submit", response_model=PolicyDetailOut)
@@ -97,8 +107,10 @@ def archive_version(version_id: int, ctx: AuthContext = Depends(_manager)):
 
 
 @router.get("/versions/{version_id}/file")
-def version_file(version_id: int, download: bool = False, ctx: AuthContext = Depends(_viewer)):
-    return service.admin_file(ctx, version_id, download=download)
+def version_file(
+    version_id: int, download: bool = False, video: bool = False, ctx: AuthContext = Depends(_viewer)
+):
+    return service.admin_file(ctx, version_id, download=download, video=video)
 
 
 # ------------------------------------------------------------------------------------------------ acknowledgement
@@ -118,8 +130,8 @@ def open_policy(version_id: int, ctx: AuthContext = Depends(_acknowledger)):
 
 
 @router.get("/view/{version_id}/file")
-def published_file(version_id: int, ctx: AuthContext = Depends(_acknowledger)):
-    return service.published_file(ctx, version_id)
+def published_file(version_id: int, video: bool = False, ctx: AuthContext = Depends(_acknowledger)):
+    return service.published_file(ctx, version_id, video=video)
 
 
 @router.post("/view/{version_id}/acknowledge")
@@ -196,8 +208,13 @@ def upload_version(
     effective_date: str | None = Form(None, alias="effectiveDate"),
     expiry_date: str | None = Form(None, alias="expiryDate"),
     document: UploadFile | None = File(None),
+    video: UploadFile | None = File(None),
+    video_url: str | None = Form(None, alias="videoUrl", max_length=600),
+    content: str | None = Form(None, max_length=250000),
     ctx: AuthContext = Depends(_manager),
 ):
     return service.new_version(
-        ctx, policy_id, author=author, effective_date=effective_date, expiry_date=expiry_date, document=document
+        ctx, policy_id, author=author, effective_date=effective_date, expiry_date=expiry_date, document=document,
+        video=video, video_url=video_url,
+        content=content,
     )

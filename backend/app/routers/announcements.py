@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 
 from ..schemas.common import PageParams
-from ..schemas.notifications import AnnouncementIn, AnnouncementOut
+from ..schemas.announcements import AnnouncementIn, AnnouncementOut
 from ..core.security import AuthContext, require_privilege
 from ..services import announcements as service
 

@@ -194,7 +194,7 @@ page. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 In-app (the bell) and e-mail notifications for: course enrollment, upcoming classes, assessment deadlines, assignment
 (assessment) submissions, course announcements, course updates, certificate issuance and training reminders. The code is
-in `app/services/notifications/` (its `__init__.py` lists what each module does).
+in `app/notifications/` (routers, services, repositories, models and schemas; each `__init__.py` says what is where).
 
 - **Users**: `/lms/notifications/me` — their own notifications, unread count, mark read / unread, dismiss.
 - **Admin and HR**: `/lms/notifications/types` — per type: on/off, e-mail and in-app switches, recipient groups (learner,

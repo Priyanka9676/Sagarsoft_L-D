@@ -34,7 +34,7 @@ from ..schemas.calendar import (
 )
 from ..core.security import AuthContext
 from . import audit, time_zones
-from .notifications import events as notification_events
+from ..notifications.services import events as notification_events
 
 ENTITY = "calendar_event"
 MANAGE = "calendar.manage"

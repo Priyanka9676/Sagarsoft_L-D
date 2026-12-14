@@ -21,8 +21,9 @@ from sqlalchemy.orm import Session
 from ...core.config import get_settings
 from ...core.enums import NotificationChannel, NotificationEvent, NotificationStatus, RecipientGroup
 from ...models import LmsUser, NotificationLog, UserNotification
-from ...repositories import notification_audience as audience_repo, notifications as repo, users as user_repo
-from ..branding import organization_name
+from ...repositories import users as user_repo
+from ..repositories import audience as audience_repo, store as repo
+from ...services.branding import organization_name
 from . import catalog, config, render
 from .catalog import EventSpec
 from .delivery import deliver_emails
@@ -100,7 +101,7 @@ def _queue(db: Session, notice: Notice) -> Outcome:
         return Outcome()
     keys = [_dedupe_key(notice, cfg.spec, d) for d in deliveries]
     already = repo.existing_dedupe(db, {k for k in keys if k})
-    tenant_name = str(notice.values.get("tenant_name") or organization_name(db))
+    company_name = str(notice.values.get("company_name") or organization_name(db))
     smtp_ready = bool(get_settings().lms_smtp_host)
     email_on = get_settings().lms_email_notifications  # off: in-app only, no e-mail is even recorded
     entity_id = None if notice.entity_id is None else str(notice.entity_id)
@@ -113,7 +114,7 @@ def _queue(db: Session, notice: Notice) -> Outcome:
     inbox: list[tuple[UserNotification, str | None]] = []
     emails: list[NotificationLog] = []
     for d, key in zip(deliveries, keys):
-        values = _values(notice, d, tenant_name)
+        values = _values(notice, d, company_name)
         note, prefix = _copy_text(cfg.spec, d)
         if cfg.inapp_enabled and (d.recipient.id, NotificationChannel.IN_APP.value, key) not in already:
             inbox.append((
@@ -191,9 +192,9 @@ def _audience(db: Session, notice: Notice, spec: EventSpec, groups: set[Recipien
     return out
 
 
-def _values(notice: Notice, d: _Delivery, tenant_name: str) -> dict[str, str]:
+def _values(notice: Notice, d: _Delivery, company_name: str) -> dict[str, str]:
     values = {**notice.values, **d.entry.values, "recipient_name": d.recipient.name}
-    values.setdefault("tenant_name", tenant_name)
+    values.setdefault("company_name", company_name)
     if not catalog.SPECS[notice.event].broadcast:
         values["learner_name"] = d.learner.name
     return {k: "" if v is None else str(v) for k, v in values.items()}

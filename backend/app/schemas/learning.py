@@ -1,8 +1,8 @@
 import uuid
 from datetime import date
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, StringConstraints, field_validator, model_validator
 
 from ..core.enums import BatchStatus, EnrollmentStatus, LessonStatus, OverallRating
 from .common import CamelModel, UtcDateTime
@@ -134,7 +134,7 @@ class ContentQuizQuestionOut(CamelModel):
 
 class BatchCreateIn(CamelModel):
     course_id: int
-    name: str = Field(min_length=1, max_length=150)
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
     start_date: date
     end_date: date
     due_date: date | None = None
@@ -201,7 +201,7 @@ class BatchApprovalOut(BatchOut):
 
 
 class RejectIn(CamelModel):
-    reason: str = Field(min_length=1, max_length=500)
+    reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
 
 
 class EnrollmentOut(CamelModel):
@@ -244,6 +244,8 @@ class MyLearningItem(CamelModel):
     start_date: date | None = None
     end_date: date | None = None
     due_date: date | None = None
+    assigned_at: UtcDateTime | None = None  # when the learner was enrolled
+    completed_at: UtcDateTime | None = None
     status: EnrollmentStatus
     progress_pct: int
     is_expired: bool

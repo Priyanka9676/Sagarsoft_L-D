@@ -43,6 +43,9 @@ class AdminPolicyRow(CamelModel):
     status: HrPolicyStatus | None
     effective_date: date | None
     file_name: str | None
+    video_name: str | None
+    video_url: str | None
+    has_content: bool  # written (hybrid) content; its text is read from the policy, not sent with every row
 
 
 class PolicyFiltersOut(CamelModel):
@@ -67,8 +70,12 @@ class VersionOut(CamelModel):
     author: str | None
     effective_date: date | None
     expiry_date: date | None
-    file_name: str
-    file_size_bytes: int
+    file_name: str | None
+    file_size_bytes: int | None
+    video_name: str | None
+    video_size_bytes: int | None
+    video_url: str | None
+    content: str | None
     uploaded_at: UtcDateTime
     approval_date: UtcDateTime | None
     publish_date: UtcDateTime | None
@@ -111,7 +118,10 @@ class PolicyViewOut(CamelModel):
     policy_number: str
     policy_name: str
     is_mandatory: bool
-    file_name: str
+    file_name: str | None  # the document, if the version has one
+    video_name: str | None  # the video file, if the version has one
+    video_url: str | None  # or a link to the video
+    content: str | None  # written (hybrid) content, HTML
     viewed_at: UtcDateTime | None
     acknowledged_at: UtcDateTime | None
 

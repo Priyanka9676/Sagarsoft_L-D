@@ -30,7 +30,7 @@ from ..core.security import (
     CONTENT_TOKEN_COOKIE, effective_privileges, LAUNCH_COOKIE, AuthContext, create_access_token, remaining_seconds, set_content_token_cookie,
     set_launch_cookie, user_from_token,
 )
-from .notifications import events as notification_events
+from ..notifications.services import events as notification_events
 
 _BASE_HEADERS = {"X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Resource-Policy": "same-origin"}
 

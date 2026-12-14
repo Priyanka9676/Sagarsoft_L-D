@@ -24,7 +24,8 @@ SESSION_CALLS = {"execute", "scalar", "scalars", "query", "add", "add_all", "del
 
 
 def _modules(*folders: str) -> list[Path]:
-    return sorted(p for folder in folders for p in (APP / folder).rglob("*.py"))
+    # app/notifications keeps its own routers / services / repositories: the same rules apply there
+    return sorted(p for root in (APP, APP / "notifications") for folder in folders for p in (root / folder).rglob("*.py"))
 
 
 def _session_calls(tree: ast.AST) -> list[tuple[int, str]]:

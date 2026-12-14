@@ -63,6 +63,8 @@ class Settings(BaseSettings):
     # KANVAS_LMS_COOKIE_SECURE=false for plain-http local development only
     lms_cookie_secure: bool = True
     lms_hr_policy_dir: str = "hr-policy"  # General Policy Documents: <policy id>/<version>/<file>
+    lms_hr_policy_max_upload_mb: int = Field(50, ge=1, le=500)
+    lms_hr_policy_max_video_mb: int = Field(300, ge=1, le=2000)
     lms_max_login_attempts: int = 5
     lms_lockout_minutes: int = 15
     # Password of every user CREATED by a bulk upload, for now. Existing users keep their password. It does not meet the
@@ -82,7 +84,7 @@ class Settings(BaseSettings):
     # only when this is on
     lms_email_notifications: bool = False
 
-    # notifications (app/services/notifications): how often the scheduler sends the due reminders (upcoming classes,
+    # notifications (app/notifications): how often the scheduler sends the due reminders (upcoming classes,
     # assessment deadlines) and resends e-mails a restart interrupted; 0 turns it off. Reminders are sent once each
     # however often it runs.
     lms_notification_scheduler_minutes: int = Field(15, ge=0, le=1440)

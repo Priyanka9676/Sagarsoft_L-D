@@ -11,14 +11,14 @@ from ...core.config import get_settings
 from ...core.utils import fmt_datetime, to_local, utcnow
 from ...core.enums import NotificationChannel, NotificationStatus
 from ...models import NotificationLog
-from ...repositories import notifications as repo
-from ...schemas.notifications import LogFilter
+from ..repositories import store as repo
+from ..schemas import LogFilter
 from ...repositories.scope import find_user
 from ...schemas.common import DateRange, PageParams, paged
-from ...schemas.notifications import LogCountOut, LogSummaryOut, NotificationLogOut
+from ..schemas import LogCountOut, LogSummaryOut, NotificationLogOut
 from ...core.security import AuthContext
-from .. import audit
-from ..report_exports import render_grid
+from ...services import audit
+from ...services.report_exports import render_grid
 from . import catalog, mailer
 from .delivery import deliver_emails
 from .dispatcher import email_of

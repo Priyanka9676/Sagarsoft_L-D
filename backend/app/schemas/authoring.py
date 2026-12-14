@@ -80,7 +80,7 @@ class TenantCourseOut(CamelModel):
     tenant_certificate_id: UUID | None = None
     tenant_certificate_name: str | None = None
     status: str
-    is_tenant_creation: bool
+    is_tenant_creation: bool = True  # one organisation: every course was made here (as the course list says)
     tenant_creator_id: int | None = None
     instructor_name: str | None = None
     keywords: list[str] = []

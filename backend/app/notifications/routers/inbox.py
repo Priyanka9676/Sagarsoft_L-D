@@ -5,10 +5,10 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, Query, Response, status
 
-from ..schemas.common import PageParams
-from ..schemas.notifications import InboxItemOut, InboxPageOut, ReadStateIn, UnreadCountOut, UpdatedCountOut
-from ..core.security import AuthContext, current_user
-from ..services.notifications import inbox
+from ...schemas.common import PageParams
+from ..schemas import InboxItemOut, InboxPageOut, ReadStateIn, UnreadCountOut, UpdatedCountOut
+from ...core.security import AuthContext, current_user
+from ..services import inbox
 
 router = APIRouter(prefix="/notifications/me", tags=["LMS My Notifications"])
 

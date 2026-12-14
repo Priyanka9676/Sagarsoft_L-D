@@ -27,7 +27,7 @@ from sqlalchemy.orm import Session
 
 from ...core.config import get_settings
 from ...models import Brand
-from .. import brand_images
+from ...services import brand_images
 from ...repositories import branding as brand_repo
 
 log = logging.getLogger("kanvas.lms.notifications")

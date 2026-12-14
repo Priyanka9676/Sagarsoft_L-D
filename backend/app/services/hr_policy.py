@@ -15,6 +15,7 @@ from pathlib import Path
 from fastapi import HTTPException, Request, UploadFile, status
 from fastapi.responses import FileResponse
 
+from ..core.config import get_settings
 from ..core.utils import utcnow, filter_value
 from ..core.enums import HrPolicyAction, HrPolicyStatus
 from ..models import HrPolicy, HrPolicyVersion, HrPolicyWorkflowHistory
@@ -25,10 +26,12 @@ from ..schemas.hr_policy import (
     VersionOut,
 )
 from ..core.security import AuthContext
-from . import file_storage
+from . import file_storage, module_media
 
 ALLOWED_EXT = ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx")
 PREVIEWABLE_EXT = ("pdf", "docx", "pptx")  # the types the web app can draw in the browser
+CONTENT_MAX = 200_000  # characters of written content
+VIDEO_EXT = ("mp4", "webm", "mov", "m4v", "ogv")  # what a browser's video player can play
 
 
 # ------------------------------------------------------------------------------------------------ helpers
@@ -62,12 +65,77 @@ def _extension(name: str) -> str:
     return name.rsplit(".", 1)[-1].lower() if "." in name else ""
 
 
-def _check_document(document: UploadFile | None, missing: str) -> UploadFile:
-    if document is None or not document.filename:
+def _given(upload: UploadFile | None) -> UploadFile | None:
+    """The upload, or None when the form field was left empty."""
+    return upload if upload is not None and upload.filename else None
+
+
+def _check_upload(upload: UploadFile, allowed: tuple[str, ...], unsupported: str, limit_mb: int, what: str) -> UploadFile:
+    if _extension(upload.filename or "") not in allowed:
+        raise _invalid(unsupported)
+    size = upload.file.seek(0, 2)
+    upload.file.seek(0)
+    if not size:
+        raise _invalid(f"The uploaded {what} is empty.")
+    if size > limit_mb * 1024 * 1024:
+        raise _invalid(f"The {what} is larger than the {limit_mb} MB limit.")
+    return upload
+
+
+def _check_link(value: str | None) -> str | None:
+    """A video link: http(s) only (it is shown to employees), no spaces, and not absurdly long."""
+    link = _clean(value)
+    if link is None:
+        return None
+    if re.search(r"\s", link):
+        raise _invalid("The video link cannot contain spaces.")
+    if not re.match(r"https?://[^/\s]+", link, re.IGNORECASE):
+        raise _invalid("The video link must start with https://")
+    if len(link) > 500:
+        raise _invalid("The video link is too long.")
+    return link
+
+
+def _check_content(value: str | None) -> str | None:
+    """Written content: None when it is empty (an editor with nothing in it still holds <p></p>); otherwise it must have
+    some text or a picture / video / link, and not be absurdly long."""
+    html = (value or "").strip()
+    if len(html) > CONTENT_MAX:
+        raise _invalid("The content is too long.")
+    text = re.sub(r"\s+", "", re.sub(r"&nbsp;", " ", re.sub(r"<[^>]*>", " ", html)))
+    if not text and not re.search(r"<(img|video|iframe|a)\b", html, re.IGNORECASE):
+        return None
+    return html
+
+
+def _check_files(
+    document: UploadFile | None, video: UploadFile | None, video_url: str | None, content: str | None, missing: str
+) -> tuple[UploadFile | None, UploadFile | None, str | None, str | None]:
+    """A version needs a document, a video (a file, or a link when there is no file), written content, or any of them."""
+    document, video, link, content = _given(document), _given(video), _check_link(video_url), _check_content(content)
+    if video is not None:
+        link = None  # the file wins, as on a Course Content video module
+    if document is None and video is None and link is None and content is None:
         raise _invalid(missing)
-    if _extension(document.filename) not in ALLOWED_EXT:
-        raise _invalid("Unsupported file type. Allowed: PDF, Word, Excel, PowerPoint.")
-    return document
+    settings = get_settings()
+    if document is not None:
+        _check_upload(
+            document, ALLOWED_EXT, "Unsupported file type. Allowed: PDF, Word, Excel, PowerPoint.",
+            settings.lms_hr_policy_max_upload_mb, "document",
+        )
+    if video is not None:
+        _check_upload(
+            video, VIDEO_EXT, "Unsupported video type. Allowed: MP4, WebM, MOV, M4V, OGV.",
+            settings.lms_hr_policy_max_video_mb, "video",
+        )
+    return document, video, link, content
+
+
+def _dates(effective_date: str | None, expiry_date: str | None) -> tuple[date | None, date | None]:
+    effective, expiry = _date(effective_date, "Effective Date"), _date(expiry_date, "Expiry Date")
+    if effective and expiry and expiry < effective:
+        raise _invalid("Expiry Date cannot be before the Effective Date.")
+    return effective, expiry
 
 
 def _safe_name(name: str) -> str:
@@ -86,27 +154,38 @@ def _require_unused(ctx: AuthContext, *, number: str | None, name: str, exclude_
         raise _conflict("That Policy Name is already in use.")
 
 
-def _store_version(
-    ctx: AuthContext, policy_id: int, number: str, document: UploadFile, *, author: str | None,
-    effective_date: date | None, expiry_date: date | None, written: list[Path],
-) -> HrPolicyVersion:
-    """Writes the file under <policy id>/<version number>/ and inserts its draft version. `written` collects the file so the
-    caller can remove it if the transaction fails."""
-    name = _safe_name(document.filename or "")
+def _write(upload: UploadFile, policy_id: int, number: str, written: list[Path]) -> tuple[str, str, str, str, int]:
+    """Writes one upload under <policy id>/<version number>/. (name, stored name, relative path, mime type, size)."""
+    name = _safe_name(upload.filename or "")
     stored = f"{uuid.uuid4().hex}_{name}"
     rel = f"{policy_id}/{number}/{stored}"  # policy ids are unique
-    saved = file_storage.save_hr_policy_file(rel, document.file)
+    saved = file_storage.save_hr_policy_file(rel, upload.file)
     if saved is None:
         raise _invalid("Invalid file name")
     path, size = saved
     written.append(path)
-    mime = mimetypes.guess_type(name)[0] or document.content_type or "application/octet-stream"
+    mime = mimetypes.guess_type(name)[0] or upload.content_type or "application/octet-stream"
+    return name, stored, rel, mime[:150], size
+
+
+def _store_version(
+    ctx: AuthContext, policy_id: int, number: str, document: UploadFile | None, video: UploadFile | None,
+    video_url: str | None, content: str | None, *, author: str | None, effective_date: date | None, expiry_date: date | None,
+    written: list[Path],
+) -> HrPolicyVersion:
+    """Writes the files under <policy id>/<version number>/ and inserts its draft version. `written` collects them so the
+    caller can remove them if the transaction fails."""
     row = HrPolicyVersion(
         policy_id=policy_id, version_number=number, status=HrPolicyStatus.DRAFT, author=author,
-        effective_date=effective_date, expiry_date=expiry_date, original_filename=name, stored_filename=stored,
-        storage_path=rel, file_type=mime[:150], file_size_bytes=size, uploaded_by=ctx.user_id,
+        effective_date=effective_date, expiry_date=expiry_date, video_url=video_url, content=content, uploaded_by=ctx.user_id,
         created_by=ctx.user_id, modified_by=ctx.user_id,
     )
+    if document is not None:
+        (row.original_filename, row.stored_filename, row.storage_path, row.file_type,
+         row.file_size_bytes) = _write(document, policy_id, number, written)
+    if video is not None:
+        (row.video_filename, row.video_stored_filename, row.video_storage_path, row.video_file_type,
+         row.video_size_bytes) = _write(video, policy_id, number, written)
     repo.add(ctx.db, row)
     ctx.db.flush()
     return row
@@ -161,6 +240,7 @@ def admin_list(
             department=policy.department, location=policy.location, is_mandatory=policy.is_mandatory,
             is_active=policy.is_active, version_id=r.version_id, version_number=r.version_number, status=r.status,
             effective_date=r.effective_date, file_name=r.original_filename,
+            video_name=r.video_filename, video_url=r.video_url, has_content=bool(r.content),
         )
 
     return _paged(ctx.db, stmt, p, build)
@@ -209,7 +289,8 @@ def detail(ctx: AuthContext, policy_id: int) -> PolicyDetailOut:
             VersionOut(
                 id=v.id, version_number=v.version_number, status=v.status, author=v.author,
                 effective_date=v.effective_date, expiry_date=v.expiry_date, file_name=v.original_filename,
-                file_size_bytes=v.file_size_bytes, uploaded_at=v.uploaded_at, approval_date=v.approval_date,
+                file_size_bytes=v.file_size_bytes, video_name=v.video_filename,
+                video_size_bytes=v.video_size_bytes, video_url=v.video_url, content=v.content, uploaded_at=v.uploaded_at, approval_date=v.approval_date,
                 publish_date=v.publish_date, rejection_reason=v.rejection_reason, history=history.get(v.id, []),
             )
             for v in versions
@@ -221,13 +302,17 @@ def create(
     ctx: AuthContext, *, policy_number: str, policy_name: str, category: str | None, department: str | None,
     location: str | None, description: str | None, is_mandatory: bool, author: str | None, effective_date: str | None,
     expiry_date: str | None, document: UploadFile | None,
+    video: UploadFile | None = None, video_url: str | None = None,
+    content: str | None = None,
 ) -> PolicyDetailOut:
     db = ctx.db
     number, name = policy_number.strip(), policy_name.strip()
     if not number or not name:
         raise _invalid("Policy Number and Policy Name are required.")
-    document = _check_document(document, "A policy document is required.")
-    effective, expiry = _date(effective_date, "Effective Date"), _date(expiry_date, "Expiry Date")
+    document, video, video_url, content = _check_files(
+        document, video, video_url, content, "A policy document, video or written content is required."
+    )
+    effective, expiry = _dates(effective_date, expiry_date)
 
     repo.lock_policy_identity(db)
     _require_unused(ctx, number=number, name=name)
@@ -241,8 +326,8 @@ def create(
         repo.add(db, policy)
         db.flush()
         version = _store_version(
-            ctx, policy.id, "1.0", document, author=_clean(author), effective_date=effective, expiry_date=expiry,
-            written=written,
+            ctx, policy.id, "1.0", document, video, video_url, content, author=_clean(author), effective_date=effective,
+            expiry_date=expiry, written=written,
         )
         policy.current_version_id = version.id
         _history(ctx, version.id, HrPolicyAction.CREATED, new=HrPolicyStatus.DRAFT)
@@ -275,12 +360,15 @@ def update(ctx: AuthContext, policy_id: int, body: PolicyUpdateIn) -> PolicyDeta
 
 def new_version(
     ctx: AuthContext, policy_id: int, *, author: str | None, effective_date: str | None, expiry_date: str | None,
-    document: UploadFile | None,
+    document: UploadFile | None, video: UploadFile | None = None, video_url: str | None = None,
+    content: str | None = None,
 ) -> PolicyDetailOut:
     """A new draft with the next whole number. The published version stays live until this one is published."""
     db = ctx.db
-    document = _check_document(document, "A replacement document is required.")
-    effective, expiry = _date(effective_date, "Effective Date"), _date(expiry_date, "Expiry Date")
+    document, video, video_url, content = _check_files(
+        document, video, video_url, content, "A replacement document, video or written content is required."
+    )
+    effective, expiry = _dates(effective_date, expiry_date)
     policy = repo.policy(db, policy_id, lock=True)  # the lock keeps two uploads off the same number
     if policy is None:
         raise _not_found()
@@ -289,8 +377,8 @@ def new_version(
     written: list[Path] = []
     try:
         version = _store_version(
-            ctx, policy.id, number, document, author=_clean(author), effective_date=effective, expiry_date=expiry,
-            written=written,
+            ctx, policy.id, number, document, video, video_url, content, author=_clean(author), effective_date=effective,
+            expiry_date=expiry, written=written,
         )
         policy.current_version_id = version.id
         _touch(ctx, policy)
@@ -402,30 +490,46 @@ def archive(ctx: AuthContext, version_id: int) -> PolicyDetailOut:
 
 
 # ------------------------------------------------------------------------------------------------ files
-def _file_response(version: HrPolicyVersion, *, as_attachment: bool) -> FileResponse:
-    target = file_storage.hr_policy_file_path(version.storage_path)
+def upload_media(upload: UploadFile, kind: str) -> dict:
+    """A picture or video for the content editor's Insert menu. Stored with the Course Content media (and served from
+    there); the editor puts the returned name's address in the content."""
+    if kind not in ("image", "video"):
+        raise _invalid("Only pictures and videos can be added to written content.")
+    try:
+        return {"media": module_media.save_media(upload.file, upload.filename or "", kind)}
+    except module_media.ModuleMediaError as exc:
+        raise _invalid(str(exc))
+
+
+def _file_response(version: HrPolicyVersion, *, as_attachment: bool, video: bool = False) -> FileResponse:
+    """The version's document, or its video."""
+    if video:
+        rel, name, mime = version.video_storage_path, version.video_filename, version.video_file_type
+    else:
+        rel, name, mime = version.storage_path, version.original_filename, version.file_type
+    target = file_storage.hr_policy_file_path(rel) if rel and name and mime else None
     if target is None:
-        raise _not_found("Document")
-    previewable = _extension(version.original_filename) in PREVIEWABLE_EXT
+        raise _not_found("Video" if video else "Document")
+    inline = video or _extension(name) in PREVIEWABLE_EXT
     return FileResponse(
-        target, media_type=version.file_type, filename=version.original_filename,
-        content_disposition_type="inline" if previewable and not as_attachment else "attachment",
+        target, media_type=mime, filename=name,
+        content_disposition_type="inline" if inline and not as_attachment else "attachment",
         headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"},
     )
 
 
-def admin_file(ctx: AuthContext, version_id: int, *, download: bool) -> FileResponse:
+def admin_file(ctx: AuthContext, version_id: int, *, download: bool, video: bool = False) -> FileResponse:
     version = repo.version(ctx.db, version_id)
     if version is None:
         raise _not_found("Policy version")
-    return _file_response(version, as_attachment=download)
+    return _file_response(version, as_attachment=download, video=video)
 
 
-def published_file(ctx: AuthContext, version_id: int) -> FileResponse:
+def published_file(ctx: AuthContext, version_id: int, *, video: bool = False) -> FileResponse:
     row = repo.version_with_policy(ctx.db, version_id, published_only=True, reader=ctx.user)
     if row is None:
         raise _not_found("Policy version")
-    return _file_response(row[0], as_attachment=False)
+    return _file_response(row[0], as_attachment=False, video=video)
 
 
 # ------------------------------------------------------------------------------------------------ acknowledgement
@@ -449,7 +553,7 @@ def open_policy(ctx: AuthContext, version_id: int) -> PolicyViewOut:
     out = PolicyViewOut(
         version_id=version.id, version_number=version.version_number, policy_number=policy.policy_number,
         policy_name=policy.policy_name, is_mandatory=policy.is_mandatory, file_name=version.original_filename,
-        viewed_at=viewed_at, acknowledged_at=acknowledged_at,
+        video_name=version.video_filename, video_url=version.video_url, content=version.content, viewed_at=viewed_at, acknowledged_at=acknowledged_at,
     )
     ctx.db.commit()
     return out

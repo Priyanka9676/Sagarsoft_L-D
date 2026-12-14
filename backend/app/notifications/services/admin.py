@@ -11,13 +11,13 @@ from fastapi import HTTPException, Request, status
 from ...core.config import get_settings
 from ...core.enums import NotificationChannel, NotificationEvent, NotificationStatus
 from ...models import NotificationLog, NotificationTemplate, UserNotification
-from ...repositories import notifications as repo
-from ...schemas.notifications import (
+from ..repositories import store as repo
+from ..schemas import (
     NotificationConfigOut, NotificationPreviewIn, NotificationPreviewOut, NotificationTypeIn, NotificationTypeOut,
     RecipientGroupOut, TestSendOut,
 )
 from ...core.security import AuthContext
-from .. import audit
+from ...services import audit
 from . import catalog, config, layout, mailer, render
 from .config import TypeConfig
 from .delivery import branded_mail, email_body, type_name
@@ -135,7 +135,7 @@ def reset_type(ctx: AuthContext, request: Request, event: NotificationEvent) -> 
 
 
 def _sample(ctx: AuthContext) -> dict[str, str]:
-    return {**catalog.SAMPLE, "tenant_name": ctx.org_name}
+    return {**catalog.SAMPLE, "company_name": ctx.org_name}
 
 
 def _rendered(

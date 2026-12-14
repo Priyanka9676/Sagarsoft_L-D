@@ -16,7 +16,7 @@ from ..schemas.learning import BatchCreatedOut, BatchCreateIn, BatchMemberOut, B
 from ..core.security import AuthContext
 from . import audit, settings as settings_service
 from .enrollments import create_enrollments
-from .notifications import events as notification_events
+from ..notifications.services import events as notification_events
 
 
 def _batch_rows(ctx: AuthContext, raw_id: str, *, lock: bool = False) -> list[Batch]:
@@ -48,6 +48,8 @@ def create_batch(
         raise HTTPException(422, "endDate must be after startDate")
     if body.due_date is not None and not (body.start_date <= body.due_date <= body.end_date):
         raise HTTPException(422, "dueDate must be between startDate and endDate")
+    if body.end_date < utcnow().date():  # everyone in it would be enrolled into an already expired course
+        raise HTTPException(422, "endDate cannot be in the past")
     course = find_course(db, body.course_id)
     if course is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")

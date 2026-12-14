@@ -8,16 +8,14 @@ from fastapi import BackgroundTasks, HTTPException, Request, status
 from ..core.utils import utcnow
 from ..core.enums import NotificationEvent
 from ..models import CourseAnnouncement
-from ..repositories import (
-    announcements as repo, batches as batch_repo, notification_audience as audience_repo,
-    notifications as notification_repo,
-)
+from ..notifications.repositories import audience as audience_repo, store as notification_repo
+from ..repositories import announcements as repo, batches as batch_repo
 from ..repositories.scope import find_course
 from ..schemas.common import PageParams, paged
-from ..schemas.notifications import AnnouncementIn, AnnouncementOut
+from ..schemas.announcements import AnnouncementIn, AnnouncementOut
 from ..core.security import AuthContext
 from . import audit
-from .notifications import config as notification_config, events
+from ..notifications.services import config as notification_config, events
 
 ENTITY = "announcement"
 

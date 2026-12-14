@@ -7,10 +7,10 @@ from datetime import datetime
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 
-from ..core.utils import escape_like
-from ..core.enums import NotificationChannel, NotificationStatus
-from ..models import LmsUser, NotificationLog, NotificationTemplate, UserNotification
-from ..schemas.notifications import LogFilter
+from ...core.utils import escape_like
+from ...core.enums import NotificationChannel, NotificationStatus
+from ...models import LmsUser, NotificationLog, NotificationTemplate, UserNotification
+from ..schemas import LogFilter
 
 
 # ------------------------------------------------------------------------------------------------ templates

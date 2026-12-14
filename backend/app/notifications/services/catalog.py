@@ -56,8 +56,8 @@ GROUPS: dict[G, GroupSpec] = {
     )
 }
 
-_PERSONAL = ("recipient_name", "learner_name", "tenant_name", "course_name")  # one message per learner
-_BROADCAST = ("recipient_name", "tenant_name", "course_name")  # the same message for everyone
+_PERSONAL = ("recipient_name", "learner_name", "company_name", "course_name")  # one message per learner
+_BROADCAST = ("recipient_name", "company_name", "course_name")  # the same message for everyone
 _COPY_GROUPS = (G.LEARNER, G.REPORTING_MANAGER)
 _ALL_GROUPS = (G.LEARNER, G.REPORTING_MANAGER, G.ADMIN, G.HR)
 # a calendar event: every time is written in the recipient learner's own time zone
@@ -281,9 +281,9 @@ SPECS: dict[E, EventSpec] = {
     )
 }
 
-# What the preview renders with (the organisation's name replaces tenant_name).
+# What the preview renders with (the saved brand name replaces company_name).
 SAMPLE: dict[str, str] = {
-    "recipient_name": "Asha Rao", "learner_name": "Asha Rao", "tenant_name": "Sagarsoft",
+    "recipient_name": "Asha Rao", "learner_name": "Asha Rao", "company_name": "Sagarsoft",
     "course_name": "Workplace Safety Essentials", "batch_name": "Batch A - October", "start_date": "01 Oct 2026",
     "end_date": "31 Oct 2026", "due_date": "25 Oct 2026", "days_left": "3", "when": "in 3 days", "score": "80%",
     "pass_score": "70%", "result": "Passed", "attempt_no": "1", "submitted_on": "09 Oct 2026",

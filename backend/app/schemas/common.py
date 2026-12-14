@@ -35,7 +35,8 @@ class DateRange:
 
     def bounds(self) -> tuple[datetime | None, datetime | None]:
         lo = datetime.combine(self.date_from, datetime.min.time()) if self.date_from else None
-        hi = datetime.combine(self.date_to + timedelta(days=1), datetime.min.time()) if self.date_to else None
+        # the last day of the calendar has no day after it: nothing to cut off
+        hi = datetime.combine(self.date_to + timedelta(days=1), datetime.min.time()) if self.date_to and self.date_to < date.max else None
         return lo, hi
 
     def apply(self, stmt: Select, column) -> Select:

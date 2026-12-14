@@ -60,8 +60,8 @@ def catalog(db, world):
 
 @pytest.fixture()
 def find(admin_client, catalog):
-    """`find(**params)` -> the course ids of the first page, in order (as learner_a with learning.view only)."""
-    client = admin_client("learning.view")
+    """`find(**params)` -> the course ids of the first page, in order (as learner_a with course_catalog.view only)."""
+    client = admin_client("course_catalog.view")
 
     def run(**params):
         r = client.get(SEARCH, params=params)
@@ -72,7 +72,7 @@ def find(admin_client, catalog):
 
 
 def test_only_the_published_courses_of_the_organisation_are_listed_by_title(admin_client, catalog):
-    body = admin_client("learning.view").get(SEARCH).json()
+    body = admin_client("course_catalog.view").get(SEARCH).json()
     # not the Inactive ones
     assert [c["id"] for c in body["items"]] == [EXCEL, catalog.live, catalog.tenant_made, FIRE]
     assert (body["total"], body["page"], body["pageSize"]) == (4, 1, 15)
@@ -127,7 +127,7 @@ def test_sorting(find, catalog):
 
 
 def test_a_result_carries_its_catalog_details_rating_popularity_and_my_enrolment(admin_client, catalog):
-    items = {c["id"]: c for c in admin_client("learning.view").get(SEARCH).json()["items"]}
+    items = {c["id"]: c for c in admin_client("course_catalog.view").get(SEARCH).json()["items"]}
     excel = items[EXCEL]
     assert excel["instructorName"] == "Ravi Kumar"
     assert (excel["keywords"], excel["bands"], excel["grades"]) == (["spreadsheets", "pivot tables"], ["B10"], ["G5", "G6"])
@@ -140,7 +140,7 @@ def test_a_result_carries_its_catalog_details_rating_popularity_and_my_enrolment
 
 
 def test_paging(admin_client, catalog):
-    client = admin_client("learning.view")
+    client = admin_client("course_catalog.view")
     second = client.get(SEARCH, params={"page": 2, "pageSize": 5}).json()
     assert (second["items"], second["total"]) == ([], 4)
     assert client.get(SEARCH, params={"pageSize": 7}).status_code == 422
@@ -150,17 +150,18 @@ def test_paging(admin_client, catalog):
     {"minHours": 5, "maxHours": 1}, {"sort": "price"}, {"order": "up"}, {"availability": "maybe"}, {"minHours": -1},
 ])
 def test_bad_parameters_are_refused(admin_client, catalog, params):
-    assert admin_client("learning.view").get(SEARCH, params=params).status_code == 422
+    assert admin_client("course_catalog.view").get(SEARCH, params=params).status_code == 422
 
 
-def test_needs_learning_or_content_privilege(admin_client, catalog):
-    assert admin_client("content.view").get(SEARCH).status_code == 200
+def test_needs_the_course_catalog_privilege(admin_client, catalog):
+    assert admin_client("course_catalog.view").get(SEARCH).status_code == 200
+    assert admin_client("content.view", "learning.view").get(SEARCH).status_code == 403
     assert admin_client("dashboard.view").get(SEARCH).status_code == 403
     assert admin_client("dashboard.view").get(f"{SEARCH}/options").status_code == 403
 
 
 def test_filter_options_come_from_the_published_courses(admin_client, catalog):
-    body = admin_client("learning.view").get(f"{SEARCH}/options").json()
+    body = admin_client("course_catalog.view").get(f"{SEARCH}/options").json()
     assert body["categories"] == CATEGORY_TYPES
     assert body["levels"] == ["Foundation", "Intermediate", "Advanced"]
     assert body["deliveryModes"] == ["Self-paced", "Instructor-led", "Virtual instructor-led", "Blended"]

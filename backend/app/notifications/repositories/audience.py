@@ -8,8 +8,8 @@ from datetime import date
 from sqlalchemy import and_, exists, func, or_, select
 from sqlalchemy.orm import Session
 
-from ..models import Course, QuizQuestion, Batch, Enrollment, LmsUser, QuizAttempt, Role
-from ..core.enums import BatchStatus, EnrollmentStatus
+from ...models import Course, QuizQuestion, Batch, Enrollment, LmsUser, QuizAttempt, Role
+from ...core.enums import BatchStatus, EnrollmentStatus
 
 CANDIDATE_CAP = 5000  # reminder candidates per type and run; the next run picks up the rest
 

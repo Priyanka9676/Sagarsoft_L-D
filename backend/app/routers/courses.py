@@ -13,7 +13,7 @@ from ..services import course_search, courses as service
 
 router = APIRouter(tags=["LMS Courses"])
 
-_CATALOG_READERS = ("content.view", "learning.view")
+_CATALOG_READERS = ("content.view", "learning.view", "course_catalog.view")
 _SEVERAL = "Several values separated by commas; any of them matches."
 
 
@@ -43,7 +43,7 @@ def search_courses(
         None, description="Default: asc for title, desc (newest, best rated, most popular first) for the others"
     ),
     p: PageParams = Depends(),
-    ctx: AuthContext = Depends(require_any_privilege(*_CATALOG_READERS)),
+    ctx: AuthContext = Depends(require_privilege("course_catalog.view")),
 ):
     """The published (Active) courses of the caller's organisation that match, a page at a time. A course without a
     duration is left out while a duration filter is set; one without ratings comes last when sorting by rating."""
@@ -55,7 +55,7 @@ def search_courses(
 
 
 @router.get("/courses/search/options", response_model=CourseSearchOptionsOut)
-def course_search_options(ctx: AuthContext = Depends(require_any_privilege(*_CATALOG_READERS))):
+def course_search_options(ctx: AuthContext = Depends(require_privilege("course_catalog.view"))):
     """The catalog's filter choices."""
     return course_search.search_options(ctx)
 

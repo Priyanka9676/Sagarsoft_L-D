@@ -31,6 +31,11 @@ def privilege_catalog(db: Session) -> dict[str, int]:
     return {p.code: p.id for p in db.scalars(select(Privilege).where(Privilege.is_active.is_(True)))}
 
 
+def existing_codes(db: Session, codes: set[str]) -> set[str]:
+    """Which of `codes` the catalog holds, switched on or not."""
+    return set(db.scalars(select(Privilege.code).where(Privilege.code.in_(codes))))
+
+
 def default_state(db: Session, role_id: int) -> dict[int, bool]:
     """privilege_id -> is_active of the role's default (is_default) rows."""
     return {

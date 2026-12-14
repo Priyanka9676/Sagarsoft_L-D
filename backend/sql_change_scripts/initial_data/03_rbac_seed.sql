@@ -12,13 +12,18 @@ BEGIN;
 INSERT INTO kan.privileges (code, name, module, description, created_at, modified_at) VALUES
   ('dashboard.view',               'View Dashboard',                   'dashboard',      'See the dashboard cards and recent activity',                         now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('learning.view',                'View My Learning',                 'self_service',   'See own assigned courses and progress',                               now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('training_history.view',        'My Training History',              'self_service',   'See and export own training history',                                  now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('calendar.view',                'Calendar',                         'self_service',   'See own sessions, examinations and deadlines',                         now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('course_catalog.view',          'Course Catalog',                   'self_service',   'Search the published courses',                                         now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('learning.launch',              'Launch Courses',                   'self_service',   'Open assigned course content and take assessments',                   now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('progress.write_own',           'Save Own Course Progress',         'self_service',   'Save own SCORM progress',                                             now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('certificate.view_own',         'View Own Certificates',            'self_service',   'Download own certificates',                                           now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('feedback.submit',              'Submit Course Feedback',           'self_service',   'Rate a completed course',                                             now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('user.manage',                  'Manage Users',                     'administration', 'Create, edit, deactivate users and reset passwords',                  now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('role.manage',                  'Manage Roles and Privileges',      'administration', 'Adjust role privileges',                                              now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
-  ('settings.manage',              'Manage LMS Settings',              'administration', 'Batch approval, certificate validity, branding, categories',          now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('settings.manage',              'Manage LMS Settings',              'administration', 'Batch approval, certificate validity, branding, certificate templates',          now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('course_category.manage',       'Course Categories',                'administration', 'Create and edit course categories',                                    now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('audit_log.view',               'Audit Log',                        'administration', 'See and export what was done, by whom and when',                       now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('notification_template.manage', 'Manage Notification Templates',    'administration', 'Edit notification templates, channels, recipient groups and reminder days', now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('notification_log.view',        'View Notification Log',            'administration', 'See the notification history (e-mail and in-app) and resend failed e-mails', now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('report.completion.view',       'View LMS Completion Report',       'reports',        'LMS completion report',                                               now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
@@ -32,7 +37,6 @@ INSERT INTO kan.privileges (code, name, module, description, created_at, modifie
   ('batch.approve',                'Approve or Reject Batches',        'learning_mgmt',  'Approve or reject pending batches',                                   now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('enrollment.manage',            'Manage Enrollments',               'learning_mgmt',  'View and manage enrolments',                                          now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('content.view',                 'View LMS Content',                 'learning_mgmt',  'Browse courses and modules',                                          now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
-  ('certificate_template.view',    'View Certificate Templates',       'learning_mgmt',  'View certificate templates',                                          now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('announcement.manage',          'Post Course Announcements',        'learning_mgmt',  'Post announcements to the learners of a course',                      now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('calendar.manage',              'Manage Calendar Events',           'learning_mgmt',  'Schedule, reschedule and cancel sessions, live classes, examinations and deadlines for courses and batches', now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('policy.acknowledge',           'General Policies',                 'policies',       'Read and acknowledge general policy documents',                       now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
@@ -55,7 +59,7 @@ ON CONFLICT (code) DO NOTHING;
 -- Super Admin: everything in the catalog.
 -- Admin and HR: everything except the policy module, which has its own mapping below (HR must not approve policies).
 -- L&D: runs the training (courses, batches and their approval, enrolments, announcements, calendar, every report) but not users, roles or settings.
--- Manager and Employee: Dashboard and My Learning.
+-- Manager and Employee: Dashboard and the Self-Service screens.
 INSERT INTO kan.role_privileges (role_id, privilege_id, is_default, is_active, created_at, modified_at)
 SELECT r.id, p.id, true, true, now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'
 FROM kan.roles r CROSS JOIN kan.privileges p
@@ -69,7 +73,8 @@ FROM (VALUES
   ('l_and_d', 'dashboard.view'),
   ('l_and_d', 'learning.view'), ('l_and_d', 'learning.launch'), ('l_and_d', 'progress.write_own'),
   ('l_and_d', 'certificate.view_own'), ('l_and_d', 'feedback.submit'),
-  ('l_and_d', 'content.view'), ('l_and_d', 'certificate_template.view'),
+  ('l_and_d', 'training_history.view'), ('l_and_d', 'calendar.view'), ('l_and_d', 'course_catalog.view'),
+  ('l_and_d', 'content.view'),
   ('l_and_d', 'batch.manage'), ('l_and_d', 'batch.approve'), ('l_and_d', 'enrollment.manage'), ('l_and_d', 'announcement.manage'), ('l_and_d', 'calendar.manage'),
   ('l_and_d', 'report.completion.view'), ('l_and_d', 'report.group_training.view'), ('l_and_d', 'report.category.view'),
   ('l_and_d', 'report.feedback.view'), ('l_and_d', 'report.export'), ('l_and_d', 'report.reminder.send'),
@@ -77,8 +82,10 @@ FROM (VALUES
   ('l_and_d', 'policy.acknowledge'),
   ('manager',  'dashboard.view'), ('manager',  'learning.view'), ('manager',  'learning.launch'), ('manager',  'progress.write_own'),
   ('manager',  'certificate.view_own'), ('manager',  'feedback.submit'),
+  ('manager',  'training_history.view'), ('manager',  'calendar.view'), ('manager',  'course_catalog.view'),
   ('employee', 'dashboard.view'), ('employee', 'learning.view'), ('employee', 'learning.launch'), ('employee', 'progress.write_own'),
   ('employee', 'certificate.view_own'), ('employee', 'feedback.submit'),
+  ('employee', 'training_history.view'), ('employee', 'calendar.view'), ('employee', 'course_catalog.view'),
   -- the policy module
   ('super_admin', 'policy.acknowledge'),
   ('admin',    'policy.acknowledge'), ('admin',   'policy.dashboard.view'), ('admin', 'policy.admin'), ('admin', 'policy.approve'),

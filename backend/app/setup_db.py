@@ -16,10 +16,10 @@ from .core.config import get_settings
 from .core.constants import CAPABILITY_CATEGORIES
 from .core.database import Base, SessionLocal, engine
 from .core.security import generate_temp_password, hash_password
-from .repositories import notifications as notification_repo
+from .notifications.repositories import store as notification_repo
 from .services.certificate_template_ref import DEFAULT_TEMPLATE_NAME
 from .services.certificates import DEFAULT_DESIGN
-from .services.notifications import catalog as notification_catalog
+from .notifications.services import catalog as notification_catalog
 
 SQL_DIR = Path(__file__).resolve().parent.parent / "sql_change_scripts"
 # Reference data the models don't declare, run after the tables exist. It can be run again.
@@ -61,7 +61,7 @@ def seed_reference_data(db) -> None:
 
 def seed_notification_templates(db) -> list[str]:
     """A default row (is_default) for every notification type that has none, from the built-in texts in
-    app/services/notifications/catalog.py. The in-app texts and delivery settings stay NULL (= the built-in defaults),
+    app/notifications/services/catalog.py. The in-app texts and delivery settings stay NULL (= the built-in defaults),
     so later improvements to those defaults reach every type nobody changed. Returns the keys it added."""
     have = notification_repo.default_template_keys(db)
     added = []

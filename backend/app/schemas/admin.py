@@ -78,6 +78,11 @@ class UserCreateIn(CamelModel):
             raise ValueError("Must not be blank")
         return v or None
 
+    @field_validator("email", mode="before")
+    @classmethod
+    def _blank_email(cls, v):
+        return None if isinstance(v, str) and not v.strip() else v
+
     @model_validator(mode="after")
     def _has_an_identifier(self):
         if not (self.employee_code or self.email):
@@ -100,6 +105,11 @@ class UserPatchIn(CamelModel):
     gender: Gender | None = None
     manager_user_id: int | None = None
     is_active: bool | None = None
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def _blank_email(cls, v):
+        return None if isinstance(v, str) and not v.strip() else v
 
     @field_validator("first_name", "last_name", "middle_name")
     @classmethod
@@ -143,7 +153,7 @@ class SettingsIn(CamelModel):
     cert_valid_months: int = Field(ge=0, le=120)
 
 
-# Notification templates and the notification history: schemas/notifications.py
+# Notification templates and the notification history: app/notifications/schemas.py
 
 
 # ---- certificate templates (Admin Panel > Certificate)

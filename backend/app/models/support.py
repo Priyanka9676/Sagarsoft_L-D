@@ -1,4 +1,4 @@
-"""Audit log (notifications live in models/notifications.py)."""
+"""Audit log (notifications live in app/notifications/models.py)."""
 from __future__ import annotations
 
 from sqlalchemy import BigInteger, Index, String

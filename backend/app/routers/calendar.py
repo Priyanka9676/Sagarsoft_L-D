@@ -1,4 +1,4 @@
-"""/lms/calendar: the calendar of every signed-in user, and its events for instructors and administrators
+"""/lms/calendar: a user's own calendar (`calendar.view`), and its events for instructors and administrators
 (`calendar.manage`)."""
 from __future__ import annotations
 
@@ -12,10 +12,11 @@ from ..schemas.calendar import (
     CalendarEventCancel, CalendarEventIn, CalendarEventOut, CalendarEventSaved, CalendarEventsOut,
     CalendarEventUpdate,
 )
-from ..core.security import AuthContext, current_user, require_privilege
+from ..core.security import AuthContext, require_any_privilege, require_privilege
 from ..services import calendar as service
 
 MANAGE = service.MANAGE
+_reader = require_any_privilege("calendar.view", MANAGE)
 
 router = APIRouter(prefix="/calendar", tags=["LMS Calendar"])
 
@@ -28,7 +29,7 @@ def list_events(
     course_id: int | None = Query(None, alias="courseId"),
     batch_id: uuid.UUID | None = Query(None, alias="batchId"),
     include_cancelled: bool = Query(True, alias="includeCancelled"),
-    ctx: AuthContext = Depends(current_user),
+    ctx: AuthContext = Depends(_reader),
 ):
     """`mine`: the caller's own calendar (their courses' events and completion deadlines). `manage` (`calendar.manage`):
     every event of the organisation and one completion deadline per scheduled batch."""
@@ -38,7 +39,7 @@ def list_events(
 
 
 @router.get("/events/{event_id}", response_model=CalendarEventOut)
-def get_event(event_id: int, ctx: AuthContext = Depends(current_user)):
+def get_event(event_id: int, ctx: AuthContext = Depends(_reader)):
     return service.get_event(ctx, event_id)
 
 

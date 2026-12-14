@@ -20,7 +20,7 @@ from app.schemas.learning import QuizSubmitIn
 from app.services import authoring, content, learning
 from app.services import quiz as quiz_service
 from app.services.learning_progress import Evaluation
-from app.services.notifications import catalog, delivery, dispatcher, mailer, render, scheduler
+from app.notifications.services import catalog, delivery, dispatcher, mailer, render, scheduler
 from app.setup_db import seed_notification_templates
 
 from .conftest import World as W
