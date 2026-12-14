@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import and_, func, literal_column, or_, select, update
+from sqlalchemy import and_, case, func, literal_column, or_, select, update
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 
@@ -200,7 +200,7 @@ def rows(db: Session, stmt) -> list:
 
 def mark_viewed(db: Session, version_id: int, user_id: int, now: datetime):
     """Creates the user's row for the version or fills its missing view time, in one statement. The first view time
-    is kept. Returns (viewed_at, acknowledged_at)."""
+    is kept. Returns (viewed_at, acknowledged_at, video_position, video_watched_at)."""
     insert = (postgresql if db.get_bind().dialect.name == "postgresql" else sqlite).insert
     stmt = insert(A).values(
         policy_version_id=version_id, user_id=user_id, viewed_at=now, created_at=now,
@@ -209,8 +209,25 @@ def mark_viewed(db: Session, version_id: int, user_id: int, now: datetime):
     stmt = stmt.on_conflict_do_update(
         index_elements=["policy_version_id", "user_id"],
         set_={"viewed_at": func.coalesce(A.viewed_at, stmt.excluded.viewed_at)},
-    ).returning(A.viewed_at, A.acknowledged_at)
+    ).returning(A.viewed_at, A.acknowledged_at, A.video_position, A.video_watched_at)
     return db.execute(stmt).one()
+
+
+def save_video_progress(
+    db: Session, version_id: int, user_id: int, position: float, watched: bool, now: datetime
+) -> bool:
+    """Where the user's video resumes, and the first time its end was reached. Until then the place only moves forward
+    (an older, slower request cannot move it back); afterwards it is simply where they stopped, earlier or later.
+    False when the user has not opened the version."""
+    values: dict = {"modified_at": now, "modified_by": user_id}
+    if watched:
+        values["video_position"] = position
+        values["video_watched_at"] = func.coalesce(A.video_watched_at, now)
+    else:
+        moves = or_(A.video_watched_at.is_not(None), func.coalesce(A.video_position, 0) < position)
+        values["video_position"] = case((moves, position), else_=A.video_position)
+    result = db.execute(update(A).where(_ack_of(version_id, user_id), A.viewed_at.is_not(None)).values(**values))
+    return result.rowcount == 1
 
 
 def version_and_my_ack(db: Session, version_id: int, user: LmsUser):

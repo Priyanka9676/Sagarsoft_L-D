@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date, datetime
 
 from sqlalchemy import (
-    BigInteger, Boolean, Date, DateTime, ForeignKey, Index, String, Text, UniqueConstraint, text,
+    BigInteger, Boolean, Date, DateTime, Float, ForeignKey, Index, String, Text, UniqueConstraint, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -112,5 +112,9 @@ class HrPolicyAcknowledgement(AuditedBase):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     viewed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # the version's video: where this user stopped (seconds; only moves forward until the end has been reached once) and
+    # when they first reached the end
+    video_position: Mapped[float | None] = mapped_column(Float, nullable=True)
+    video_watched_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     ip_address: Mapped[str | None] = mapped_column(String(45), nullable=True)
     user_agent: Mapped[str | None] = mapped_column(String(500), nullable=True)

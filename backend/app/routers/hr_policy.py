@@ -9,7 +9,7 @@ from ..schemas.common import PageParams, Paged
 from ..schemas.hr_policy import (
     AcknowledgeIn, AdminPolicyRow, DashboardOut, DepartmentComplianceRow, EmployeeStatusRow, MyPolicyRow,
     PendingEmployeeRow, PolicyDetailOut, PolicyFiltersOut, PolicyOptionOut, PolicyUpdateIn, PolicyViewOut, RejectIn,
-    VersionHistoryRow, ViewedEmployeeRow,
+    VersionHistoryRow, VideoProgressIn, ViewedEmployeeRow,
 )
 from ..core.enums import RoleCode
 from ..core.security import AuthContext, require_privilege, require_any_privilege
@@ -132,6 +132,11 @@ def open_policy(version_id: int, ctx: AuthContext = Depends(_acknowledger)):
 @router.get("/view/{version_id}/file")
 def published_file(version_id: int, video: bool = False, ctx: AuthContext = Depends(_acknowledger)):
     return service.published_file(ctx, version_id, video=video)
+
+
+@router.post("/view/{version_id}/video-progress", status_code=status.HTTP_204_NO_CONTENT)
+def video_progress(version_id: int, body: VideoProgressIn, ctx: AuthContext = Depends(_acknowledger)):
+    service.save_video_progress(ctx, version_id, body.position, body.watched)
 
 
 @router.post("/view/{version_id}/acknowledge")

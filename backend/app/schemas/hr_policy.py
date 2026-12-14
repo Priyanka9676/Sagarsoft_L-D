@@ -27,6 +27,11 @@ class AcknowledgeIn(CamelModel):
     confirm: bool = False
 
 
+class VideoProgressIn(CamelModel):
+    position: float = Field(ge=0, le=86400, allow_inf_nan=False)  # seconds
+    watched: bool = False  # the video has played to its end
+
+
 # ------------------------------------------------------------------------------------------------ admin
 class AdminPolicyRow(CamelModel):
     """A policy with its LATEST version (the status shown and filtered on the admin list)."""
@@ -122,6 +127,8 @@ class PolicyViewOut(CamelModel):
     video_name: str | None  # the video file, if the version has one
     video_url: str | None  # or a link to the video
     content: str | None  # written (hybrid) content, HTML
+    video_position: float  # where the video resumes (where it was stopped), in seconds
+    video_watched: bool  # it has been watched to the end once
     viewed_at: UtcDateTime | None
     acknowledged_at: UtcDateTime | None
 

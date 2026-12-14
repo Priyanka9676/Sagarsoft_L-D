@@ -549,14 +549,27 @@ def open_policy(ctx: AuthContext, version_id: int) -> PolicyViewOut:
     if row is None:
         raise _not_found("Policy version")
     version, policy = row
-    viewed_at, acknowledged_at = repo.mark_viewed(ctx.db, version.id, ctx.user_id, utcnow())
+    viewed_at, acknowledged_at, video_position, video_watched_at = repo.mark_viewed(
+        ctx.db, version.id, ctx.user_id, utcnow()
+    )
     out = PolicyViewOut(
         version_id=version.id, version_number=version.version_number, policy_number=policy.policy_number,
         policy_name=policy.policy_name, is_mandatory=policy.is_mandatory, file_name=version.original_filename,
-        video_name=version.video_filename, video_url=version.video_url, content=version.content, viewed_at=viewed_at, acknowledged_at=acknowledged_at,
+        video_name=version.video_filename, video_url=version.video_url, content=version.content,
+        video_position=video_position or 0, video_watched=video_watched_at is not None,
+        viewed_at=viewed_at, acknowledged_at=acknowledged_at,
     )
     ctx.db.commit()
     return out
+
+
+def save_video_progress(ctx: AuthContext, version_id: int, position: float, watched: bool) -> None:
+    """Where the reader has got to in the video of a published version that applies to them."""
+    if repo.version_with_policy(ctx.db, version_id, published_only=True, reader=ctx.user) is None:
+        raise _not_found("Policy version")
+    if not repo.save_video_progress(ctx.db, version_id, ctx.user_id, position, watched, utcnow()):
+        raise _conflict("Please open the policy first.")
+    ctx.db.commit()
 
 
 def acknowledge(ctx: AuthContext, request: Request, version_id: int, confirm: bool) -> dict:

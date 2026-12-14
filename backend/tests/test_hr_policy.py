@@ -279,6 +279,31 @@ class TestAuthoring:
         r = call(EMPLOYEE, "POST", "/uploads/media", params={"kind": "image"}, files={"file": ("a.png", png, "image/png")})
         assert r.status_code == 403
 
+    def test_the_video_resumes_where_the_reader_stopped(self, call):
+        r = call(HR, "POST", "", data={"policyNumber": "R-1", "policyName": "Resume"},
+                 files={"video": ("intro.mp4", b"\x00\x00\x00\x18ftypmp42video", "video/mp4")})
+        vid = r.json()["versions"][0]["id"]
+        publish(call, vid)
+        progress = f"/view/{vid}/video-progress"
+        assert call(EMPLOYEE, "POST", progress, json={"position": 5}).status_code == 409  # not opened yet
+
+        def opened(user=EMPLOYEE):
+            body = call(user, "POST", f"/view/{vid}").json()
+            return body["videoPosition"], body["videoWatched"]
+
+        assert opened() == (0, False)
+        assert call(EMPLOYEE, "POST", progress, json={"position": 21.5}).status_code == 204
+        assert opened() == (21.5, False)
+        call(EMPLOYEE, "POST", progress, json={"position": 3})  # an earlier point never moves it back
+        assert opened() == (21.5, False)
+        assert opened(HR) == (0, False)  # each reader has their own place
+        assert call(EMPLOYEE, "POST", progress, json={"position": 35, "watched": True}).status_code == 204
+        assert opened() == (35, True)
+        # once watched, the place is wherever they stop, earlier too
+        call(EMPLOYEE, "POST", progress, json={"position": 12})
+        assert opened() == (12, True)
+        assert call(EMPLOYEE, "POST", progress, json={"position": -1}).status_code == 422
+
     def test_video_rules(self, call, storage):
         data = {"policyNumber": "V-3", "policyName": "Bad video"}
         r = call(HR, "POST", "", data=data, files={"video": ("clip.exe", b"x", "video/mp4")})
