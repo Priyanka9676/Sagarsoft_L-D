@@ -292,7 +292,7 @@ const courses: CourseDetail[] = [
     id: 4,
     code: "ACME-ONB",
     name: "Acme Onboarding",
-    category: "Organization-wide",
+    category: "Technical",
     description: "Welcome to Acme: who we are and how we work.",
     quizQuestionCount: 1,
     durationHours: 2,
@@ -314,7 +314,7 @@ const courses: CourseDetail[] = [
     id: 5,
     code: "ACME-HB",
     name: "Employee Handbook",
-    category: "Role-based",
+    category: "Management",
     description: "Handbook for every role.",
     quizQuestionCount: 0,
     durationHours: 1,
@@ -335,7 +335,7 @@ const courses: CourseDetail[] = [
     id: 6,
     code: "ACME-OLD",
     name: "Retired Policy Briefing",
-    category: "Function-based",
+    category: "Support",
     description: "An old briefing that is no longer used.",
     quizQuestionCount: 0,
     durationHours: 1,
@@ -376,7 +376,7 @@ const activeModules = (c: CourseDetail) => c.modules.filter((m) => m.status === 
 const listed = (c: CourseDetail): CourseDetail =>
   c.isTenantCreation ? { ...c, moduleCount: activeModules(c).length, quizQuestionCount: quizzes[c.id]?.length ?? 0 } : c;
 const tenantCourse = (id: string | number) => courses.find((c) => c.id === Number(id) && c.isTenantCreation);
-const authoringCategories = ["Organization-wide", "Function-based", "Role-based", "Industry and sector"];
+const authoringCategories = ["Technical", "Support", "Management"];
 
 let batches: BatchDetail[] = [
   {
@@ -833,6 +833,7 @@ const table: [RouteKey, string, Handler][] = [
       return { locations: uniq(active.map((u) => u.location)), departments: uniq(inLoc.map((u) => u.department)) };
     },
   ],
+  ["DEPARTMENTS", "GET", () => ["IT", "Finance & Accounts", "Admin & Facilities", "System Administration", "Human Resources", "Talent Acquisition", "PMO", "Vendor Management", "RPO", "US Accounts"]],
   [
     // before "USER" (/lms/users/{id}) so "reporting-to" is not read as a user id
     "USER_REPORTING_TO",

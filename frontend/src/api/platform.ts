@@ -13,18 +13,14 @@ export const platformPaths = {
 } as const
 
 // ---- course categories ----
-export const CATEGORY_TYPES = ['Organization-wide', 'Function-based', 'Role-based', 'Industry and sector'] as const
-export type CategoryType = (typeof CATEGORY_TYPES)[number]
 export interface CourseCategory {
   id: number
   name: string
-  type: CategoryType
-  code: string | null
   description: string | null
   status: 'Active' | 'Inactive'
   courseCount: number
 }
-export interface CategoryInput { name: string; type: CategoryType; code: string | null; description: string | null }
+export interface CategoryInput { name: string; description: string | null }
 
 export const listCategories = (signal?: AbortSignal) => get<CourseCategory[]>(platformPaths.COURSE_CATEGORIES, { signal })
 export const createCategory = (body: CategoryInput) => post<CourseCategory>(platformPaths.COURSE_CATEGORIES, { body })

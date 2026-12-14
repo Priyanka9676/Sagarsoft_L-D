@@ -6,7 +6,7 @@ import { PillToolbar } from '../../../components/ui/Toolbar'
 import { CategoryModal } from './components/CategoryModal'
 import { CategoryTable } from './components/CategoryTable'
 import { useCourseCategories } from './hooks/useCourseCategories'
-import { CATEGORY_FILTERS, type CategoryEditing } from './types'
+import type { CategoryEditing } from './types'
 
 /** Admin Panel > Course Categories. Puts the pieces together: data from the hook, the table, the dialog. */
 export default function CourseCategoriesPage() {
@@ -21,11 +21,7 @@ export default function CourseCategoriesPage() {
       <PillToolbar
         query={categories.query}
         onQueryChange={categories.setQuery}
-        searchPlaceholder="Search name or code"
-        filters={CATEGORY_FILTERS}
-        activeFilter={categories.filter}
-        onFilterChange={categories.setFilter}
-        filterLabel="Filter by Type"
+        searchPlaceholder="Search categories"
         newLabel="New Category"
         newIcon={<Plus size={15} />}
         onNew={() => setEditing('new')}

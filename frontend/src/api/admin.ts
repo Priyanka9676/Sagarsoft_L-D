@@ -9,6 +9,7 @@ export const adminPaths = {
   USERS: '/lms/users',
   USER_FILTER_OPTIONS: '/lms/users/filter-options',
   USER_REPORTING_TO: '/lms/users/reporting-to',
+  DEPARTMENTS: '/lms/departments',
   USERS_EXPORT: '/lms/users/export',
   USERS_IMPORT: '/lms/users/import',
   USER: '/lms/users/{id}',
@@ -55,6 +56,7 @@ export const getUserFilterOptions = (query?: { location?: string }, signal?: Abo
   get<UserFilterOptions>(adminPaths.USER_FILTER_OPTIONS, { query, signal })
 /** The active admins, HR and managers of the tenant, by name: the choices of the "Reporting to" dropdown. Not cached, so a
  * manager added a moment ago is offered. */
+export const listDepartments = (signal?: AbortSignal) => get<string[]>(adminPaths.DEPARTMENTS, { signal })
 export const listReportingTo = (signal?: AbortSignal) => get<ReportingToOption[]>(adminPaths.USER_REPORTING_TO, { signal })
 export const createUser = (body: UserInput) => post<CreatedUser>(adminPaths.USERS, { body })
 export const updateUser = (id: number, body: Partial<UserInput> & { isActive?: boolean }) =>

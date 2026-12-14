@@ -19,9 +19,7 @@ export function CategoryTable({ rows, loading, onEdit }: Props) {
       loading={loading}
       locale={{ emptyText: 'No categories match.' }}
       columns={[
-        { title: 'Code', width: 100, dataIndex: 'code' },
         { title: 'Name', dataIndex: 'name' },
-        { title: 'Type', width: 190, dataIndex: 'type' },
         { title: 'Description', dataIndex: 'description' },
         {
           title: 'Status', width: 120, dataIndex: 'status',

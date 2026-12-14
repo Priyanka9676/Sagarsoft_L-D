@@ -137,7 +137,7 @@ describe('course form catalog details', () => {
     const dialog = within(await screen.findByRole('dialog'))
     await userEvent.type(dialog.getByRole('textbox', { name: /^Title/ }), 'Fire Drill')
     await userEvent.type(dialog.getByRole('textbox', { name: /^Course Code/ }), 'FD-1')
-    await pickOption(dialog.getByRole('combobox', { name: 'Category' }), 'Organization-wide')
+    await pickOption(dialog.getByRole('combobox', { name: 'Category' }), 'Technical')
     await userEvent.click(dialog.getByRole('combobox', { name: 'Certificate Template' }))
     await userEvent.click(await screen.findByTitle('Compliance Training'))
 

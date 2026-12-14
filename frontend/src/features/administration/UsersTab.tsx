@@ -2,7 +2,7 @@ import { useState } from 'react'
 // import { useNavigate } from 'react-router-dom' // only the Bulk upload button used it (commented out below)
 import { Alert, Button, ConfigProvider, Form, Input, Modal, Select } from 'antd'
 import { KeyRound, LucideProvider, PenLine, /* Upload, */ UserPlus } from 'lucide-react'
-import { createUser, getUserFilterOptions, listReportingTo, listRoles, listUsers, resetUserPassword, updateUser } from '../../api/admin'
+import { createUser, getUserFilterOptions, listDepartments, listReportingTo, listRoles, listUsers, resetUserPassword, updateUser } from '../../api/admin'
 import type { LmsUser, RoleCode, UserInput } from '../../api/types'
 import { canManageRole } from '../../auth/accountRank'
 import { useAuth } from '../../auth/AuthContext'
@@ -53,6 +53,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
   const roles = useQuery(listRoles, 'roles', open)
   // fetched each time the popup opens, so a manager added a moment ago is offered
   const reporting = useQuery(listReportingTo, 'reporting-to', open)
+  const departmentList = useQuery(listDepartments, 'departments', open)
 
   // Either an employee code or an email is required (the backend enforces the same). Used on both fields so both
   // are highlighted together, and each revalidates the other through `dependencies`.
@@ -81,6 +82,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
           // cleared fields: a blank email or gender is sent as null, so it is removed rather than refused or ignored
           email: rest.email?.trim() || null,
           gender: rest.gender ?? null,
+          department: rest.department ?? null,
           ...(employeeCode?.trim() ? { employeeCode: employeeCode.trim() } : {}),
         }
         await updateUser(user.id, changes as Partial<UserInput> & { isActive?: boolean })
@@ -104,6 +106,9 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
       setBusy(false)
     }
   }
+
+  // A department the user already has stays on offer even when it is not in the list, so saving keeps it.
+  const departmentOptions = [...new Set([...(departmentList.data ?? []), ...(user?.department ? [user.department] : [])])].map((d) => ({ value: d, label: d }))
 
   const L = FieldLabel
   return (
@@ -205,7 +210,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
                 <SectionTitle>Work Details</SectionTitle>
                 <div className="row g-3">
                   <div className="col-md-6"><Form.Item name="location" label={<L label="Location" optional />} rules={placeRules}><Input maxLength={PLACE_MAX} placeholder="Enter location" /></Form.Item></div>
-                  <div className="col-md-6"><Form.Item name="department" label={<L label="Department" optional />} rules={placeRules}><Input maxLength={PLACE_MAX} placeholder="Enter department" /></Form.Item></div>
+                  <div className="col-md-6"><Form.Item name="department" label={<L label="Department" optional />}><Select aria-label="Department" allowClear showSearch placeholder="Select department" loading={departmentList.loading} options={departmentOptions} /></Form.Item></div>
                   <div className="col-md-6"><Form.Item name="designation" label={<L label="Designation" optional />} rules={placeRules}><Input maxLength={PLACE_MAX} placeholder="Enter designation" /></Form.Item></div>
                   <div className="col-md-6">
                     <Form.Item name="gender" label={<L label="Gender" optional />}>

@@ -60,13 +60,13 @@ describe('useMutation', () => {
 
 describe('course category mappers', () => {
   it('trims texts and sends an empty optional text as null', () => {
-    expect(toCategoryInput({ name: '  Safety ', type: 'Role-based', code: ' ', description: ' Fire ', active: true }))
-      .toEqual({ name: 'Safety', type: 'Role-based', code: null, description: 'Fire' })
+    expect(toCategoryInput({ name: '  Safety ', description: ' Fire ', active: true }))
+      .toEqual({ name: 'Safety', description: 'Fire' })
   })
 
   it('starts a new category as active, and an existing one from its values', () => {
     expect(toFormValues(null)).toEqual({ active: true })
-    expect(toFormValues({ id: 1, name: 'A', type: 'Role-based', code: null, description: null, status: 'Inactive', courseCount: 0 }))
-      .toEqual({ name: 'A', type: 'Role-based', code: '', description: '', active: false })
+    expect(toFormValues({ id: 1, name: 'A', description: null, status: 'Inactive', courseCount: 0 }))
+      .toEqual({ name: 'A', description: '', active: false })
   })
 })

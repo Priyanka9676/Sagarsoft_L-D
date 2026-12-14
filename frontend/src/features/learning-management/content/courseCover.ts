@@ -1,20 +1,19 @@
 import { FileText, Image as ImageIcon, Layers, MonitorPlay, PlayCircle } from 'lucide-react'
-import functionBased from '../../../assets/course-covers/function-based.webp'
-import industryAndSector from '../../../assets/course-covers/industry-and-sector.webp'
-import organizationWide from '../../../assets/course-covers/organization-wide.webp'
-import roleBased from '../../../assets/course-covers/role-based.webp'
+import general from '../../../assets/course-covers/general.webp'
+import management from '../../../assets/course-covers/management.webp'
+import support from '../../../assets/course-covers/support.webp'
+import technical from '../../../assets/course-covers/technical.webp'
 import { absoluteUrl } from '../../../config/env'
 
 /** The built-in Sagarsoft cover for each category, used when a course has no cover image. */
 const DEFAULT_COVERS: Record<string, string> = {
-  'Organization-wide': organizationWide,
-  'Function-based': functionBased,
-  'Role-based': roleBased,
-  'Industry and sector': industryAndSector,
+  Technical: technical,
+  Support: support,
+  Management: management,
 }
 
-/** The category's default cover (Organization-wide when the category is unknown). */
-export const defaultCoverUrl = (category: string | null | undefined) => (category && DEFAULT_COVERS[category]) || organizationWide
+/** The category's default cover (a general one for a category without its own). */
+export const defaultCoverUrl = (category: string | null | undefined) => (category && DEFAULT_COVERS[category]) || general
 
 /**
  * What to show for a course:its uploaded cover, or the category's default artwork when there is none or the upload
@@ -22,7 +21,7 @@ export const defaultCoverUrl = (category: string | null | undefined) => (categor
  */
 export const courseCoverUrl = (course: { coverImageUrl?: string | null; category: string }, failed?: string | null) => {
   const src = absoluteUrl(course.coverImageUrl)
-  return src && src !== failed ? src : DEFAULT_COVERS[course.category] ?? organizationWide
+  return src && src !== failed ? src : DEFAULT_COVERS[course.category] ?? general
 }
 
 /** Icon per module type, the same set as the platform's course popup. */
