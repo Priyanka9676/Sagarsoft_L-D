@@ -10,7 +10,7 @@ from .calendar import CalendarEvent
 from .certificates import CertificateTemplate
 from .courses import Course, CourseCategory, CourseModule, QuizQuestion, ScormPackage
 from .hr_policy import HrPolicy, HrPolicyAcknowledgement, HrPolicyVersion, HrPolicyWorkflowHistory
-from .identity import LmsUser, Privilege, RefreshToken, Role, RolePrivilege, Setting
+from .identity import Department, LmsUser, Privilege, RefreshToken, Role, RolePrivilege, Setting
 from .learning import Batch, CourseFeedback, Enrollment, LmsCertificate, LmsScormProgress, ModuleProgress, QuizAttempt
 from .support import LmsAuditLog
 
@@ -18,7 +18,7 @@ __all__ = [
     # courses, certificates, branding
     "Brand", "CertificateTemplate", "Course", "CourseCategory", "CourseModule", "QuizQuestion", "ScormPackage",
     # users, roles, settings
-    "LmsUser", "Privilege", "RefreshToken", "Role", "RolePrivilege", "Setting",
+    "Department", "LmsUser", "Privilege", "RefreshToken", "Role", "RolePrivilege", "Setting",
     # learning
     "Batch", "CourseFeedback", "Enrollment", "LmsCertificate", "LmsScormProgress", "ModuleProgress", "QuizAttempt",
     # calendar, policies, notifications, audit

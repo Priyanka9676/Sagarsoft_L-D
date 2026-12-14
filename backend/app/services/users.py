@@ -14,7 +14,7 @@ from ..schemas.admin import (
 )
 from ..schemas.common import PageParams, paged
 from ..core.security import AuthContext, generate_temp_password, hash_password
-from . import audit
+from . import audit, departments
 from .account_rank import require_may_manage
 from .emails import normalize_email
 from .auth import revoke_user_tokens
@@ -98,6 +98,7 @@ def create_user(ctx: AuthContext, request: Request, body: UserCreateIn) -> Respo
     if employee_code and repo.employee_code_exists(db, employee_code):
         raise HTTPException(status.HTTP_409_CONFLICT, "Employee code already exists")
     _check_manager(ctx, body.manager_user_id)
+    department = departments.checked(db, body.department)
 
     email = None
     if body.email:
@@ -111,7 +112,7 @@ def create_user(ctx: AuthContext, request: Request, body: UserCreateIn) -> Respo
         name=body.name,
         first_name=body.first_name, middle_name=body.middle_name, last_name=body.last_name,
         email=email,
-        password_hash=hash_password(temp), role_id=role.id, department=body.department, location=body.location,
+        password_hash=hash_password(temp), role_id=role.id, department=department, location=body.location,
         designation=body.designation, gender=body.gender, manager_user_id=body.manager_user_id,
         created_by=ctx.user_id, modified_by=ctx.user_id,
     )
@@ -175,7 +176,9 @@ def patch_user(ctx: AuthContext, request: Request, user_id: int, body: UserPatch
             u.email = None
     if not (u.employee_code or u.email):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "A user needs an employee code or an email")
-    for field in ("department", "location", "designation", "gender"):
+    if "department" in sent:
+        u.department = departments.checked(db, body.department, u.department)
+    for field in ("location", "designation", "gender"):
         if field in sent:
             setattr(u, field, getattr(body, field))
     if "manager_user_id" in sent:

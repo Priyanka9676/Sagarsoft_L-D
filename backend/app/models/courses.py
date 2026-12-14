@@ -40,23 +40,13 @@ class ScormPackage(AuditedBase):
 
 
 class CourseCategory(ActiveLabel, AuditedBase):
-    """Master list of course categories (LMS Content > Course Categories page), managed there (add/edit/
-    deactivate) - a course itself is only ever tagged with one of the 4 types directly (Course.category),
-    not one of these specific rows; this is purely the reference taxonomy shown on that page.
-
-    `type` groups a category into one of the 4 top-level lenses of the capability framework
-    (Organization-wide / Function-based / Role-based / Industry and sector - see constants.CATEGORY_TYPES);
-    `code` is that framework's short id for the category (e.g. "A1", "C2"), shown next to its name.
-    `description` is this specific category's own blurb. `code`/`description` are
-    optional free text; `type` is always set - enforced by the management form requiring it on create,
-    same as every other required column here that was NOT NULL from this table's first migration."""
+    """The course categories (Admin Panel > Course Categories): what a course is tagged with, by name (Course.category).
+    Renaming a category renames it on its courses; a switched-off one is no longer offered."""
 
     __tablename__ = "course_categories"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(200), unique=True)
-    type: Mapped[str] = mapped_column(String(30), index=True)
-    code: Mapped[str | None] = mapped_column(String(10), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
@@ -66,12 +56,8 @@ class Course(ActiveLabel, AuditedBase):
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True)
     name: Mapped[str] = mapped_column(String(200))
-    # One of the 4 capability-framework types (constants.CATEGORY_TYPES) - stored as plain text (matches
-    # every other "enum" column here, e.g. `level` below); the API schema types it as a Literal
-    # so it round-trips as an enum in code. Deliberately NOT a FK to course_categories: that table's rows
-    # are the framework's detailed sub-categories (A1, B2, ...), one level more specific than a course is
-    # tagged with - see the Course Categories browse page, which reads from course_categories instead.
-    category: Mapped[str] = mapped_column(String(30), index=True)
+    # The name of a course_categories row. Kept as text; services/categories.py carries a rename over to the courses.
+    category: Mapped[str] = mapped_column(String(200), index=True)
     # Stored as plain text (matches every other "enum" column in this codebase - see e.g. `type`
     # below); the API schema types it as a Literal (CourseLevel) so it round-trips as an enum in code.
     level: Mapped[str | None] = mapped_column(String(20), nullable=True)

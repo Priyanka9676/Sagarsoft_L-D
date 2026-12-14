@@ -170,8 +170,8 @@ def check_schema() -> None:
     more = f"\n  ... and {len(problems) - 25} more" if len(problems) > 25 else ""
     message = (
         f"The database schema '{_settings.db_schema}' does not match the application's models:\n  - {shown}{more}\n"
-        "Run the scripts in backend/sql_change_scripts/09-12-2026/ (01, 02, 03 in order; see its README.md) "
-        "on an existing database, or `python -m app.setup_db` on a new one."
+        "Run the scripts in backend/sql_change_scripts/ that this database has not had yet, oldest date folder first "
+        "(the folders are dated DD-MM-YYYY), or `python -m app.setup_db` on a new database."
     )
     log.error(message)
     raise RuntimeError(message)

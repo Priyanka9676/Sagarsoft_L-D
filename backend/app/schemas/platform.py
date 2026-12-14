@@ -5,35 +5,27 @@ from pydantic import StringConstraints
 
 from .common import CamelModel, Paged, UtcDateTime
 
-CategoryType = Literal["Organization-wide", "Function-based", "Role-based", "Industry and sector"]
 CategoryName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
-CategoryCode = Annotated[str, StringConstraints(strip_whitespace=True, max_length=10)]
 CategoryText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 
 
 class CategoryOut(CamelModel):
     id: int
     name: str
-    type: str
-    code: str | None = None
     description: str | None = None
     status: str
-    course_count: int = 0  # courses of this category's type (a course is tagged with a type, not with one category)
+    course_count: int = 0  # courses tagged with this category
 
 
 class CategoryIn(CamelModel):
     name: CategoryName
-    type: CategoryType
-    code: CategoryCode | None = None
     description: CategoryText | None = None
 
 
 class CategoryUpdate(CamelModel):
-    """Fields not sent are left alone; `code` and `description` can be cleared by sending null."""
+    """Fields not sent are left alone; `description` can be cleared by sending null."""
 
     name: CategoryName | None = None
-    type: CategoryType | None = None
-    code: CategoryCode | None = None
     description: CategoryText | None = None
     status: Literal["Active", "Inactive"] | None = None
 

@@ -23,6 +23,7 @@ for _type, _sql in ((pg.JSONB, "JSON"), (pg.INET, "VARCHAR(45)"), (pg.ARRAY, "JS
 compiles(BigInteger, "sqlite")(lambda el, cmp, **kw: "INTEGER")
 
 from app.core.config import get_settings  # noqa: E402
+from app.core.constants import DEFAULT_CATEGORIES, DEFAULT_DEPARTMENTS  # noqa: E402
 from app.core.database import Base, get_read_db  # noqa: E402
 from app import models as m  # noqa: E402
 from app import models as lm  # noqa: E402  (the same module: older tests use both names)
@@ -83,8 +84,11 @@ class World:
 def world(db) -> type[World]:
     w = World
     db.add(m.ScormPackage(id=PACKAGE_ID, title="Pkg", launch_file="index.html", modules=[{"id": "sco1", "title": "One", "href": "index.html"}]))
+    db.add_all([m.CourseCategory(name=name) for name in DEFAULT_CATEGORIES])
+    # the real list, plus the short names the user and policy tests use
+    db.add_all([m.Department(name=name) for name in (*DEFAULT_DEPARTMENTS, "Finance", "HR", "Ops", "People", "QA", "Sales", "Food 2 Go")])
     def course(id_, code, **kw):
-        return m.Course(id=id_, code=code, name=f"Course {code}", category="Organization-wide", **kw)
+        return m.Course(id=id_, code=code, name=f"Course {code}", category="Technical", **kw)
     db.add_all([
         course(w.live, "C010", is_active=True, scorm_package_id=PACKAGE_ID),
         course(w.tenant_made, "C011", is_active=True),

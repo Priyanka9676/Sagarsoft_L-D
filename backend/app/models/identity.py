@@ -10,7 +10,7 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core import enums
-from ..core.database import AuditedBase
+from ..core.database import ActiveLabel, AuditedBase
 
 
 class Privilege(AuditedBase):
@@ -42,6 +42,15 @@ class RolePrivilege(AuditedBase):
     role_id: Mapped[int] = mapped_column(ForeignKey("roles.id", ondelete="CASCADE"))
     privilege_id: Mapped[int] = mapped_column(ForeignKey("privileges.id", ondelete="CASCADE"))
     is_default: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+
+
+class Department(ActiveLabel, AuditedBase):
+    """The departments a user or a policy can be given (LmsUser.department holds the name)."""
+
+    __tablename__ = "departments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
 
 
 class LmsUser(AuditedBase):

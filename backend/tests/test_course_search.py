@@ -8,7 +8,7 @@ import pytest
 from fastapi import HTTPException
 
 from app import models as m
-from app.core.constants import CATEGORY_TYPES
+from app.core.constants import DEFAULT_CATEGORIES
 from app import models as lm
 from app.core.enums import EnrollmentStatus, OverallRating
 from app.services import authoring
@@ -26,7 +26,7 @@ def catalog(db, world):
 
     def course(id_, name, **kw):
         kw.setdefault("status", "Active")
-        kw.setdefault("category", "Organization-wide")
+        kw.setdefault("category", "Technical")
         return m.Course(id=id_, code=f"K{id_}", name=name, **kw)
 
     db.add_all([
@@ -36,7 +36,7 @@ def catalog(db, world):
             delivery_mode="Self-paced", language="English", duration_hours=1.5, published_at=datetime(2026, 11, 1),
         ),
         course(
-            EXCEL, "Advanced Excel for Finance", category="Function-based", level="Advanced", instructor_name="Ravi Kumar",
+            EXCEL, "Advanced Excel for Finance", category="Support", level="Advanced", instructor_name="Ravi Kumar",
             keywords=["spreadsheets", "pivot tables"], bands=["B10"], grades=["G5", "G6"], delivery_mode="Instructor-led",
             language="Hindi", duration_hours=8, enrollment_open=False, published_at=datetime(2026, 11, 20),
         ),
@@ -99,7 +99,7 @@ def test_the_search_text_looks_in_every_searchable_field(find, q, expected):
     ({"band": "b10"}, [EXCEL]),
     ({"band": "B1,B10"}, [EXCEL, FIRE]),  # any of the values
     ({"grade": "G3"}, [FIRE]),
-    ({"category": "Function-based"}, [EXCEL]),
+    ({"category": "Support"}, [EXCEL]),
     ({"level": "Foundation,Advanced"}, [EXCEL, FIRE]),
     ({"deliveryMode": "Instructor-led"}, [EXCEL]),
     ({"language": "hindi"}, [EXCEL]),
@@ -107,7 +107,7 @@ def test_the_search_text_looks_in_every_searchable_field(find, q, expected):
     ({"maxHours": 2}, [FIRE]),
     ({"minHours": 1, "maxHours": 8}, [EXCEL, FIRE]),
     ({"availability": "closed"}, [EXCEL]),
-    ({"category": "Organization-wide", "availability": "open", "band": "B2"}, [FIRE]),  # every filter must match
+    ({"category": "Technical", "availability": "open", "band": "B2"}, [FIRE]),  # every filter must match
     ({"q": "excel", "availability": "open"}, []),
 ])
 def test_filters(find, params, expected):
@@ -162,7 +162,7 @@ def test_needs_the_course_catalog_privilege(admin_client, catalog):
 
 def test_filter_options_come_from_the_published_courses(admin_client, catalog):
     body = admin_client("course_catalog.view").get(f"{SEARCH}/options").json()
-    assert body["categories"] == CATEGORY_TYPES
+    assert body["categories"] == list(DEFAULT_CATEGORIES)
     assert body["levels"] == ["Foundation", "Intermediate", "Advanced"]
     assert body["deliveryModes"] == ["Self-paced", "Instructor-led", "Virtual instructor-led", "Blended"]
     # the Inactive course's Tamil and B99 are not offered; bands in natural order
@@ -174,7 +174,7 @@ def test_filter_options_come_from_the_published_courses(admin_client, catalog):
 def test_a_new_course_is_saved_with_its_catalog_details_and_publication_date(learner, world):
     ctx = learner(world.learner_a)
     course = authoring.create_course(ctx, None, CourseIn(
-        name="Data Privacy", category="Organization-wide", instructor_name="  Anu   Rao ", keywords=["GDPR", "gdpr", " "],
+        name="Data Privacy", category="Technical", instructor_name="  Anu   Rao ", keywords=["GDPR", "gdpr", " "],
         bands=["B3"], grades=["G1", "G2"], delivery_mode="Blended", language="English", enrollment_open=False,
     ))
     assert course.instructor_name == "Anu Rao"
@@ -186,7 +186,7 @@ def test_a_new_course_is_saved_with_its_catalog_details_and_publication_date(lea
 def test_an_update_can_clear_the_details(learner, world):
     ctx = learner(world.learner_a)
     course = authoring.create_course(ctx, None, CourseIn(
-        name="Data Privacy", category="Organization-wide", instructor_name="Anu", bands=["B3"], language="English",
+        name="Data Privacy", category="Technical", instructor_name="Anu", bands=["B3"], language="English",
     ))
     authoring.update_course(ctx, None, course.id, CourseUpdate(instructor_name=None, language="", bands=[], enrollment_open=False))
     assert (course.instructor_name, course.language, course.bands, course.enrollment_open) == (None, None, [], False)
@@ -202,7 +202,7 @@ def test_an_update_can_clear_the_details(learner, world):
 ])
 def test_bad_details_are_refused(field, value):
     with pytest.raises(ValueError):
-        CourseIn(name="Data Privacy", category="Organization-wide", **{field: value})
+        CourseIn(name="Data Privacy", category="Technical", **{field: value})
 
 
 def test_no_batch_can_be_scheduled_for_a_course_closed_for_enrollment(admin_client, catalog):

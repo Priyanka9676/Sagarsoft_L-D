@@ -26,6 +26,10 @@ def _place(v: str | None, info) -> str | None:
     return v or None
 
 
+def _trimmed(v: str | None) -> str | None:
+    return (v.strip() or None) if v else None
+
+
 def _full_name(v: str, info) -> str:
     v = v.strip()
     if not v:
@@ -36,5 +40,6 @@ def _full_name(v: str, info) -> str:
 
 
 CodeText = Annotated[str | None, AfterValidator(_code)]  # employee_code
-PlaceText = Annotated[str | None, AfterValidator(_place)]  # location, department, designation
+PlaceText = Annotated[str | None, AfterValidator(_place)]  # location, designation
+DepartmentText = Annotated[str | None, AfterValidator(_trimmed)]  # checked against the departments table by the service
 FullName = Annotated[str, AfterValidator(_full_name)]  # name (never blank; optional on a patch: `FullName | None`)

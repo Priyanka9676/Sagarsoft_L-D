@@ -349,7 +349,7 @@ class TestAuthoring:
     def test_filters_list_the_departments_of_each_location(self, call):
         found = call(HR, "GET", "/admin/filters").json()
         assert found["locations"] == ["Delhi", "PUNE"]  # " PUNE " and "Pune" are one place
-        assert found["departments"] == ["HR", "Sales"]
+        assert found["departments"][:2] == ["IT", "Finance & Accounts"] and {"HR", "Sales"} <= set(found["departments"])
         assert found["departmentsByLocation"] == {"Delhi": ["Sales"], "PUNE": ["HR", "Sales"]}
 
 
@@ -507,5 +507,5 @@ class TestReports:
             event.remove(engine, "before_cursor_execute", record)
         # `call` reads the user to sign the token; signing in loads user + role, then the one privilege query. Exactly
         # one statement is left for the route.
-        assert len(seen) == 4, seen
+        assert len(seen) == (5 if path == "/admin/filters" else 4), seen  # the filters also read the departments
         assert "role_privileges" in seen[2]

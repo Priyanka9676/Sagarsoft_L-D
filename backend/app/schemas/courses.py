@@ -13,7 +13,8 @@ CourseLevel = Literal["Foundation", "Intermediate", "Advanced"]
 DeliveryMode = Literal["Self-paced", "Instructor-led", "Virtual instructor-led", "Blended"]  # constants.DELIVERY_MODES
 
 # -------------------------------------------------------------------- course categories
-CategoryType = Literal["Organization-wide", "Function-based", "Role-based", "Industry and sector"]
+# The name of an active course category (services/authoring.py checks it against the course_categories table).
+CategoryRef = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
 # ---- course field rules (the frontend's utils/courseValidation.ts mirrors these)
@@ -192,7 +193,7 @@ class _CourseRules:
 
 class CourseIn(_CourseRules, CamelModel):
     name: str = Field(min_length=1, max_length=150)
-    category: CategoryType
+    category: CategoryRef
     level: CourseLevel | None = None
     description: str = ""
     price: int = Field(default=0, ge=0)
@@ -224,7 +225,7 @@ class CourseUpdate(_CourseRules, CamelModel):
     # Why it is being deactivated; written to the audit log, not stored on the course.
     reason: str | None = Field(default=None, max_length=300)
     name: str | None = Field(default=None, min_length=1, max_length=150)
-    category: CategoryType | None = None
+    category: CategoryRef | None = None
     level: CourseLevel | None = None
     description: str | None = None
     price: int | None = Field(default=None, ge=0)

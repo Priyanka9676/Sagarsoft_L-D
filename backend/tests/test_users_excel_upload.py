@@ -277,16 +277,24 @@ class TestDepartmentAndLocation:
 
     @pytest.mark.parametrize("good", ["Pune", "Navi Mumbai", "Unit 5", "R and D 2", "ABC123", "Zürich", "Pune-City", "Sr-Engineer QA", "  Pune City  "])
     def test_letters_numbers_hyphens_and_single_spaces_are_allowed(self, people, learner, db, good):
-        out = _import(learner, [R("Place Ok", "PL1", "pl@acme.io", department=good, location=good, designation=good)])
+        out = _import(learner, [R("Place Ok", "PL1", "pl@acme.io", location=good, designation=good)])
         assert (out.created) == (1)
         user = _user(db, code="PL1")
-        assert (user.location, user.department, user.designation) == (good.strip(),) * 3  # spaces around the value are trimmed
+        assert (user.location, user.designation) == (good.strip(),) * 2  # spaces around the value are trimmed
 
     @pytest.mark.parametrize("bad", ["Pune  City", "Pune_City", "Pune,", "R&D", "Pune.", "Pune\tCity", "1 + 1", "Sr. Engineer (Lead)", "x" * 121])
-    @pytest.mark.parametrize("field", ["department", "location", "designation"])
+    @pytest.mark.parametrize("field", ["location", "designation"])
     def test_anything_else_refuses_the_file(self, people, learner, db, field, bad):
         e = _rejected(learner, [R("Place Bad", "PL2", "pl2@acme.io", **{field: bad})], db)
         assert e.errors == [f"Row 2: {field.capitalize()} can contain letters, numbers and hyphens only, with a single space between words (at most 120 characters)"]
+
+    def test_a_listed_department_is_saved_as_the_list_spells_it(self, people, learner, db):
+        _import(learner, [R("Dept Ok", "DP1", "dp@acme.io", department="finance & ACCOUNTS")])
+        assert _user(db, code="DP1").department == "Finance & Accounts"
+
+    def test_a_department_that_is_not_listed_refuses_the_file(self, people, learner, db):
+        e = _rejected(learner, [R("Dept Bad", "DP2", "dp2@acme.io", department="Catering")], db)
+        assert e.errors == ["Row 2: Department must be one of the departments in the list"]
 
     def test_a_blank_department_or_location_leaves_an_existing_value_alone(self, people, learner, db):
         out = _import(learner, [B("E1")])

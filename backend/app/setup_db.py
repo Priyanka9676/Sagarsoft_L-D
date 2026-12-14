@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 
 from . import models as m
 from .core.config import get_settings
-from .core.constants import CAPABILITY_CATEGORIES
+from .core.constants import DEFAULT_CATEGORIES, DEFAULT_DEPARTMENTS
 from .core.database import Base, SessionLocal, engine
 from .core.security import generate_temp_password, hash_password
 from .notifications.repositories import store as notification_repo
@@ -47,10 +47,9 @@ def run_sql_files() -> None:
 
 
 def seed_reference_data(db) -> None:
-    have = set(db.scalars(select(m.CourseCategory.name)))
-    for type_, code, name in CAPABILITY_CATEGORIES:
-        if name not in have:
-            db.add(m.CourseCategory(name=name, type=type_, code=code))
+    for model, names in ((m.CourseCategory, DEFAULT_CATEGORIES), (m.Department, DEFAULT_DEPARTMENTS)):
+        have = set(db.scalars(select(model.name)))
+        db.add_all([model(name=name) for name in names if name not in have])
     # what a course without a certificate template of its own draws; certificates can't be issued without it
     if db.scalar(select(m.CertificateTemplate.id).where(m.CertificateTemplate.is_default.is_(True))) is None:
         db.add(m.CertificateTemplate(

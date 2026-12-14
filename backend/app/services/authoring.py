@@ -6,12 +6,12 @@ import uuid
 from fastapi import BackgroundTasks, HTTPException, Request, UploadFile
 from sqlalchemy.exc import IntegrityError
 
-from ..core.constants import CATEGORY_TYPES, COURSE_LEVELS, DELIVERY_MODES
+from ..core.constants import COURSE_LEVELS, DELIVERY_MODES
 from ..models import Course, CourseModule, QuizQuestion
 from ..schemas.courses import CourseIn, CourseModuleUpdate, CourseUpdate, QuizQuestionUpdate
 from . import certificate_template_ref, course_covers, module_media, scorm as scorm_service, audit, course_search
 from ..core.utils import utcnow
-from ..repositories import authoring as repo, certificate_templates as template_repo
+from ..repositories import authoring as repo, categories as category_repo, certificate_templates as template_repo
 from ..schemas.authoring import TenantCourseOut, TenantModuleIn, TenantQuizQuestionIn
 from ..core.security import AuthContext
 from ..notifications.services import events as notification_events
@@ -23,7 +23,7 @@ def options(ctx: AuthContext) -> dict:
     """The course form's choices: the categories, and the active certificate templates made in Admin Panel > Certificate."""
     rows = template_repo.course_form_options(ctx.db)
     return {
-        "category_types": list(CATEGORY_TYPES),
+        "category_types": category_repo.active_names(ctx.db),
         "certificate_template_options": [
             {"id": template_id, "certificate_id": certificate_id, "name": name, "is_default": is_default}
             for template_id, certificate_id, name, is_default in rows
@@ -46,6 +46,14 @@ def _certificate_template(ctx: AuthContext, certificate_id: uuid.UUID | None, cu
     if not template.is_active or not template.is_current:
         raise HTTPException(422, "That certificate template is not available. Please pick one from the list.")
     return template.certificate_id
+
+
+def _category(ctx: AuthContext, name: str) -> str:
+    """The active category of that name (in any case), spelled as the category list spells it."""
+    for known in category_repo.active_names(ctx.db):
+        if known.lower() == name.lower():
+            return known
+    raise HTTPException(422, "That category is not available. Please pick one from the list.")
 
 
 def upload_cover(upload: UploadFile) -> dict:
@@ -115,8 +123,10 @@ def create_course(ctx: AuthContext, request: Request, body: CourseIn) -> Course:
     _require_free_name(ctx, body.name)
     if manual_code and repo.code_taken(db, manual_code):
         raise HTTPException(409, f"Course code '{manual_code}' is already in use")
+    category = _category(ctx, body.category)
     course = Course(
-        **body.model_dump(exclude=_SERVER_OWNED_COURSE_FIELDS),
+        **body.model_dump(exclude=_SERVER_OWNED_COURSE_FIELDS | {"category"}),
+        category=category,
         # the code (when not given) is unique: a placeholder first, the real value once the id is known.
         code=manual_code or f"pending-{uuid.uuid4().hex[:8]}",
         is_active=True,
@@ -272,6 +282,11 @@ def update_course(
         for k, v in body.model_dump(exclude_unset=True, exclude=_COURSE_UPDATE_IGNORED).items()
         if v is not None or k in _COURSE_CLEARABLE
     }
+    if "category" in data:
+        if data["category"].lower() == course.category.lower():
+            data["category"] = course.category  # unchanged: kept even when that category was switched off since
+        else:
+            data["category"] = _category(ctx, data["category"])
     certificate_id = data.pop("certificate_id", None)
     if certificate_id is not None:
         data["certificate_id"] = _certificate_template(ctx, certificate_id, course.certificate_id)

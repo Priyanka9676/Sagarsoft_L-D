@@ -39,7 +39,7 @@ def tid(db, name: str) -> int:
 
 
 def new_course(**extra) -> CourseIn:
-    return CourseIn(name="Fire Safety", category="Organization-wide", **extra)
+    return CourseIn(name="Fire Safety", category="Technical", **extra)
 
 
 def test_the_course_form_lists_the_active_templates(learner, world, templates):
@@ -69,7 +69,7 @@ def test_a_new_course_keeps_the_template_it_picked(learner, world, templates):
 
 def test_a_template_name_in_the_request_is_not_used(learner, world, templates):
     ctx = learner(world.learner_a)
-    course = service.create_course(ctx, None, CourseIn.model_validate({"name": "Fire Safety", "category": "Organization-wide", "certificateTemplate": "Gold"}))
+    course = service.create_course(ctx, None, CourseIn.model_validate({"name": "Fire Safety", "category": "Technical", "certificateTemplate": "Gold"}))
     assert course.certificate_id == cid(ctx.db, DEFAULT)
 
 

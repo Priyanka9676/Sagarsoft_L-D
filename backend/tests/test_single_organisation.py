@@ -90,32 +90,35 @@ def test_the_session_lifetime_is_the_refresh_token_days(one_tenant, Session, mon
 
 
 # ------------------------------------------------------------------ categories
-def test_categories_are_listed_in_framework_order_with_their_course_count(api, world, db):
-    db.add_all([
-        m.CourseCategory(name="Ten", type="Function-based", code="B10"), m.CourseCategory(name="Two", type="Function-based", code="B2"),
-        m.CourseCategory(name="Safety", type="Organization-wide", code="A3"),
-    ])
-    db.commit()
+def test_categories_are_listed_oldest_first_with_their_course_count(api, world):
     rows = api(world.admin_id).get("/lms/course-categories").json()
-    assert [r["code"] for r in rows] == ["A3", "B2", "B10"]
-    assert rows[0]["courseCount"] == 4 and rows[1]["courseCount"] == 0  # the four seeded courses are Organization-wide
+    assert [r["name"] for r in rows] == ["Technical", "Support", "Management"]
+    assert [r["courseCount"] for r in rows] == [4, 0, 0]  # the four seeded courses are Technical
 
 
 def test_a_category_is_added_changed_and_switched_off(api, world, db):
     client = api(world.admin_id)
-    made = client.post("/lms/course-categories", json={"name": " Safety ", "type": "Organization-wide", "code": "A3"})
+    made = client.post("/lms/course-categories", json={"name": " Safety ", "description": "Old"})
     assert made.status_code == 201 and made.json()["name"] == "Safety"
     url = f"/lms/course-categories/{made.json()['id']}"
-    changed = client.patch(url, json={"code": None, "description": "Stay safe", "status": "Inactive"}).json()
-    assert (changed["code"], changed["description"], changed["status"]) == (None, "Stay safe", "Inactive")
+    changed = client.patch(url, json={"description": None, "status": "Inactive"}).json()
+    assert (changed["description"], changed["status"]) == (None, "Inactive")
     assert {a.action for a in db.query(lm.LmsAuditLog)} == {"course_category_created", "course_category_updated"}
+
+
+def test_renaming_a_category_renames_it_on_its_courses(api, world, db):
+    client = api(world.admin_id)
+    technical = client.get("/lms/course-categories").json()[0]["id"]
+    renamed = client.patch(f"/lms/course-categories/{technical}", json={"name": "Engineering"}).json()
+    assert (renamed["name"], renamed["courseCount"]) == ("Engineering", 4)
+    assert {c.category for c in db.query(m.Course)} == {"Engineering"}
 
 
 def test_a_category_name_is_used_once_in_any_case(api, world):
     client = api(world.admin_id)
-    client.post("/lms/course-categories", json={"name": "Safety", "type": "Organization-wide"})
-    assert client.post("/lms/course-categories", json={"name": "SAFETY", "type": "Role-based"}).status_code == 409
-    other = client.post("/lms/course-categories", json={"name": "Health", "type": "Organization-wide"}).json()["id"]
+    client.post("/lms/course-categories", json={"name": "Safety"})
+    assert client.post("/lms/course-categories", json={"name": "SAFETY"}).status_code == 409
+    other = client.post("/lms/course-categories", json={"name": "Health"}).json()["id"]
     assert client.patch(f"/lms/course-categories/{other}", json={"name": "safety"}).status_code == 409
     assert client.patch("/lms/course-categories/999", json={"name": "x"}).status_code == 404
 

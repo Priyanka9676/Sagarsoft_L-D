@@ -11,7 +11,7 @@ from app.schemas.courses import CourseIn, CourseUpdate
 
 
 def new_course(name="Fire Safety", **extra) -> CourseIn:
-    return CourseIn(name=name, category="Organization-wide", **extra)
+    return CourseIn(name=name, category="Technical", **extra)
 
 
 def test_the_same_name_twice_is_refused(learner, world):

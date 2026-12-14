@@ -1,42 +1,28 @@
-"""Course categories (Admin Panel > Categories): the list of categories under the four category types."""
+"""Course categories (Admin Panel > Categories): the list a course's category is picked from."""
 from __future__ import annotations
-
-import re
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy.exc import IntegrityError
 
-from ..core.constants import CATEGORY_TYPES
 from ..models import CourseCategory
 from ..repositories import categories as repo
 from ..schemas.platform import CategoryIn, CategoryOut, CategoryUpdate
 from ..core.security import AuthContext
 from . import audit
 
-_CLEARABLE = {"code", "description"}
-
-
-def _code_key(code: str | None) -> tuple[str, int, str]:
-    """B2 sorts before B10: the letters, then the number compared as a number."""
-    m = re.match(r"^([A-Za-z]*)(\d*)$", code or "")
-    letters, digits = m.groups() if m else (code or "", "")
-    return (letters, int(digits) if digits else 0, code or "")
-
-
-def _order(c: CourseCategory):
-    return (CATEGORY_TYPES.index(c.type) if c.type in CATEGORY_TYPES else len(CATEGORY_TYPES), _code_key(c.code), c.name.lower())
+_CLEARABLE = {"description"}
 
 
 def _out(c: CourseCategory, counts: dict[str, int]) -> CategoryOut:
     return CategoryOut(
-        id=c.id, name=c.name, type=c.type, code=c.code, description=c.description, status=c.status,
-        course_count=counts.get(c.type, 0),
+        id=c.id, name=c.name, description=c.description, status=c.status,
+        course_count=counts.get(c.name, 0),
     )
 
 
 def list_all(ctx: AuthContext) -> list[CategoryOut]:
     counts = repo.course_counts(ctx.db)
-    return [_out(c, counts) for c in sorted(repo.all_categories(ctx.db), key=_order)]
+    return [_out(c, counts) for c in repo.all_categories(ctx.db)]
 
 
 def _conflict(name: str) -> HTTPException:
@@ -61,10 +47,10 @@ def create(ctx: AuthContext, request: Request | None, body: CategoryIn) -> Categ
     if repo.name_taken(ctx.db, body.name):
         raise _conflict(body.name)
     category = CourseCategory(
-        name=body.name, type=body.type, code=body.code or None, description=body.description or None, is_active=True,
+        name=body.name, description=body.description or None, is_active=True,
     )
     repo.add(ctx.db, category)
-    return _save(ctx, request, category, "course_category_created", {"name": body.name, "type": body.type})
+    return _save(ctx, request, category, "course_category_created", {"name": body.name})
 
 
 def update(ctx: AuthContext, request: Request | None, category_id: int, body: CategoryUpdate) -> CategoryOut:
@@ -83,6 +69,8 @@ def update(ctx: AuthContext, request: Request | None, category_id: int, body: Ca
     changed = {f: v for f, v in changes.items() if getattr(category, f) != v}
     if not changed:
         return _out(category, repo.course_counts(ctx.db))
+    if "name" in changed:
+        repo.rename_on_courses(ctx.db, category.name, changed["name"])
     for field, value in changed.items():
         setattr(category, field, value)
     return _save(ctx, request, category, "course_category_updated", {"name": category.name, "changed": sorted(changed)})

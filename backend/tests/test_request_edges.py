@@ -17,7 +17,7 @@ def client(admin_client, monkeypatch):
 
 
 def test_creating_and_editing_a_course_answers_with_the_course(client):
-    created = client.post("/lms/authoring/courses", json={"name": "Brand New Course", "category": "Role-based"})
+    created = client.post("/lms/authoring/courses", json={"name": "Brand New Course", "category": "Management"})
     assert created.status_code == 201, created.text
     assert created.json()["isTenantCreation"] is True
     edited = client.put(f"/lms/authoring/courses/{created.json()['id']}", json={"description": "Changed"})

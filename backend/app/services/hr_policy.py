@@ -26,7 +26,7 @@ from ..schemas.hr_policy import (
     VersionOut,
 )
 from ..core.security import AuthContext
-from . import file_storage, module_media
+from . import departments as department_list, file_storage, module_media
 
 ALLOWED_EXT = ("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx")
 PREVIEWABLE_EXT = ("pdf", "docx", "pptx")  # the types the web app can draw in the browser
@@ -247,24 +247,22 @@ def admin_list(
 
 
 def filters(ctx: AuthContext) -> PolicyFiltersOut:
-    """The locations and departments of the users, and which departments each location has. Spellings that
+    """The locations of the users, the departments, and which departments each location has people in. Spellings that
     differ only in case count as one, as they do when a policy is matched to a user."""
+    departments = department_list.by_lower_name(ctx.db)
     locations: dict[str, str] = {}
-    departments: dict[str, str] = {}
     by_location: dict[str, set[str]] = {}
     for location, department in sorted(repo.user_places(ctx.db), key=lambda r: (r[0] or "", r[1] or "")):
-        if department:
-            departments.setdefault(department.lower(), department)
         if location:
             locations.setdefault(location.lower(), location)
             found = by_location.setdefault(location.lower(), set())
-            if department:
+            if department and department.lower() in departments:
                 found.add(department.lower())
     return PolicyFiltersOut(
         locations=[locations[key] for key in sorted(locations)],
-        departments=[departments[key] for key in sorted(departments)],
+        departments=list(departments.values()),
         departments_by_location={
-            locations[key]: [departments[d] for d in sorted(by_location[key])] for key in sorted(locations)
+            locations[key]: [departments[d] for d in departments if d in by_location[key]] for key in sorted(locations)
         },
     )
 
@@ -314,13 +312,14 @@ def create(
     )
     effective, expiry = _dates(effective_date, expiry_date)
 
+    department = department_list.checked(db, filter_value(department))
     repo.lock_policy_identity(db)
     _require_unused(ctx, number=number, name=name)
     written: list[Path] = []
     try:
         policy = HrPolicy(
             policy_number=number, policy_name=name, category=_clean(category),
-            department=filter_value(department), location=filter_value(location), description=_clean(description),
+            department=department, location=filter_value(location), description=_clean(description),
             is_mandatory=is_mandatory, created_by=ctx.user_id, modified_by=ctx.user_id,
         )
         repo.add(db, policy)
@@ -351,7 +350,8 @@ def update(ctx: AuthContext, policy_id: int, body: PolicyUpdateIn) -> PolicyDeta
     if policy.is_active and name.lower() != policy.policy_name.lower():
         _require_unused(ctx, number=None, name=name, exclude_id=policy.id)
     policy.policy_name, policy.category = name, _clean(body.category)
-    policy.department, policy.location = filter_value(body.department), filter_value(body.location)
+    policy.department = department_list.checked(ctx.db, filter_value(body.department), policy.department)
+    policy.location = filter_value(body.location)
     policy.description, policy.is_mandatory = _clean(body.description), body.is_mandatory
     _touch(ctx, policy)
     ctx.db.commit()

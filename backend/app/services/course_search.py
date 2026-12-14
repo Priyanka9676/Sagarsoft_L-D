@@ -5,8 +5,9 @@ import re
 
 from fastapi import HTTPException
 
-from ..core.constants import CATEGORY_TYPES, COURSE_LEVELS, DELIVERY_MODES
+from ..core.constants import COURSE_LEVELS, DELIVERY_MODES
 from ..repositories import course_search as repo
+from ..repositories import categories as category_repo
 from ..schemas.common import PageParams, paged
 from ..core.security import AuthContext
 from .courses import catalog_fields, cover_url
@@ -95,7 +96,7 @@ def search_options(ctx: AuthContext) -> dict:
     rows = repo.facet_rows(ctx.db)
     durations = [float(r[7]) for r in rows if r[7] is not None]
     return {
-        "categories": _fixed_then_others(list(CATEGORY_TYPES), (r[0] for r in rows)),
+        "categories": _fixed_then_others(category_repo.active_names(ctx.db), (r[0] for r in rows)),
         "levels": _fixed_then_others(list(COURSE_LEVELS), (r[1] for r in rows)),
         "delivery_modes": _fixed_then_others(list(DELIVERY_MODES), (r[2] for r in rows)),
         "languages": distinct_values(r[3] for r in rows),
