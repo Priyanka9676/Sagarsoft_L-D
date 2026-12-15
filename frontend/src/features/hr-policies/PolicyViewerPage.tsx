@@ -144,7 +144,7 @@ export default function PolicyViewerPage() {
               {missing && <span className="policy-error" role="alert">Please confirm you have read and understood the policy.</span>}
               {mustWatch && <span className="policy-help">Watch the video to the end to acknowledge.</span>}
               <Checkbox checked={agreed} disabled={mustWatch} onChange={(e) => { setAgreed(e.target.checked); setMissing(false) }}>
-                I Have Read and Understood This General Policy Document.
+                I Have Read and Understood {data.policyName}.
               </Checkbox>
               <Button type="primary" icon={<Check size={14} />} loading={busy} disabled={mustWatch} onClick={acknowledge}>Acknowledge</Button>
             </div>

@@ -97,10 +97,6 @@ const options = (all: string, values: string[], current?: string) => [
   ...[...new Set([...values, ...(current ? [current] : [])])].map((v) => ({ value: v, label: v })),
 ]
 
-// All departments while the policy is for every location.
-const departmentsAt = (filters?: PolicyFilters, place?: string) =>
-  place ? filters?.departmentsByLocation[place] ?? [] : filters?.departments ?? []
-
 // The fields one by one, in the Course Content popup's style: "(Optional)" after an optional label, a hint behind the
 // label's info icon instead of a line under the field. The create popup groups them in sections; the edit page's cards
 // use DetailFields and FileFields.
@@ -118,27 +114,18 @@ export const CategoryField = () => (
 )
 
 export function LocationField({ filters, location }: { filters?: PolicyFilters; location?: string }) {
-  const form = Form.useFormInstance<DetailValues>()
-  // A department that isn't at the newly chosen location goes back to "All Departments".
-  const onLocation = (place: string) => {
-    const current = form.getFieldValue('department')
-    if (current && !departmentsAt(filters, place).includes(current)) form.setFieldValue('department', '')
-  }
   return (
     <Form.Item name="location" label={<FieldLabel label="Location" hint={'Leave as "All Locations" unless this policy only applies to one office.'} />}>
-      <Select aria-label="Location" onChange={onLocation} options={options('All Locations', filters?.locations ?? [], location)} />
+      <Select aria-label="Location" options={options('All Locations', filters?.locations ?? [], location)} />
     </Form.Item>
   )
 }
 
-/** Offers the departments of the chosen location. `location` and `department` are the saved values. */
-export function DepartmentField({ filters, location, department }: { filters?: PolicyFilters; location?: string; department?: string }) {
-  const chosen = Form.useWatch('location', Form.useFormInstance<DetailValues>())
-  // The saved department stays on offer for the saved location, even if nobody there has it any more.
-  const saved = (chosen ?? '') === (location ?? '') ? department : undefined
+/** `department` is the saved value. */
+export function DepartmentField({ filters, department }: { filters?: PolicyFilters; department?: string }) {
   return (
     <Form.Item name="department" label={<FieldLabel label="Department" hint={'Leave as "All Departments" unless this policy only applies to one department.'} />}>
-      <Select aria-label="Department" options={options('All Departments', departmentsAt(filters, chosen), saved)} />
+      <Select aria-label="Department" options={options('All Departments', filters?.departments ?? [], department)} />
     </Form.Item>
   )
 }
@@ -163,7 +150,7 @@ export function DetailFields({ number, filters, department, location }: { number
       <div className="row g-3">
         <div className="col-md-4"><CategoryField /></div>
         <div className="col-md-4"><LocationField filters={filters} location={location} /></div>
-        <div className="col-md-4"><DepartmentField filters={filters} location={location} department={department} /></div>
+        <div className="col-md-4"><DepartmentField filters={filters} department={department} /></div>
       </div>
       <DescriptionField />
     </>

@@ -35,7 +35,7 @@ export function EmployeeTable({ rows, anyFilter, linkTo }: {
         {
           title: 'Status', className: 'col-center', width: 110, dataIndex: 'isActive',
           render: (active: boolean) => (
-            <span className={`tenant-status is-${active ? 'green' : 'slate'}`}><span className="dot" />{active ? 'Active' : 'Former'}</span>
+            <span className={`tenant-status is-${active ? 'green' : 'slate'}`}><span className="dot" />{active ? 'Active' : 'Inactive'}</span>
           ),
         },
         { title: 'Trainings', className: 'col-center', width: 96, dataIndex: 'trainings', render: (v: number) => <ReportCount value={v} /> },

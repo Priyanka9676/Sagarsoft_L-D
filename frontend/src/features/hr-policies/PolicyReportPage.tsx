@@ -4,8 +4,8 @@ import { Input } from 'antd'
 import type { TableProps } from 'antd'
 import { ArrowLeft, Building2, Eye, History, Hourglass, ListChecks, Search, ShieldCheck } from 'lucide-react'
 import {
-  departmentReport, employeeStatusReport, pendingReport, policyOptions, versionHistoryReport, viewedReport,
-  type DepartmentRow, type EmployeeStatusRow, type PolicyEmployeeRow, type PolicyOption, type VersionHistoryRow,
+  departmentReport, employeeStatusReport, exportPolicyReport, pendingReport, policyOptions, versionHistoryReport, viewedReport,
+  type DepartmentRow, type EmployeeStatusRow, type PolicyEmployeeRow, type PolicyOption, type PolicyReportKey, type VersionHistoryRow,
 } from '../../api/hrPolicies'
 import type { Query } from '../../api/client'
 import type { Paged } from '../../api/types'
@@ -17,11 +17,13 @@ import { useUrlFilters } from '../../hooks/useUrlFilters'
 import NotFoundPage from '../errors/NotFoundPage'
 import { ContentLook } from '../learning-management/content/ContentLook'
 import { ContentTable } from '../learning-management/content/ContentTable'
-import { countCell, matches, Pager, ReportPage, SectionHead } from '../reports/reportUi'
+import { countCell, DownloadButton, matches, Pager, ReportPage, SectionHead } from '../reports/reportUi'
 import { dash, day, dayTime, ListHead, PolicyStatusBadge } from './policyParts'
 import { REPORT_BASE } from './reportRoutes'
 
 interface TableSpec<T> {
+  /** the report's name in the address, which the Excel export is asked for by */
+  report: PolicyReportKey
   title: string
   /** the header's icon, as the previous LMS's */
   icon: ReactNode
@@ -57,6 +59,8 @@ function ReportTable<T extends object>({ spec, query }: { spec: TableSpec<T>; qu
           value={term}
           onChange={(e) => setTerm(e.target.value)}
         />
+        {/* every row of the report for the policy shown, not just this page; hidden without report.export */}
+        {query !== null && <DownloadButton format="xlsx" download={() => exportPolicyReport(spec.report, query)} />}
       </ListHead>
       {error && !data ? <ErrorBlock error={error} onRetry={refetch} /> : (
         <ContentTable<T>
@@ -103,7 +107,7 @@ const employeeColumns: NonNullable<TableProps<PolicyEmployeeRow>['columns']> = [
 const employeeText = (r: PolicyEmployeeRow) => [r.employeeCode, r.name, r.location, r.department, r.email]
 
 const viewedSpec: TableSpec<PolicyEmployeeRow> = {
-  title: 'Viewed Employees', icon: <Eye size={16} />, placeholder: 'Search employees...', empty: 'No one has viewed this policy yet.', noun: 'employees',
+  report: 'viewed', title: 'Viewed Employees', icon: <Eye size={16} />, placeholder: 'Search employees...', empty: 'No one has viewed this policy yet.', noun: 'employees',
   rowKey: (r) => r.userId, text: employeeText, load: viewedReport,
   columns: [
     ...employeeColumns,
@@ -112,7 +116,7 @@ const viewedSpec: TableSpec<PolicyEmployeeRow> = {
   ],
 }
 const pendingSpec: TableSpec<PolicyEmployeeRow> = {
-  title: 'Pending Employees', icon: <Hourglass size={16} />, placeholder: 'Search employees...', empty: 'Everyone in scope has acknowledged this policy — nothing pending.', noun: 'employees',
+  report: 'pending', title: 'Pending Employees', icon: <Hourglass size={16} />, placeholder: 'Search employees...', empty: 'Everyone in scope has acknowledged this policy — nothing pending.', noun: 'employees',
   rowKey: (r) => r.userId, text: employeeText, load: pendingReport,
   columns: [
     ...employeeColumns,
@@ -121,7 +125,7 @@ const pendingSpec: TableSpec<PolicyEmployeeRow> = {
   ],
 }
 const departmentSpec: TableSpec<DepartmentRow> = {
-  title: 'Department-Wise Compliance', icon: <Building2 size={16} />, placeholder: 'Search departments...', empty: 'No department compliance data available for this policy yet.', noun: 'departments',
+  report: 'departments', title: 'Department-Wise Compliance', icon: <Building2 size={16} />, placeholder: 'Search departments...', empty: 'No department compliance data available for this policy yet.', noun: 'departments',
   rowKey: (r) => r.department, text: (r) => [r.department], load: departmentReport,
   columns: [
     { title: 'Department', dataIndex: 'department', render: text },
@@ -132,7 +136,7 @@ const departmentSpec: TableSpec<DepartmentRow> = {
   ],
 }
 const historySpec: TableSpec<VersionHistoryRow> = {
-  title: 'Policy Version History', icon: <History size={16} />, placeholder: 'Search versions...', empty: 'No versions match this selection yet.', noun: 'versions',
+  report: 'version-history', title: 'Policy Version History', icon: <History size={16} />, placeholder: 'Search versions...', empty: 'No versions match this selection yet.', noun: 'versions',
   rowKey: (r) => r.versionId, text: (r) => [r.policyName, r.versionNumber, r.status, r.uploadedBy], load: versionHistoryReport,
   columns: [
     { title: 'Policy Name', dataIndex: 'policyName', render: (v: string) => <TruncatedText twoLines>{v}</TruncatedText> },
@@ -144,7 +148,7 @@ const historySpec: TableSpec<VersionHistoryRow> = {
   ],
 }
 const statusSpec: TableSpec<EmployeeStatusRow> = {
-  title: 'Policy-Wise Employee Status', icon: <ListChecks size={16} />, placeholder: 'Search policies...', empty: 'No published policies yet — status will appear here once a policy is published.', noun: 'policies',
+  report: 'employee-status', title: 'Policy-Wise Employee Status', icon: <ListChecks size={16} />, placeholder: 'Search policies...', empty: 'No published policies yet — status will appear here once a policy is published.', noun: 'policies',
   rowKey: (r) => r.versionId, text: (r) => [r.policyName, r.versionNumber], load: employeeStatusReport,
   columns: [
     { title: 'Policy Name', dataIndex: 'policyName', render: (v: string) => <TruncatedText twoLines>{v}</TruncatedText> },

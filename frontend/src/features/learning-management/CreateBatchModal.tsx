@@ -44,11 +44,13 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
   const [base, setBase] = useState<{ key: string; n: number } | null>(null)
   const q = search.trim().toLowerCase() // the search is local: every employee of the scope is already loaded
 
-  // Location options come from the unfiltered call; departments are narrowed to the chosen location.
-  const locationOptions = useQuery((s) => getUserFilterOptions(undefined, s), 'user-filter-options', open)
-  const scoped = useQuery((s) => getUserFilterOptions({ location }, s), `user-filter-options-${location}`, open && location !== ALL)
-  const locations = locationOptions.data?.locations ?? []
-  const departments = (location === ALL ? locationOptions.data?.departments : scoped.loading ? [] : scoped.data?.departments) ?? []
+  const filterOptions = useQuery(getUserFilterOptions, 'user-filter-options', open)
+  const locations = filterOptions.data?.locations ?? []
+  const departments = filterOptions.data?.departments ?? []
+  // Category only narrows the courses offered; the batch itself is for one course.
+  const [category, setCategory] = useState(ALL)
+  const categories = [...new Set(asItems(courses.data).map((c) => c.category).filter(Boolean))].sort()
+  const offered = asItems(courses.data).filter((c) => category === ALL || c.category === category)
 
   // Every employee of the chosen course/location/department is loaded (all pages); the search box filters locally.
   const listQuery = {
@@ -78,12 +80,21 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
 
   // Anything that changes who "all eligible" means (or whose assigned flags are valid) drops the selection.
   const clearLearners = () => form.setFieldValue('learners', EMPTY_LEARNERS)
-  const changeLocation = (v: string) => { setLocation(v); setDepartment(ALL); clearLearners() }
+  const changeLocation = (v: string) => { setLocation(v); clearLearners() }
+  // A course of another category is no longer offered, so it cannot stay chosen.
+  const changeCategory = (v: string) => {
+    setCategory(v)
+    if (v !== ALL && asItems(courses.data).find((c) => c.id === courseId)?.category !== v) {
+      form.resetFields(['courseId'])
+      clearLearners()
+    }
+  }
   const changeDepartment = (v: string) => { setDepartment(v); clearLearners() }
   const changeAssignType = (v: 'all' | 'specific') => { setAssignType(v); setSearch(''); clearLearners() }
 
   const reset = () => {
     form.resetFields()
+    setCategory(ALL)
     setLocation(ALL)
     setDepartment(ALL)
     setSearch('')
@@ -143,6 +154,15 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
   return (
     <BrandModal open={open} title="Create Schedule" subtitle="Schedule a course for a group of learners" icon={<Layers size={20} />} width={680} footer={null} onCancel={cancel} destroyOnHidden={false}>
       <Form<Values> form={form} layout="vertical" requiredMark={false} initialValues={{ learners: EMPTY_LEARNERS }} className="d-flex flex-column gap-3">
+        <Form.Item label="Category" htmlFor="batch-category">
+          <Select
+            id="batch-category"
+            aria-label="Category"
+            value={category}
+            onChange={changeCategory}
+            options={[{ value: ALL, label: 'All' }, ...categories.map((c) => ({ value: c, label: c }))]}
+          />
+        </Form.Item>
         <Form.Item name="courseId" label={<FieldLabel label="Course" required />} rules={[{ required: true, message: 'Choose a course' }]}>
           <Select
             aria-label="Course"
@@ -152,7 +172,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
             suffixIcon={courses.loading ? <TenantRing size={16} /> : undefined}
             placeholder="Select a course"
             // a course closed for enrollment is listed but cannot be picked (the API refuses a batch for it)
-            options={asItems(courses.data).map((c) => (
+            options={offered.map((c) => (
               c.enrollmentOpen === false ? { value: c.id, label: `${c.name} (closed for enrollment)`, disabled: true } : { value: c.id, label: c.name }
             ))}
             onChange={clearLearners}
@@ -183,8 +203,8 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
                 aria-label="Location"
                 value={location}
                 onChange={changeLocation}
-                loading={locationOptions.loading}
-                suffixIcon={locationOptions.loading ? <TenantRing size={16} /> : undefined}
+                loading={filterOptions.loading}
+                suffixIcon={filterOptions.loading ? <TenantRing size={16} /> : undefined}
                 options={[{ value: ALL, label: 'All' }, ...locations.map((l) => ({ value: l, label: l }))]}
               />
             </Form.Item>
@@ -196,8 +216,10 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
                 aria-label="Department"
                 value={department}
                 onChange={changeDepartment}
-                loading={location !== ALL && scoped.loading}
-                suffixIcon={location !== ALL && scoped.loading ? <TenantRing size={16} /> : undefined}
+                showSearch
+                optionFilterProp="label"
+                loading={filterOptions.loading}
+                suffixIcon={filterOptions.loading ? <TenantRing size={16} /> : undefined}
                 options={[{ value: ALL, label: 'All' }, ...departments.map((d) => ({ value: d, label: d }))]}
               />
             </Form.Item>

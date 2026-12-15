@@ -129,7 +129,7 @@ describe('Course Catalog', () => {
 })
 
 describe('course form catalog details', () => {
-  it('sends the instructor, delivery mode, language, keywords, bands, grades and a closed enrollment on create', async () => {
+  it('sends the instructor, delivery mode, language, keywords and a closed enrollment on create', async () => {
     let body: Record<string, unknown> | undefined
     server.use(http.post(url('/lms/authoring/courses'), async ({ request }) => { body = (await request.clone().json()) as Record<string, unknown> }))
     const { restore } = await renderApp('/course-content', ALL_PRIVILEGES)
@@ -146,26 +146,24 @@ describe('course form catalog details', () => {
     await userEvent.type(dialog.getByRole('textbox', { name: /^Instructor Name/ }), '  Anu   Rao ')
     await userEvent.type(dialog.getByRole('combobox', { name: 'Language' }), 'Telugu')
     await userEvent.type(dialog.getByRole('combobox', { name: 'Keywords' }), 'fire,drill,FIRE,')
-    await userEvent.type(dialog.getByRole('combobox', { name: 'Bands' }), 'B1,')
-    await userEvent.type(dialog.getByRole('combobox', { name: 'Grades' }), 'G2,G3,')
     await userEvent.click(dialog.getByRole('checkbox', { name: /Open for Enrollment/ }))
 
     await userEvent.click(dialog.getByRole('button', { name: 'Create Course' }))
     await waitFor(() => expect(body).toBeTruthy())
     expect(body).toMatchObject({
       level: 'Foundation', deliveryMode: 'Blended', instructorName: 'Anu Rao', language: 'Telugu', keywords: ['fire', 'drill'],
-      bands: ['B1'], grades: ['G2', 'G3'], enrollmentOpen: false,
+      enrollmentOpen: false,
     })
     restore()
   })
 
-  it('refuses a band with characters the catalog cannot filter on', async () => {
+  it('refuses a keyword with characters the catalog cannot filter on', async () => {
     const { restore } = await renderApp('/course-content', ALL_PRIVILEGES)
     await userEvent.click(await screen.findByRole('button', { name: 'New Course' }))
     const dialog = within(await screen.findByRole('dialog'))
-    await userEvent.type(dialog.getByRole('combobox', { name: 'Bands' }), 'B1;B2{enter}')
+    await userEvent.type(dialog.getByRole('combobox', { name: 'Keywords' }), 'B1;B2{enter}')
     await userEvent.click(dialog.getByRole('button', { name: 'Create Course' }))
-    expect(await dialog.findByText(/a band may only use letters, numbers, spaces/)).toBeInTheDocument()
+    expect(await dialog.findByText(/a keyword may only use letters, numbers, spaces/)).toBeInTheDocument()
     restore()
   })
 })

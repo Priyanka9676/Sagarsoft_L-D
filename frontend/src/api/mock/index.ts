@@ -686,6 +686,7 @@ function assignedMap(courseId: number) {
   return m;
 }
 const isAll = (v?: string) => !v || v.toUpperCase() === "ALL";
+const DEPARTMENTS = ["IT", "Finance & Accounts", "Admin & Facilities", "System Administration", "Human Resources", "Talent Acquisition", "PMO", "Vendor Management", "RPO", "US Accounts"];
 
 type Handler = (
   c: Ctx,
@@ -738,12 +739,13 @@ const table: [RouteKey, string, Handler][] = [
   ["HRP_REPORT_PENDING", "GET", emptyPage],
   ["HRP_REPORT_DEPARTMENTS", "GET", emptyPage],
   ["HRP_REPORT_HISTORY", "GET", emptyPage],
+  ["HRP_REPORT_EXPORT", "GET", () => ({ blobText: "policy", filename: "policy-report.xlsx" })],
   ["HRP_MY_PENDING", "GET", () => []],
   ["HRP_DASHBOARD_POLICIES", "GET", () => []],
   [
     "HRP_ADMIN_FILTERS",
     "GET",
-    () => ({ locations: [], departments: [], departmentsByLocation: {} }),
+    () => ({ locations: [], departments: DEPARTMENTS }),
   ],
   [
     "HRP_DASHBOARD",
@@ -824,16 +826,14 @@ const table: [RouteKey, string, Handler][] = [
   [
     "USER_FILTER_OPTIONS",
     "GET",
-    (c) => {
+    () => {
       const active = users.filter((u) => u.isActive);
-      const inLoc = isAll(c.query.location)
-        ? active
-        : active.filter((u) => (u.location ?? "").toLowerCase() === c.query.location.toLowerCase());
       const uniq = (a: (string | null | undefined)[]) => [...new Set(a.filter((x): x is string => !!x))].sort();
-      return { locations: uniq(active.map((u) => u.location)), departments: uniq(inLoc.map((u) => u.department)) };
+      return { locations: uniq(active.map((u) => u.location)), departments: DEPARTMENTS };
     },
   ],
-  ["DEPARTMENTS", "GET", () => ["IT", "Finance & Accounts", "Admin & Facilities", "System Administration", "Human Resources", "Talent Acquisition", "PMO", "Vendor Management", "RPO", "US Accounts"]],
+  ["JOB_TITLES", "GET", () => [{ name: "Lead Engineer", org: "Tech", band: "Doer Lead", grade: "G2" }, { name: "Executive", org: "Support", band: "Doer", grade: "G2" }]],
+  ["DEPARTMENTS", "GET", () => DEPARTMENTS],
   [
     // before "USER" (/lms/users/{id}) so "reporting-to" is not read as a user id
     "USER_REPORTING_TO",
@@ -1252,10 +1252,7 @@ const table: [RouteKey, string, Handler][] = [
     "GET",
     () => ({
       locations: ["Pune", "Mumbai"],
-      departments: [
-        { department: "Engineering", location: "Pune" },
-        { department: "HR", location: "Mumbai" },
-      ],
+      departments: DEPARTMENTS,
       courses: courses.map((c, i) => ({
         id: c.id,
         name: c.name,
@@ -1535,8 +1532,6 @@ const table: [RouteKey, string, Handler][] = [
     levels: ["Foundation", "Intermediate", "Advanced"],
     deliveryModes: ["Self-paced", "Instructor-led", "Virtual instructor-led", "Blended"],
     languageOptions: ["English", "Hindi"],
-    bandOptions: ["B1", "B2", "B10"],
-    gradeOptions: ["G3", "G5", "G6"],
     keywordOptions: ["evacuation", "fire", "passwords", "phishing"],
   })],
   // ---- certificate templates (Admin Panel > Certificate): the tenant's own (two to start with; new ones are added here)

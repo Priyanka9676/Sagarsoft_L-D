@@ -1,12 +1,10 @@
 import { Suspense } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Tooltip } from 'antd'
-import { Building2 } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { P } from '../auth/privileges'
 import { useWorkspaceColorMode } from '../brand/colorMode'
 import { LoadingBlock } from '../components/ui/State'
-import { TruncatedText } from '../components/ui/TruncatedText'
 import { NotificationBell } from '../features/notifications/inbox/NotificationBell'
 import { ProfileMenu } from './ProfileMenu'
 import { Sidebar } from './Sidebar'
@@ -42,7 +40,6 @@ function Shell() {
   const title = isWelcome ? `Welcome, ${shownName}` : page.title
   const subtitle = page.subtitle
   const PageIcon = page.icon
-  const companyName = user?.tenant.name?.trim()
   const heading = (
     <>
       {PageIcon && (
@@ -95,12 +92,6 @@ function Shell() {
             {heading}
           </div>
           <div className="d-flex align-items-center gap-2 gap-md-3 flex-shrink-0">
-            {companyName && (
-              <div className="lms-topbar-company d-none d-sm-flex">
-                <Building2 size={15} aria-hidden="true" />
-                <TruncatedText>{companyName}</TruncatedText>
-              </div>
-            )}
             {actions}
           </div>
         </header>

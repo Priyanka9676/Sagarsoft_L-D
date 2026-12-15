@@ -36,6 +36,18 @@ describe('dashboard looks like the source LMS welcome page', () => {
 })
 
 describe('an employee\'s home page', () => {
+  it('shows the graphs, at zero, to an employee who has no courses yet', async () => {
+    server.use(
+      http.get(url(ROUTES.AUTH_ME), () => HttpResponse.json({ ...me(), role: 'employee', privileges: LEARNER_PRIVILEGES })),
+      http.get(url('/lms/my/learning'), () => HttpResponse.json({ items: [], stats: { enrolled: 0, inProgress: 0, completed: 0, expired: 0, hoursCompleted: 0 } })),
+    )
+    const { restore } = await renderApp('/', LEARNER_PRIVILEGES)
+    for (const graph of ['Course Status', 'Courses by Category', 'Course Calendar', 'My Courses', /^Learning Activity/]) expect(await screen.findByRole('heading', { name: graph })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: /^My Overview/ })).toBeInTheDocument()
+    expect(screen.getAllByText('No courses in this period.')).toHaveLength(2)
+    restore()
+  })
+
   it('has the top bar instead of the sidebar, and welcomes them with the next course, graphs and what needs attention', async () => {
     server.use(http.get(url(ROUTES.AUTH_ME), () => HttpResponse.json({ ...me(), role: 'employee', privileges: LEARNER_PRIVILEGES })))
     const { restore } = await renderApp('/', LEARNER_PRIVILEGES)

@@ -61,6 +61,7 @@ export function CategoryColumns({ items }: { items: MyLearningItem[] }) {
   return (
     <section className="eh-chart">
       <h2>Courses by Category</h2>
+      {categories.length === 0 && <p className="eh-none">No courses in this period.</p>}
       <ul className="eh-columns">
         {categories.map((c) => {
           const parts = STATES.map((s) => ({ ...s, count: c.list.filter((i) => stateOf(i) === s.key).length })).filter((s) => s.count > 0)

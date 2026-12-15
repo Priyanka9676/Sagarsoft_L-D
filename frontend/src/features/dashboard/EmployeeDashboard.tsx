@@ -120,20 +120,18 @@ export function EmployeeDashboard() {
         {slides.length ? <CourseSpotlight slides={slides} /> : browses && <Link to="/course-catalog" className="eh-next-start">Browse Courses</Link>}
       </section>
 
-      {items.length > 0 && (
-        <div className="eh-period">
-          <h2>My Overview <small>{range ? `${day(range.from.toISOString())} – ${day(range.to.toISOString())}` : 'All time'}</small></h2>
-          <div className="eh-period-pick">
-            {period === 'custom' && (
-              <DatePicker.RangePicker
-                value={custom} presets={datePresets()} format="D MMM YYYY" allowClear={false}
-                onChange={(v) => v?.[0] && v[1] && setCustom([v[0], v[1]])}
-              />
-            )}
-            <Segmented<Period> aria-label="Time period" options={PERIODS.map((p) => ({ label: p.label, value: p.value }))} value={period} onChange={setPeriod} />
-          </div>
+      <div className="eh-period">
+        <h2>My Overview <small>{range ? `${day(range.from.toISOString())} – ${day(range.to.toISOString())}` : 'All time'}</small></h2>
+        <div className="eh-period-pick">
+          {period === 'custom' && (
+            <DatePicker.RangePicker
+              value={custom} presets={datePresets()} format="D MMM YYYY" allowClear={false}
+              onChange={(v) => v?.[0] && v[1] && setCustom([v[0], v[1]])}
+            />
+          )}
+          <Segmented<Period> aria-label="Time period" options={PERIODS.map((p) => ({ label: p.label, value: p.value }))} value={period} onChange={setPeriod} />
         </div>
-      )}
+      </div>
 
       {stats && (
         <ul className="eh-numbers">
@@ -174,14 +172,12 @@ export function EmployeeDashboard() {
         </section>
       )}
 
-      {items.length > 0 && (
-        <div className="eh-board">
-          <StatusDonut items={shown} />
-          <LearningActivity items={items} range={range} />
-          <CategoryColumns items={shown} />
-          <EmployeeCalendar items={items} listed={shown} />
-        </div>
-      )}
+      <div className="eh-board">
+        <StatusDonut items={shown} />
+        <LearningActivity items={items} range={range} />
+        <CategoryColumns items={shown} />
+        <EmployeeCalendar items={items} listed={shown} />
+      </div>
 
       {explore.length > 0 && (
         <section>

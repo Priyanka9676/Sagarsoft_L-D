@@ -292,9 +292,12 @@ export interface AnnouncementInput {
 export interface CourseCatalogDetails {
   instructorName?: string | null;
   keywords?: string[];
-  /** the employee bands and grades the course is meant for */
+  /** the bands and grades the course is meant for (names, derived from audienceCells; read only) */
   bands?: string[];
   grades?: string[];
+  /** who the course is for: null = Tech and Support; the ticked chart boxes ("bandId:gradeId"), [] = everyone */
+  audienceOrg?: string | null;
+  audienceCells?: string[];
   /** one of AuthoringOptions.deliveryModes */
   deliveryMode?: string | null;
   language?: string | null;
@@ -363,6 +366,8 @@ export interface CourseSearchOptions {
   languages: string[];
   bands: string[];
   grades: string[];
+  audienceOrg?: string | null;
+  audienceCells?: string[];
   maxDurationHours: number | null;
 }
 export interface CourseDetail extends Course {
@@ -566,7 +571,7 @@ export interface CompletionSummary {
 }
 export interface CompletionFilterOptions {
   locations: string[];
-  departments: { department: string; location: string }[];
+  departments: string[];
   courses: { id: number; name: string; locations: string[] }[];
   batches: { batchId: string; name: string; courseId: number }[];
 }
@@ -907,8 +912,6 @@ export interface AuthoringOptions {
   deliveryModes?: string[];
   /** suggestions: what the organisation's courses already use (any other value may be typed) */
   languageOptions?: string[];
-  bandOptions?: string[];
-  gradeOptions?: string[];
   keywordOptions?: string[];
 }
 
@@ -934,8 +937,6 @@ export interface TenantCourseInput {
   /** catalog details; null clears the texts and [] a list */
   instructorName?: string | null;
   keywords?: string[];
-  bands?: string[];
-  grades?: string[];
   deliveryMode?: string | null;
   language?: string | null;
   enrollmentOpen?: boolean;

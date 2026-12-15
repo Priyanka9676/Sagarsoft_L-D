@@ -14,11 +14,11 @@ export const EMPTY_FILTERS: HistoryFilterValues = { q: '', location: '', departm
 
 export const NO_OPTIONS: EmployeeHistoryFilters = { locations: [], departments: [] }
 
-/** Former employees keep their history, so they can be listed on their own. */
+/** Inactive employees keep their history, so they can be listed on their own. */
 export const STATE_OPTIONS: { value: EmployeeState; label: string }[] = [
-  { value: 'all', label: 'All Employees' },
-  { value: 'active', label: 'Active Employees' },
-  { value: 'inactive', label: 'Former Employees' },
+  { value: 'all', label: 'All Status' },
+  { value: 'active', label: 'Active' },
+  { value: 'inactive', label: 'Inactive' },
 ]
 
 /** The period an employee's record is read over. */

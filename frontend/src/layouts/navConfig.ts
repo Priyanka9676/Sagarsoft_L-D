@@ -226,7 +226,7 @@ export const NAV: NavGroup[] = [
       {
         path: "/admin/course-categories",
         label: "Course Categories",
-        subtitle: "The categories courses are grouped under",
+        subtitle: "Categories, grades and bands for courses",
         privilege: P.categoryManage,
         icon: FolderTree,
       },

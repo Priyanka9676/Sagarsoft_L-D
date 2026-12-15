@@ -1,0 +1,42 @@
+import { useState } from 'react'
+import { Plus } from 'lucide-react'
+import { ListCard } from '../../../../components/ui/ListCard'
+import { ErrorBlock, LoadingBlock } from '../../../../components/ui/State'
+import { PillToolbar } from '../../../../components/ui/Toolbar'
+import { CategoryModal } from './CategoryModal'
+import { CategoryTable } from './CategoryTable'
+import { useCourseCategories } from '../hooks/useCourseCategories'
+import type { CategoryEditing } from '../types'
+
+/** The Categories tab: data from the hook, the table, the dialog. */
+export function CategoryList() {
+  const categories = useCourseCategories()
+  const [editing, setEditing] = useState<CategoryEditing>(null)
+
+  if (categories.loading && !categories.data) return <LoadingBlock />
+  if (categories.error && !categories.data) return <ErrorBlock error={categories.error} onRetry={categories.refetch} />
+
+  return (
+    <ListCard>
+      <PillToolbar
+        query={categories.query}
+        onQueryChange={categories.setQuery}
+        searchPlaceholder="Search categories"
+        newLabel="New Category"
+        newIcon={<Plus size={15} />}
+        onNew={() => setEditing('new')}
+      />
+      <CategoryTable rows={categories.visible} loading={categories.loading} onEdit={setEditing} />
+      {editing && (
+        <CategoryModal
+          category={editing === 'new' ? null : editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null)
+            categories.refetch()
+          }}
+        />
+      )}
+    </ListCard>
+  )
+}

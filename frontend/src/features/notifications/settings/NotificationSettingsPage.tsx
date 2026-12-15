@@ -3,6 +3,7 @@ import { Button, Input, Switch, Tooltip } from 'antd'
 import { ArrowLeft, Bell, ChevronLeft, ChevronRight, Mail, Search, SearchX } from 'lucide-react'
 import { getNotificationConfig, updateNotificationType } from '../../../api/notifications'
 import type { NotificationType, RecipientGroup } from '../../../api/types'
+import { CALENDAR_ENABLED } from '../../flags'
 import { confirmDialog } from '../../../components/ui/confirmOptions'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '../../../components/ui/State'
 import { useNotify } from '../../../hooks/useNotify'
@@ -41,7 +42,8 @@ export default function NotificationSettingsPage() {
   if (error && !data) return <ErrorBlock error={error} onRetry={refetch} />
   if (!data?.types.length) return <EmptyBlock text="No notification types are configured." />
 
-  const types = data.types.map((t) => saved[t.eventType] ?? t)
+  // The calendar's messages are hidden with the Calendar screen (features/flags).
+  const types = data.types.filter((t) => CALENDAR_ENABLED || !t.eventType.startsWith('calendar_event_')).map((t) => saved[t.eventType] ?? t)
   const grouped = TRIGGER_GROUPS.map((g) => ({ ...g, list: types.filter((t) => t.trigger === g.trigger) })).filter((g) => g.list.length)
   const ordered = grouped.flatMap((g) => g.list)
   const selected = editing ? types.find((t) => t.eventType === editing) ?? null : null

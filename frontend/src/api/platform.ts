@@ -5,6 +5,8 @@ import type { BrandLoginPage, Paged } from './types'
 export const platformPaths = {
   COURSE_CATEGORIES: '/lms/course-categories',
   COURSE_CATEGORY: '/lms/course-categories/{id}',
+  COURSE_MASTERS: '/lms/course-masters/{kind}',
+  COURSE_MASTER: '/lms/course-masters/{kind}/{id}',
   AUDIT_LOG: '/lms/audit-log',
   AUDIT_LOG_EXPORT: '/lms/audit-log/export',
   LOGIN_BRAND: '/lms/brand',
@@ -26,6 +28,15 @@ export const listCategories = (signal?: AbortSignal) => get<CourseCategory[]>(pl
 export const createCategory = (body: CategoryInput) => post<CourseCategory>(platformPaths.COURSE_CATEGORIES, { body })
 export const updateCategory = (id: number, body: Partial<CategoryInput> & { status?: CourseCategory['status'] }) =>
   patch<CourseCategory>(buildPath(platformPaths.COURSE_CATEGORY, { id }), { body })
+
+// ---- grades and bands (the lists a course picks from) ----
+export type MasterKind = 'grades' | 'bands'
+export interface CourseMaster { id: number; name: string; status: 'Active' | 'Inactive' }
+
+export const listMasters = (kind: MasterKind, signal?: AbortSignal) => get<CourseMaster[]>(buildPath(platformPaths.COURSE_MASTERS, { kind }), { signal })
+export const createMaster = (kind: MasterKind, body: { name: string }) => post<CourseMaster>(buildPath(platformPaths.COURSE_MASTERS, { kind }), { body })
+export const updateMaster = (kind: MasterKind, id: number, body: { name?: string; status?: CourseMaster['status'] }) =>
+  patch<CourseMaster>(buildPath(platformPaths.COURSE_MASTER, { kind, id }), { body })
 
 // ---- audit log ----
 export interface AuditEntry {

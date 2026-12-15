@@ -25,6 +25,7 @@ export const hrPolicyPaths = {
   HRP_REPORT_PENDING: '/lms/hr-policies/reports/pending',
   HRP_REPORT_DEPARTMENTS: '/lms/hr-policies/reports/department-compliance',
   HRP_REPORT_HISTORY: '/lms/hr-policies/reports/version-history',
+  HRP_REPORT_EXPORT: '/lms/hr-policies/reports/{report}/export',
 } as const
 
 export type PolicyStatus = 'draft' | 'pending_review' | 'approved' | 'published' | 'archived'
@@ -51,9 +52,7 @@ export interface AdminPolicy {
 }
 export interface PolicyFilters {
   locations: string[]
-  /** every department, offered while the policy is for all locations */
   departments: string[]
-  departmentsByLocation: Record<string, string[]>
 }
 export interface PolicyHistory { action: string; actorName: string | null; at: string; comment: string | null }
 export interface PolicyVersion {
@@ -229,3 +228,12 @@ export const viewedReport = (query: Query, signal?: AbortSignal) => get<Paged<Po
 export const pendingReport = (query: Query, signal?: AbortSignal) => get<Paged<PolicyEmployeeRow>>(P.HRP_REPORT_PENDING, { query, signal })
 export const departmentReport = (query: Query, signal?: AbortSignal) => get<Paged<DepartmentRow>>(P.HRP_REPORT_DEPARTMENTS, { query, signal })
 export const versionHistoryReport = (query: Query, signal?: AbortSignal) => get<Paged<VersionHistoryRow>>(P.HRP_REPORT_HISTORY, { query, signal })
+
+/** The five dashboard reports, as the address names them. */
+export type PolicyReportKey = 'employee-status' | 'viewed' | 'pending' | 'departments' | 'version-history'
+
+/** A report as an Excel file: every row, for the policy / version the screen shows (page and size are dropped). */
+export function exportPolicyReport(report: PolicyReportKey, query: Query) {
+  const { page: _p, pageSize: _s, ...rest } = query
+  return downloadFile(buildPath(P.HRP_REPORT_EXPORT, { report }), { ...rest, format: 'xlsx' }, `${report}.xlsx`)
+}

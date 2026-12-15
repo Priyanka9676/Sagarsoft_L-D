@@ -1,42 +1,22 @@
 import { useState } from 'react'
-import { Plus } from 'lucide-react'
-import { ListCard } from '../../../components/ui/ListCard'
-import { ErrorBlock, LoadingBlock } from '../../../components/ui/State'
-import { PillToolbar } from '../../../components/ui/Toolbar'
-import { CategoryModal } from './components/CategoryModal'
-import { CategoryTable } from './components/CategoryTable'
-import { useCourseCategories } from './hooks/useCourseCategories'
-import type { CategoryEditing } from './types'
+import { Tabs } from '../../../components/ui/Tabs'
+import { CategoryList } from './components/CategoryList'
+import { MasterList } from './components/MasterList'
 
-/** Admin Panel > Course Categories. Puts the pieces together: data from the hook, the table, the dialog. */
+const TABS = [
+  { key: 'categories', label: 'Categories' },
+  { key: 'grades', label: 'Grades' },
+  { key: 'bands', label: 'Bands' },
+] as const
+type TabKey = (typeof TABS)[number]['key']
+
+/** Admin Panel > Course Categories: the lists courses are tagged from. */
 export default function CourseCategoriesPage() {
-  const categories = useCourseCategories()
-  const [editing, setEditing] = useState<CategoryEditing>(null)
-
-  if (categories.loading && !categories.data) return <LoadingBlock />
-  if (categories.error && !categories.data) return <ErrorBlock error={categories.error} onRetry={categories.refetch} />
-
+  const [tab, setTab] = useState<TabKey>('categories')
   return (
-    <ListCard>
-      <PillToolbar
-        query={categories.query}
-        onQueryChange={categories.setQuery}
-        searchPlaceholder="Search categories"
-        newLabel="New Category"
-        newIcon={<Plus size={15} />}
-        onNew={() => setEditing('new')}
-      />
-      <CategoryTable rows={categories.visible} loading={categories.loading} onEdit={setEditing} />
-      {editing && (
-        <CategoryModal
-          category={editing === 'new' ? null : editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null)
-            categories.refetch()
-          }}
-        />
-      )}
-    </ListCard>
+    <>
+      <Tabs tabs={[...TABS]} active={tab} onChange={(key) => setTab(key as TabKey)} />
+      {tab === 'categories' ? <CategoryList /> : <MasterList key={tab} kind={tab} />}
+    </>
   )
 }

@@ -55,27 +55,6 @@
   font-size: 12.5px;
   line-height: 1.35;
 }
-/* Company: the organisation's name, then a hairline before the profile pill. */
-.lms-topbar-company {
-  align-items: center;
-  gap: 8px;
-  max-width: 260px;
-  height: 28px;
-  padding-right: 16px;
-  border-right: 1px solid var(--shell-line-150);
-  color: var(--shell-text-700);
-  font-size: 13px;
-  font-weight: 600;
-}
-.lms-topbar-company svg {
-  flex-shrink: 0;
-}
-.lms-topbar-company span {
-  min-width: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 /* Bell: a see-through rounded square; the unread dot sits on its corner. */
 .lms-icon-btn {
   width: 36px;

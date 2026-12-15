@@ -10,6 +10,7 @@ export const adminPaths = {
   USER_FILTER_OPTIONS: '/lms/users/filter-options',
   USER_REPORTING_TO: '/lms/users/reporting-to',
   DEPARTMENTS: '/lms/departments',
+  JOB_TITLES: '/lms/job-titles',
   USERS_EXPORT: '/lms/users/export',
   USERS_IMPORT: '/lms/users/import',
   USER: '/lms/users/{id}',
@@ -52,11 +53,12 @@ export async function listAllUsers(query: Query, signal?: AbortSignal): Promise<
   return { ...first, items, page: 1, pageSize: items.length }
 }
 
-export const getUserFilterOptions = (query?: { location?: string }, signal?: AbortSignal) =>
-  get<UserFilterOptions>(adminPaths.USER_FILTER_OPTIONS, { query, signal })
+export const getUserFilterOptions = (signal?: AbortSignal) => get<UserFilterOptions>(adminPaths.USER_FILTER_OPTIONS, { signal })
 /** The active admins, HR and managers of the tenant, by name: the choices of the "Reporting to" dropdown. Not cached, so a
  * manager added a moment ago is offered. */
 export const listDepartments = (signal?: AbortSignal) => get<string[]>(adminPaths.DEPARTMENTS, { signal })
+export interface JobTitle { name: string; org: string; band: string; grade: string }
+export const listJobTitles = (signal?: AbortSignal) => get<JobTitle[]>(adminPaths.JOB_TITLES, { signal })
 export const listReportingTo = (signal?: AbortSignal) => get<ReportingToOption[]>(adminPaths.USER_REPORTING_TO, { signal })
 export const createUser = (body: UserInput) => post<CreatedUser>(adminPaths.USERS, { body })
 export const updateUser = (id: number, body: Partial<UserInput> & { isActive?: boolean }) =>

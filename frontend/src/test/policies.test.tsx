@@ -32,8 +32,8 @@ const POLICY: Record<RoleCode, string[]> = {
   employee: [ACK_P],
 }
 /** Signs the test user in as `role` and returns the privileges to render the app with. */
-const signedInAs = (role: RoleCode, enabled = true) => {
-  const privileges = [...LEARNER_PRIVILEGES, ...(enabled ? POLICY[role] : [])]
+const signedInAs = (role: RoleCode, enabled = true, extra: string[] = []) => {
+  const privileges = [...LEARNER_PRIVILEGES, ...(enabled ? POLICY[role] : []), ...extra]
   server.use(http.get(url(ROUTES.AUTH_ME), () => HttpResponse.json({ ...me(), role, privileges })))
   return privileges
 }
@@ -109,6 +109,25 @@ describe('General Policy Documents screens', () => {
   it.each(['employee-status', 'viewed', 'pending', 'departments', 'version-history'])('the %s report opens', async (report) => {
     const { restore } = await renderApp(`/reports/hr-policy/${report}`, signedInAs('hr'))
     expect(await screen.findByRole('link', { name: /Back to Policy Dashboard/ }, T)).toBeInTheDocument()
+    restore()
+  })
+
+  // the two reports that need no policy chosen first; the other three show it once the first published policy is picked
+  it.each(['employee-status', 'version-history'])('the %s report exports Excel, for everyone it lists', async (report) => {
+    const { calls, restore } = await renderApp(`/reports/hr-policy/${report}?page=2&pageSize=10`, signedInAs('hr', true, ['report.export']))
+    fireEvent.click(await screen.findByRole('button', { name: /Export Excel/ }, T))
+    await waitFor(() => expect(calls.some((c) => c.path === ROUTES.HRP_REPORT_EXPORT.replace('{report}', report))).toBe(true), T)
+    const sent = new URLSearchParams(calls.find((c) => c.path === ROUTES.HRP_REPORT_EXPORT.replace('{report}', report))!.query)
+    expect(sent.get('format')).toBe('xlsx')
+    expect(sent.has('page')).toBe(false) // the whole report, not the page on screen
+    expect(sent.has('pageSize')).toBe(false)
+    restore()
+  })
+
+  it('has no Export Excel button without report.export', async () => {
+    const { restore } = await renderApp('/reports/hr-policy/employee-status', signedInAs('manager'))
+    expect(await screen.findByRole('link', { name: /Back to Policy Dashboard/ }, T)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Export Excel/ })).not.toBeInTheDocument()
     restore()
   })
 })

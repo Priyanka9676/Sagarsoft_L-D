@@ -144,9 +144,7 @@ export function Sidebar() {
               <span className="lms-sidebar-names">
                 <span className="lms-sidebar-name font-display">
                   {identity?.name ?? "Sagarsoft"} <LndTag name={identity?.name ?? "Sagarsoft"} />
-                </span>
-                <span className="lms-sidebar-tagline">{identity?.headline ?? "Learning & Development"}</span>
-              </span>
+                </span>              </span>
             </>
           )}
         </Link>

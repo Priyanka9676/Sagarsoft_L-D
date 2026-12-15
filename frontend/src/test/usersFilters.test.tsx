@@ -20,7 +20,7 @@ describe('Users tab: Location and Department filters', () => {
     restore()
   }, 30000)
 
-  it('choosing a location asks the users list for that location and narrows the departments', async () => {
+  it('choosing a location asks the users list for that location', async () => {
     const { calls, restore } = await renderApp('/admin', ALL_PRIVILEGES)
     await screen.findByRole('columnheader', { name: 'Location' }, T)
     await userEvent.click(screen.getByLabelText('Filter by Location'))
@@ -28,10 +28,6 @@ describe('Users tab: Location and Department filters', () => {
     await waitFor(() => {
       const list = calls.filter((c) => c.path === '/lms/users' && new URLSearchParams(c.query).get('location') === 'Pune')
       expect(list.length).toBeGreaterThan(0)
-    }, T)
-    await waitFor(() => {
-      const options = calls.filter((c) => c.path === '/lms/users/filter-options' && new URLSearchParams(c.query).get('location') === 'Pune')
-      expect(options.length).toBeGreaterThan(0)
     }, T)
     restore()
   }, 30000)

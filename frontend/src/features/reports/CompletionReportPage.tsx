@@ -56,8 +56,7 @@ export default function CompletionReportPage() {
   const [preview, setPreview] = useState<Preview | null>(null)
   const [detailsId, setDetailsId] = useState<number | null>(null)
 
-  // Location -> Department and Course, Course -> Batch (as the source report); a choice that is no longer offered is cleared.
-  const departmentsFor = (location: string) => [...new Set(options.departments.filter((d) => !location || same(d.location, location)).map((d) => d.department))].sort()
+  // Location -> Course, Course -> Batch (as the source report); a choice that is no longer offered is cleared.
   const coursesFor = (location: string) => {
     if (!location) return options.courses
     const inLocation = options.courses.filter((c) => c.locations.some((l) => same(l, location)))
@@ -65,13 +64,12 @@ export default function CompletionReportPage() {
   }
   const batchesFor = (courseId: string) => options.batches.filter((b) => !courseId || String(b.courseId) === courseId)
 
-  const departments = departmentsFor(draft.location)
+  const departments = options.departments
   const courses = coursesFor(draft.location)
   const batches = batchesFor(draft.courseId)
 
   const onLocation = (location: string) => {
     const next = { ...draft, location }
-    if (next.department && !departmentsFor(location).includes(next.department)) next.department = ''
     if (next.courseId && !coursesFor(location).some((c) => String(c.id) === next.courseId)) next.courseId = ''
     if (next.batchId && !batchesFor(next.courseId).some((b) => b.batchId === next.batchId)) next.batchId = ''
     setDraft(next)

@@ -33,7 +33,7 @@ function setup(o: Opts = {}) {
       filterQueries.push(q)
       return HttpResponse.json({
         locations: ['Hyderabad', 'Pune'],
-        departments: q.location === 'Pune' ? ['Finance'] : ['Finance', 'HR'],
+        departments: ['Finance', 'HR'],
       })
     }),
     http.get(url('/lms/users'), ({ request }) => {
@@ -80,7 +80,7 @@ const learnerRows = () => optionRows().map((el) => el.textContent ?? '').filter(
 const optionRows = () => [...document.querySelectorAll<HTMLElement>('.ant-select-dropdown:not(.ant-select-dropdown-hidden) .ant-select-item-option')]
 
 describe('create batch: location -> department -> users', () => {
-  it('defaults Location and Department to All and cascades departments from the chosen location', async () => {
+  it('defaults Location and Department to All and keeps the department when the location changes', async () => {
     const s = setup()
     const { restore } = await openModal(false)
     await waitFor(() => expect(s.filterQueries).toHaveLength(1))
@@ -90,11 +90,23 @@ describe('create batch: location -> department -> users', () => {
 
     await pick('Department', 'HR') // available while location is All
     await pick('Location', 'Pune')
-    await waitFor(() => expect(s.filterQueries.some((q) => q.location === 'Pune')).toBe(true))
-    // changing the location resets the department to All
-    expect(screen.getByRole('combobox', { name: 'Department' }).closest('.ant-select')).toHaveTextContent('All')
+    expect(screen.getByRole('combobox', { name: 'Department' }).closest('.ant-select')).toHaveTextContent('HR')
     restore()
   })
+
+  it('the Category filter narrows the courses and drops a course of another category', async () => {
+    setup()
+    const { restore } = await openModal(false)
+    await pick('Course', 'Workplace Safety')
+    await pick('Category', 'Compliance')
+    const course = () => screen.getByRole('combobox', { name: 'Course' })
+    expect(course().closest('.ant-select')).toHaveTextContent('Select a course')
+    await userEvent.click(course())
+    const names = () => optionRows().map((r) => r.textContent)
+    await waitFor(() => expect(names()).toContain('POSH Awareness'))
+    expect(names()).not.toContain('Workplace Safety')
+    restore()
+  }, 30000)
 
   it('does not list users until a course is chosen, then sends courseId and the filters', async () => {
     const s = setup()

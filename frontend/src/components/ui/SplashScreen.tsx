@@ -6,7 +6,7 @@ import './SplashScreen.css'
 
 /**
  * Full-screen app launch splash: the Sagarsoft logo on a white disc, a comet chasing its ring, waves leaving it and a spark circling it,
- * on the brand colour with a faint grid and slow dust; the name with L&D under it, "Learning & Development" and a status line in white. All of it is drawn by SplashScreen.css,
+ * on the brand colour with a faint grid and slow dust; the name with L&D under it and a status line in white. All of it is drawn by SplashScreen.css,
  * which carries the same rules as the splash in index.html (that one shows before this code has loaded): change both the same way.
  * A domain with its own logo shows that instead of the name, on a white plate so any logo reads.
  */
@@ -32,7 +32,6 @@ export function SplashScreen({ label = 'Preparing your workspace…' }: { label?
             <LndTag name={identity?.name ?? 'Sagarsoft'} className="splash-tag" />
           </span>
         )}
-        <span className="splash-dept">Learning &amp; Development</span>
         <p className="splash-label">{label}</p>
       </div>
       <p className="splash-foot">Powered by <strong>Sagarsoft</strong> © 2026</p>

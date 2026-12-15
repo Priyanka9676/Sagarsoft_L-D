@@ -2,7 +2,7 @@ import { useState } from 'react'
 // import { useNavigate } from 'react-router-dom' // only the Bulk upload button used it (commented out below)
 import { Alert, Button, ConfigProvider, Form, Input, Modal, Select } from 'antd'
 import { KeyRound, LucideProvider, PenLine, /* Upload, */ UserPlus } from 'lucide-react'
-import { createUser, getUserFilterOptions, listDepartments, listReportingTo, listRoles, listUsers, resetUserPassword, updateUser } from '../../api/admin'
+import { createUser, getUserFilterOptions, listDepartments, listJobTitles, listReportingTo, listRoles, listUsers, resetUserPassword, updateUser } from '../../api/admin'
 import type { LmsUser, RoleCode, UserInput } from '../../api/types'
 import { canManageRole } from '../../auth/accountRank'
 import { useAuth } from '../../auth/AuthContext'
@@ -54,6 +54,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
   // fetched each time the popup opens, so a manager added a moment ago is offered
   const reporting = useQuery(listReportingTo, 'reporting-to', open)
   const departmentList = useQuery(listDepartments, 'departments', open)
+  const titles = useQuery(listJobTitles, 'job-titles', open)
 
   // Either an employee code or an email is required (the backend enforces the same). Used on both fields so both
   // are highlighted together, and each revalidates the other through `dependencies`.
@@ -83,6 +84,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
           email: rest.email?.trim() || null,
           gender: rest.gender ?? null,
           department: rest.department ?? null,
+          designation: rest.designation ?? null,
           ...(employeeCode?.trim() ? { employeeCode: employeeCode.trim() } : {}),
         }
         await updateUser(user.id, changes as Partial<UserInput> & { isActive?: boolean })
@@ -109,6 +111,14 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
 
   // A department the user already has stays on offer even when it is not in the list, so saving keeps it.
   const departmentOptions = [...new Set([...(departmentList.data ?? []), ...(user?.department ? [user.department] : [])])].map((d) => ({ value: d, label: d }))
+
+  // The chart's job titles, by organisation. A designation the user already has stays on offer even when it is not one.
+  const titleGroup = (org: string) => ({
+    label: `${org} Org`,
+    options: (titles.data ?? []).filter((t) => t.org === org).map((t) => ({ value: t.name, label: `${t.name} (${t.band}, ${t.grade})` })),
+  })
+  const unlisted = user?.designation && !(titles.data ?? []).some((t) => t.name === user.designation) ? [{ value: user.designation, label: user.designation }] : []
+  const designationOptions = [titleGroup('Tech'), titleGroup('Support'), ...(unlisted.length ? [{ label: 'Current', options: unlisted }] : [])]
 
   const L = FieldLabel
   return (
@@ -211,7 +221,7 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
                 <div className="row g-3">
                   <div className="col-md-6"><Form.Item name="location" label={<L label="Location" optional />} rules={placeRules}><Input maxLength={PLACE_MAX} placeholder="Enter location" /></Form.Item></div>
                   <div className="col-md-6"><Form.Item name="department" label={<L label="Department" optional />}><Select aria-label="Department" allowClear showSearch placeholder="Select department" loading={departmentList.loading} options={departmentOptions} /></Form.Item></div>
-                  <div className="col-md-6"><Form.Item name="designation" label={<L label="Designation" optional />} rules={placeRules}><Input maxLength={PLACE_MAX} placeholder="Enter designation" /></Form.Item></div>
+                  <div className="col-md-6"><Form.Item name="designation" label={<L label="Designation" optional hint="The job title from the bands and grades chart." />}><Select aria-label="Designation" allowClear showSearch optionFilterProp="label" placeholder="Select designation" loading={titles.loading} options={designationOptions} /></Form.Item></div>
                   <div className="col-md-6">
                     <Form.Item name="gender" label={<L label="Gender" optional />}>
                       <Select aria-label="Gender" allowClear placeholder="Select gender" options={[{ value: 'male', label: 'Male' }, { value: 'female', label: 'Female' }, { value: 'other', label: 'Other' }]} />
@@ -254,11 +264,9 @@ export default function UsersTab() {
   const roles = useQuery(listRoles, 'roles')
   const me = useAuth().user
   const roleName = (code: RoleCode) => roles.data?.find((r) => r.code === code)?.name ?? code
-  // Locations come from the unfiltered call; the departments offered are narrowed to the chosen location.
-  const filterOptions = useQuery((s) => getUserFilterOptions(undefined, s), 'user-filter-options')
-  const scoped = useQuery((s) => getUserFilterOptions({ location: values.location }, s), `user-filter-options-${values.location}`, !!values.location)
+  const filterOptions = useQuery(getUserFilterOptions, 'user-filter-options')
   const locations = filterOptions.data?.locations ?? []
-  const departments = (values.location ? (scoped.loading ? [] : scoped.data?.departments) : filterOptions.data?.departments) ?? []
+  const departments = filterOptions.data?.departments ?? []
   const notify = useNotify()
   const [search, setSearch] = useSearchText(values.q, (q) => set({ q }))
 
@@ -335,7 +343,7 @@ export default function UsersTab() {
             style={{ width: 170 }}
             loading={filterOptions.loading}
             value={values.location || undefined}
-            onChange={(v) => set({ location: v ?? '', department: '' })}
+            onChange={(v) => set({ location: v ?? '' })}
             options={locations.map((l) => ({ value: l, label: l }))}
           />
           <Select
@@ -346,7 +354,7 @@ export default function UsersTab() {
             placeholder="Department"
             aria-label="Filter by Department"
             style={{ width: 170 }}
-            loading={values.location ? scoped.loading : filterOptions.loading}
+            loading={filterOptions.loading}
             value={values.department || undefined}
             onChange={(v) => set({ department: v ?? '' })}
             options={departments.map((d) => ({ value: d, label: d }))}

@@ -14,7 +14,7 @@ import { visibleGroups } from '../layouts/navConfig'
 vi.mock('../api/platform', async (original) => ({
   ...(await original<typeof platform>()),
   listAuditLog: vi.fn(), exportAuditLog: vi.fn(),
-  listCategories: vi.fn(), createCategory: vi.fn(), updateCategory: vi.fn(), getLoginBrand: vi.fn(), saveLoginBrand: vi.fn(), uploadBrandImage: vi.fn(),
+  listCategories: vi.fn(), createCategory: vi.fn(), updateCategory: vi.fn(), listMasters: vi.fn(), createMaster: vi.fn(), getLoginBrand: vi.fn(), saveLoginBrand: vi.fn(), uploadBrandImage: vi.fn(),
 }))
 const api = vi.mocked(platform)
 const show = (page: ReactElement) => render(<AntApp><MemoryRouter>{page}</MemoryRouter></AntApp>)
@@ -71,6 +71,22 @@ describe('Course Categories', { timeout: 20000 }, () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(api.updateCategory).toHaveBeenCalledWith(2, { name: 'Operations', description: null, status: 'Active' }))
     await waitFor(() => expect(api.listCategories).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('Grades and Bands', { timeout: 20000 }, () => {
+  it('adds a band from its own tab', async () => {
+    api.listCategories.mockResolvedValue([])
+    api.listMasters.mockResolvedValue([])
+    api.createMaster.mockResolvedValue({ id: 1, name: 'B1', status: 'Active' })
+    show(<CourseCategoriesPage />)
+    await userEvent.click(await screen.findByRole('tab', { name: 'Bands' }))
+    await userEvent.click(await screen.findByRole('button', { name: /New Band/ }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.type(within(dialog).getByLabelText('Name'), ' B1 ')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(api.createMaster).toHaveBeenCalledWith('bands', { name: 'B1' }))
+    await waitFor(() => expect(api.listMasters).toHaveBeenCalledTimes(2))
   })
 })
 

@@ -15,14 +15,14 @@ import { absoluteUrl } from '../../../config/env'
 import { useNotify } from '../../../hooks/useNotify'
 import {
   CERT_MONTHS_DEFAULT, CERT_MONTHS_MAX, CODE_MAX, COVER_MAX_MB, DESCRIPTION_MAX, INSTRUCTOR_MAX, KEYWORD_MAX, KEYWORDS_MAX,
-  LANGUAGE_MAX, OUTCOME_MAX, OUTCOMES_MAX, TAG_MAX, TAGS_MAX, TITLE_MAX,
+  LANGUAGE_MAX, OUTCOME_MAX, OUTCOMES_MAX, TITLE_MAX,
   normalizeCode, normalizeQuizCount, normalizeTags, validateCategory, validateCertMonths, validateCode, validateCoverFile,
   validateDuration, validateNameText, validateOutcomes, validatePassScore, validateQuizCount, validateTags, validateTitle,
 } from './courseValidation'
 import { isNotFound } from './useContentCourses'
 
 /** The course form's catalog choices (AuthoringOptions): fixed levels and delivery modes, and suggested tags. */
-export type CatalogOptions = Pick<AuthoringOptions, 'levels' | 'deliveryModes' | 'languageOptions' | 'bandOptions' | 'gradeOptions' | 'keywordOptions'>
+export type CatalogOptions = Pick<AuthoringOptions, 'levels' | 'deliveryModes' | 'languageOptions' | 'keywordOptions'>
 
 interface Values {
   name: string
@@ -45,8 +45,6 @@ interface Values {
   instructorName: string
   language: string
   keywords: string[]
-  bands: string[]
-  grades: string[]
   enrollmentOpen: boolean
 }
 
@@ -93,14 +91,12 @@ const initialOf = (course?: CourseDetail): Values => ({
   instructorName: course?.instructorName ?? '',
   language: course?.language ?? '',
   keywords: course?.keywords ?? [],
-  bands: course?.bands ?? [],
-  grades: course?.grades ?? [],
   enrollmentOpen: course?.enrollmentOpen ?? true,
 })
 
 const sameList = (a: readonly string[], b: readonly string[]) => JSON.stringify(normalizeTags(a)) === JSON.stringify(normalizeTags(b))
 const oneLine = (v: string) => v.trim().replace(/\s+/g, ' ')
-/** A tag field (keywords, bands, grades): type a value and press Enter or a comma; suggestions are what other courses use. */
+/** Keywords: type a value and press Enter or a comma; suggestions are what other courses use. */
 const tagOptions = (values?: string[]) => (values ?? []).map((v) => ({ value: v, label: v }))
 /** A course keeps a level / delivery mode it already has even when it is not one of today's choices. */
 const withCurrent = (list: string[] | undefined, current?: string | null) => {
@@ -303,8 +299,6 @@ export function CourseFormModal({
         if (oneLine(v.instructorName)) body.instructorName = oneLine(v.instructorName)
         if (oneLine(v.language)) body.language = oneLine(v.language)
         if (normalizeTags(v.keywords).length) body.keywords = normalizeTags(v.keywords)
-        if (normalizeTags(v.bands).length) body.bands = normalizeTags(v.bands)
-        if (normalizeTags(v.grades).length) body.grades = normalizeTags(v.grades)
         if (!v.enrollmentOpen) body.enrollmentOpen = false // open is the default
         const saved = await createCourse(body)
         notify.success('Course Created', body.name)
@@ -329,8 +323,6 @@ export function CourseFormModal({
         if (oneLine(v.instructorName) !== oneLine(initial.instructorName)) body.instructorName = oneLine(v.instructorName) || null
         if (oneLine(v.language) !== oneLine(initial.language)) body.language = oneLine(v.language) || null
         if (!sameList(v.keywords, initial.keywords)) body.keywords = normalizeTags(v.keywords)
-        if (!sameList(v.bands, initial.bands)) body.bands = normalizeTags(v.bands)
-        if (!sameList(v.grades, initial.grades)) body.grades = normalizeTags(v.grades)
         if (v.enrollmentOpen !== initial.enrollmentOpen) body.enrollmentOpen = v.enrollmentOpen
         if (Object.keys(body).length === 0) { onClose(); return }
         const saved = await updateCourse(course.id, body)
@@ -435,26 +427,6 @@ export function CourseFormModal({
             >
               <Select aria-label="Keywords" mode="tags" tokenSeparators={[',']} placeholder="e.g. fire, evacuation" options={tagOptions(catalogOptions.keywordOptions)} />
             </Form.Item>
-            <div className="row g-3">
-              <div className="col-md-6">
-                <Form.Item
-                  name="bands"
-                  label={<L label="Bands" optional hint="The employee bands the course is meant for." />}
-                  rules={[{ validator: (_, v: string[]) => reject(validateTags(v ?? [], 'band', TAG_MAX, TAGS_MAX)) }]}
-                >
-                  <Select aria-label="Bands" mode="tags" tokenSeparators={[',']} placeholder="e.g. B1, B2" options={tagOptions(catalogOptions.bandOptions)} />
-                </Form.Item>
-              </div>
-              <div className="col-md-6">
-                <Form.Item
-                  name="grades"
-                  label={<L label="Grades" optional hint="The employee grades the course is meant for." />}
-                  rules={[{ validator: (_, v: string[]) => reject(validateTags(v ?? [], 'grade', TAG_MAX, TAGS_MAX)) }]}
-                >
-                  <Select aria-label="Grades" mode="tags" tokenSeparators={[',']} placeholder="e.g. G3, G4" options={tagOptions(catalogOptions.gradeOptions)} />
-                </Form.Item>
-              </div>
-            </div>
             <div className="p-3" style={{ borderRadius: 12, border: '1px solid var(--shell-line-150)', background: 'var(--shell-tint-50)' }}>
               <Form.Item name="enrollmentOpen" valuePropName="checked" className="mb-0">
                 <Checkbox>

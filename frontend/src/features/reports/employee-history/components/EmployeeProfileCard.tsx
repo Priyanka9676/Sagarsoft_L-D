@@ -29,7 +29,7 @@ export function EmployeeProfileCard({ employee: e, actions }: { employee: Employ
           <div className="min-w-0">
             <h2 className="employee-record-name">
               <span className="text-truncate">{e.name}</span>
-              <span className={`tenant-status is-${e.isActive ? 'green' : 'slate'}`}><span className="dot" />{e.isActive ? 'Active' : 'Former Employee'}</span>
+              <span className={`tenant-status is-${e.isActive ? 'green' : 'slate'}`}><span className="dot" />{e.isActive ? 'Active' : 'Inactive'}</span>
             </h2>
             <div className="erd-facts">
               <Fact icon={<IdCard size={14} />} value={e.employeeCode || 'No employee code'} />
