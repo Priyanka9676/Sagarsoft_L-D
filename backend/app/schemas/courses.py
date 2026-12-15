@@ -121,6 +121,14 @@ def _clean_tags(items: list[str] | None, *, label: str, max_len: int, max_items:
     return cleaned
 
 
+def clean_master_name(value: str) -> str:
+    """A grade or band name of the master lists: the same rule as the ones a course lists."""
+    cleaned = _clean_tags([value], label="name", max_len=TAG_MAX, max_items=1)
+    if not cleaned:
+        raise ValueError("Must not be blank")
+    return cleaned[0]
+
+
 def _clean_quiz_count(value: str | None) -> str | None:
     if value is None or not value.strip():
         return None
@@ -128,6 +136,10 @@ def _clean_quiz_count(value: str | None) -> str | None:
     if not _QUIZ_COUNT_RE.match(value):
         raise ValueError('Quiz question count must be a whole number of 1 or more, or "all"')
     return value.lower()
+
+
+Org = Literal["Tech", "Support"]
+ChartCell = Annotated[str, StringConstraints(pattern=r"^\d{1,9}:\d{1,9}$")]  # "<band id>:<grade id>"
 
 
 class _CourseRules:
@@ -180,17 +192,6 @@ class _CourseRules:
     def _v_keywords(cls, v):
         return _clean_tags(v, label="keyword", max_len=KEYWORD_MAX, max_items=KEYWORDS_MAX)
 
-    @field_validator("bands", check_fields=False)
-    @classmethod
-    def _v_bands(cls, v):
-        return _clean_tags(v, label="band", max_len=TAG_MAX, max_items=TAGS_MAX)
-
-    @field_validator("grades", check_fields=False)
-    @classmethod
-    def _v_grades(cls, v):
-        return _clean_tags(v, label="grade", max_len=TAG_MAX, max_items=TAGS_MAX)
-
-
 class CourseIn(_CourseRules, CamelModel):
     name: str = Field(min_length=1, max_length=150)
     category: CategoryRef
@@ -214,8 +215,8 @@ class CourseIn(_CourseRules, CamelModel):
     # Course catalog details (see models.Course). Lists are checked by _CourseRules; the max_length is only a cap on raw input.
     instructor_name: str | None = None
     keywords: list[str] = Field(default_factory=list, max_length=100)
-    bands: list[str] = Field(default_factory=list, max_length=100)
-    grades: list[str] = Field(default_factory=list, max_length=100)
+    audience_org: Org | None = None  # None: both organisations
+    audience_cells: list[ChartCell] = Field(default_factory=list, max_length=200)  # empty: every band and grade
     delivery_mode: DeliveryMode | None = None
     language: str | None = None
     enrollment_open: bool = True
@@ -245,8 +246,8 @@ class CourseUpdate(_CourseRules, CamelModel):
     # null (or a blank text) clears instructor, delivery mode and language; [] clears a list
     instructor_name: str | None = None
     keywords: list[str] | None = Field(default=None, max_length=100)
-    bands: list[str] | None = Field(default=None, max_length=100)
-    grades: list[str] | None = Field(default=None, max_length=100)
+    audience_org: Org | None = None
+    audience_cells: list[ChartCell] | None = Field(default=None, max_length=200)
     delivery_mode: DeliveryMode | None = None
     language: str | None = None
     enrollment_open: bool | None = None

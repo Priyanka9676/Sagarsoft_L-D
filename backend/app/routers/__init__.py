@@ -9,8 +9,8 @@ from ..core.config import get_settings
 from ..notifications.routers import admin as notification_admin, inbox as notification_inbox
 from . import (  # noqa: E402
     administration, announcements, audit_log, auth, authoring, batch_approvals, batches, calendar, categories,
-    certificate_templates, content, courses, departments, employee_history, enrollments, health, hr_policy, learning,
-    reports, roles, settings, users,
+    certificate_templates, content, course_masters, courses, departments, employee_history, enrollments, health, hr_policy, learning,
+    job_titles, reports, roles, settings, users,
 )
 
 _settings = get_settings()
@@ -20,7 +20,7 @@ router = APIRouter(prefix="/lms")
 for _module in (
     health, auth, users, roles, settings, certificate_templates, courses, batches, batch_approvals,
     enrollments, learning, content, authoring, employee_history, reports, notification_inbox, notification_admin, announcements,
-    calendar, hr_policy, categories, departments, audit_log, administration,
+    calendar, hr_policy, categories, course_masters, departments, job_titles, audit_log, administration,
 ):
     router.include_router(_module.router)
 router.include_router(employee_history.self_router)  # /my/training-history: the employee's own record

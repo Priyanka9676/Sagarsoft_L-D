@@ -7,6 +7,7 @@ import re
 
 from fastapi import BackgroundTasks, HTTPException, Request, Response
 
+from ..core.constants import EXPORT_COMPANY_NAME
 from ..core.utils import fmt_datetime, to_local, utcnow, csv_cell
 from ..repositories import reminders as reminder_repo, reports as report_repo
 from ..schemas.common import DateRange, PageParams, paged
@@ -139,8 +140,8 @@ def downloaded_by(ctx: AuthContext) -> str:
 
 
 def export_titles(ctx: AuthContext, report: str, *lines: str) -> list[str]:
-    """The lines on top of every export: organisation, report, anything specific to it, when it was downloaded and by whom."""
-    return [ctx.org_name, report, *lines, f"Downloaded: {fmt_datetime(utcnow())}", downloaded_by(ctx)]
+    """The lines on top of every export: the company's full name, report, anything specific to it, when it was downloaded and by whom."""
+    return [EXPORT_COMPANY_NAME, report, *lines, f"Downloaded: {fmt_datetime(utcnow())}", downloaded_by(ctx)]
 
 
 def export_filename(report: str, rng: DateRange | None = None) -> str:

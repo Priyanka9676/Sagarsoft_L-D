@@ -40,6 +40,6 @@ def _full_name(v: str, info) -> str:
 
 
 CodeText = Annotated[str | None, AfterValidator(_code)]  # employee_code
-PlaceText = Annotated[str | None, AfterValidator(_place)]  # location, designation
-DepartmentText = Annotated[str | None, AfterValidator(_trimmed)]  # checked against the departments table by the service
+PlaceText = Annotated[str | None, AfterValidator(_place)]  # location
+ListedText = Annotated[str | None, AfterValidator(_trimmed)]  # department, designation: the service checks the list
 FullName = Annotated[str, AfterValidator(_full_name)]  # name (never blank; optional on a patch: `FullName | None`)

@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from ..core.constants import COURSE_LEVELS, DELIVERY_MODES
 from ..repositories import course_search as repo
 from ..repositories import categories as category_repo
+from . import audience
 from ..schemas.common import PageParams, paged
 from ..core.security import AuthContext
 from .courses import catalog_fields, cover_url
@@ -69,7 +70,7 @@ def _hit_dict(hit: repo.CourseHit) -> dict:
 
 
 def search_courses(ctx: AuthContext, search: repo.CourseSearch, p: PageParams) -> dict:
-    hits, total = repo.search(ctx.db, ctx.user_id, search, limit=p.page_size, offset=p.offset)
+    hits, total = repo.search(ctx.db, ctx.user_id, search, limit=p.page_size, offset=p.offset, viewer=audience.viewer(ctx))
     return paged([_hit_dict(h) for h in hits], total, p)
 
 
@@ -93,7 +94,7 @@ def _fixed_then_others(fixed: list[str], present) -> list[str]:
 
 
 def search_options(ctx: AuthContext) -> dict:
-    rows = repo.facet_rows(ctx.db)
+    rows = repo.facet_rows(ctx.db, audience.viewer(ctx))
     durations = [float(r[7]) for r in rows if r[7] is not None]
     return {
         "categories": _fixed_then_others(category_repo.active_names(ctx.db), (r[0] for r in rows)),
@@ -107,11 +108,9 @@ def search_options(ctx: AuthContext) -> dict:
 
 
 def tag_suggestions(ctx: AuthContext) -> dict:
-    """The languages, bands, grades and keywords the courses already use: the course form offers them."""
+    """The course form's suggestions: the languages and keywords courses already use."""
     rows = repo.course_tags(ctx.db)
     return {
         "language_options": distinct_values(r[0] for r in rows),
-        "band_options": distinct_values(v for r in rows for v in (r[1] or [])),
-        "grade_options": distinct_values(v for r in rows for v in (r[2] or [])),
-        "keyword_options": distinct_values(v for r in rows for v in (r[3] or [])),
+        "keyword_options": distinct_values(v for r in rows for v in (r[1] or [])),
     }

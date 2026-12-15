@@ -42,3 +42,10 @@ def test_a_department_no_longer_listed_is_kept_until_it_is_changed(client, db, w
     assert client.patch(url, json={"department": "Catering"}).status_code == 422
     assert client.patch(url, json={"department": "pmo"}).json()["department"] == "PMO"
     assert client.patch(url, json={"department": None}).json()["department"] is None
+
+
+def test_the_filters_offer_every_department_even_with_nobody_in_it(client):
+    listed = client.get("/lms/departments").json()
+    response = client.get("/lms/users/filter-options")
+    assert response.status_code == 200, (response.status_code, response.text)
+    assert response.json()["departments"] == listed

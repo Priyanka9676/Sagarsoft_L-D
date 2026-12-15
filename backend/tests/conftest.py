@@ -7,7 +7,6 @@ directly with an AuthContext - the same code paths a request takes.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
 
 import pytest
 from fastapi.testclient import TestClient
@@ -87,6 +86,10 @@ def world(db) -> type[World]:
     db.add_all([m.CourseCategory(name=name) for name in DEFAULT_CATEGORIES])
     # the real list, plus the short names the user and policy tests use
     db.add_all([m.Department(name=name) for name in (*DEFAULT_DEPARTMENTS, "Finance", "HR", "Ops", "People", "QA", "Sales", "Food 2 Go")])
+    db.add_all([
+        m.JobTitle(name=name, org="Tech", band_id=0, grade_id=0)
+        for name in ("Tester", "Head Chef", "Chef", "Lead", "Engineer", "Senior Engineer", "Developer", "Manager")
+    ])
     def course(id_, code, **kw):
         return m.Course(id=id_, code=code, name=f"Course {code}", category="Technical", **kw)
     db.add_all([

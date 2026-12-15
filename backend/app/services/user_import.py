@@ -22,7 +22,7 @@ from ..core.exceptions import ExcelValidationException
 from ..repositories import auth_tokens, users as repo
 from ..schemas.admin import UserImportOut
 from ..core.security import AuthContext, hash_password
-from . import audit, departments, user_excel
+from . import audience, audit, departments, user_excel
 from .account_rank import outranks
 from .emails import normalize_email
 from .names import CODE_RULE, EMAIL_MAX, NAME_RULE, PLACE_RULE, is_employee_code, is_person_name, is_place
@@ -88,7 +88,7 @@ def _parse(number: int, cells: tuple, problems: Problems) -> _Row:
             _bad(problems, number, f"{H_EMAIL} is not a valid email address")
     if not (code or email):
         _bad(problems, number, f"Enter an {H_CODE} or an {H_EMAIL}")
-    for value, header in ((location, H_LOCATION), (designation, H_DESIGNATION)):
+    for value, header in ((location, H_LOCATION),):
         if value and not is_place(value):
             _bad(problems, number, f"{header} {PLACE_RULE}")
     gender_value = _GENDERS.get(gender.lower()) if gender else None
@@ -141,6 +141,7 @@ class _Lookups:
     by_code: dict  # codes and emails are unique
     by_email: dict
     departments: dict  # lower-case name -> name, of the active departments
+    designations: dict  # the same for the job titles
 
 
 @dataclass
@@ -170,6 +171,7 @@ def _load(ctx: AuthContext, rows: list[_Row], problems: Problems) -> tuple[_Look
         by_code={u.employee_code: u for u in repo.users_by_employee_codes(db, {r.code for r in rows if r.code})},
         by_email={u.email: u for u in repo.users_by_emails(db, emails)},
         departments=departments.by_lower_name(db),
+        designations=audience.designations_by_lower_name(db),
     )
     plan = _Plan(
         active_admins=repo.count_active_with_role(db, admin.id) if admin else 0,
@@ -189,21 +191,28 @@ def _match(r: _Row, look: _Lookups, problems: Problems) -> tuple[bool, Any]:
     return True, by_c or by_e
 
 
-def _check_department(r: _Row, user, look: _Lookups, problems: Problems) -> bool:
-    """The row's department becomes the listed spelling. False, with the problem recorded, when it is not in the list;
-    the department an existing user already has is kept."""
-    if not r.department:
+def _check_listed(r: _Row, field_name: str, header: str, rule: str, known: dict, user, problems: Problems) -> bool:
+    """The row's department / designation becomes the listed spelling. False, with the problem recorded, when it is not
+    in the list; the value an existing user already has is kept."""
+    value = getattr(r, field_name)
+    if not value:
         return True
-    current = user.department if user else None
-    if current and r.department.lower() == current.strip().lower():
-        r.department = current
+    current = getattr(user, field_name) if user else None
+    if current and value.lower() == current.strip().lower():
+        setattr(r, field_name, current)
         return True
-    name = look.departments.get(r.department.lower())
+    name = known.get(value.lower())
     if name is None:
-        _bad(problems, r.number, f"{H_DEPARTMENT} {departments.DEPARTMENT_RULE}")
+        _bad(problems, r.number, f"{header} {rule}")
         return False
-    r.department = name
+    setattr(r, field_name, name)
     return True
+
+
+def _check_lists(r: _Row, user, look: _Lookups, problems: Problems) -> bool:
+    """Both listed columns are checked, so one upload reports every problem."""
+    ok = _check_listed(r, "department", H_DEPARTMENT, departments.DEPARTMENT_RULE, look.departments, user, problems)
+    return _check_listed(r, "designation", H_DESIGNATION, audience.DESIGNATION_RULE, look.designations, user, problems) and ok
 
 
 def _add_new(r: _Row, ctx: AuthContext, look: _Lookups, plan: _Plan) -> None:
@@ -268,7 +277,7 @@ def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Pla
 def _decide(r: _Row, ctx: AuthContext, look: _Lookups, plan: _Plan, now) -> None:
     """What one row does: create a new employee, update an existing one, or add problems to the plan."""
     ok, user = _match(r, look, plan.problems)
-    if ok and not _check_department(r, user, look, plan.problems):
+    if ok and not _check_lists(r, user, look, plan.problems):
         return
     if not ok or not r.valid:  # a row that is not valid has its own problems listed; the match checks were the only ones left
         return

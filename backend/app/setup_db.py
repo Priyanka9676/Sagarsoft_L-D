@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 
 from . import models as m
 from .core.config import get_settings
-from .core.constants import DEFAULT_CATEGORIES, DEFAULT_DEPARTMENTS
+from .core.constants import DEFAULT_BANDS, DEFAULT_CATEGORIES, DEFAULT_DEPARTMENTS, DEFAULT_GRADES, DEFAULT_JOB_TITLES
 from .core.database import Base, SessionLocal, engine
 from .core.security import generate_temp_password, hash_password
 from .notifications.repositories import store as notification_repo
@@ -47,9 +47,21 @@ def run_sql_files() -> None:
 
 
 def seed_reference_data(db) -> None:
-    for model, names in ((m.CourseCategory, DEFAULT_CATEGORIES), (m.Department, DEFAULT_DEPARTMENTS)):
+    lists = (
+        (m.CourseCategory, DEFAULT_CATEGORIES), (m.Department, DEFAULT_DEPARTMENTS), (m.Band, DEFAULT_BANDS),
+        (m.Grade, DEFAULT_GRADES),
+    )
+    for model, names in lists:
         have = set(db.scalars(select(model.name)))
         db.add_all([model(name=name) for name in names if name not in have])
+    db.flush()  # the job titles point at the bands and grades
+    bands = dict(db.execute(select(m.Band.name, m.Band.id)).all())
+    grades = dict(db.execute(select(m.Grade.name, m.Grade.id)).all())
+    have = set(db.scalars(select(m.JobTitle.name)))
+    db.add_all([
+        m.JobTitle(name=name, org=org, band_id=bands[band], grade_id=grades[grade])
+        for name, org, band, grade in DEFAULT_JOB_TITLES if name not in have
+    ])
     # what a course without a certificate template of its own draws; certificates can't be issued without it
     if db.scalar(select(m.CertificateTemplate.id).where(m.CertificateTemplate.is_default.is_(True))) is None:
         db.add(m.CertificateTemplate(

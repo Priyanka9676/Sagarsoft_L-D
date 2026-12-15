@@ -50,6 +50,36 @@ class CourseCategory(ActiveLabel, AuditedBase):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
+class Grade(ActiveLabel, AuditedBase):
+    """The grades a course can be meant for (Course.grades holds the names)."""
+
+    __tablename__ = "grades"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(30), unique=True)
+
+
+class Band(ActiveLabel, AuditedBase):
+    """The bands a course can be meant for (Course.bands holds the names)."""
+
+    __tablename__ = "bands"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(30), unique=True)
+
+
+class JobTitle(ActiveLabel, AuditedBase):
+    """A designation of the bands and grades chart: the organisation (Tech / Support), band and grade it sits in."""
+
+    __tablename__ = "job_titles"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120), unique=True)
+    org: Mapped[str] = mapped_column(String(10))
+    band_id: Mapped[int] = mapped_column(ForeignKey("bands.id"))
+    grade_id: Mapped[int] = mapped_column(ForeignKey("grades.id"))
+
+
 class Course(ActiveLabel, AuditedBase):
     __tablename__ = "courses"
 
@@ -58,6 +88,10 @@ class Course(ActiveLabel, AuditedBase):
     name: Mapped[str] = mapped_column(String(200))
     # The name of a course_categories row. Kept as text; services/categories.py carries a rename over to the courses.
     category: Mapped[str] = mapped_column(String(200), index=True)
+    # Who the course is for (services/audience.py). audience_org NULL = Tech and Support; audience_cells holds the ticked
+    # boxes of the chart as "<band id>:<grade id>", empty = every band and grade. `bands` / `grades` are their names.
+    audience_org: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    audience_cells: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
     # Stored as plain text (matches every other "enum" column in this codebase - see e.g. `type`
     # below); the API schema types it as a Literal (CourseLevel) so it round-trips as an enum in code.
     level: Mapped[str | None] = mapped_column(String(20), nullable=True)

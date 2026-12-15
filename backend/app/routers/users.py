@@ -32,11 +32,8 @@ def list_users(
 
 
 @router.get("/filter-options", response_model=UserFilterOptionsOut)  # declared before /{user_id}
-def filter_options(
-    location: str | None = Query(None, max_length=120),
-    ctx: AuthContext = Depends(require_any_privilege("user.manage", "batch.manage")),
-):
-    return service.filter_options(ctx, location)
+def filter_options(ctx: AuthContext = Depends(require_any_privilege("user.manage", "batch.manage"))):
+    return service.filter_options(ctx)
 
 
 @router.get("/export")  # declared before /{user_id}; a blank Excel template for the bulk upload

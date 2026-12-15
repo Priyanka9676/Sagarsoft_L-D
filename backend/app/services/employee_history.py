@@ -18,11 +18,12 @@ from ..schemas.reports import (
     EmployeePolicy, EmployeeProfile, EmployeeRecordSummary, EmployeeTraining,
 )
 from ..core.security import AuthContext
+from . import departments
 from .report_exports import audit_export, export_filename, export_titles, period_line, render_grid, report_table
 from .reports import EXPORT_ROW_CAP, status_label
 
 REPORT = "Employee Training History"
-STATES = {"active": "Active employees", "inactive": "Former employees", "all": "All employees"}
+STATES = {"active": "Active employees", "inactive": "Inactive employees", "all": "All employees"}
 
 LIST_COLUMNS = [
     ("Employee Code", "employeeCode"), ("Employee", "name"), ("Email", "email"), ("Department", "department"),
@@ -77,14 +78,13 @@ def list_employees(ctx: AuthContext, rng: DateRange, filters: dict, p: PageParam
 
 
 def filter_options(ctx: AuthContext) -> EmployeeHistoryFilters:
-    locations, departments = repo.employee_places(ctx.db)
-    return EmployeeHistoryFilters(locations=locations, departments=departments)
+    return EmployeeHistoryFilters(locations=repo.employee_locations(ctx.db), departments=departments.list_names(ctx))
 
 
 def export_list(ctx: AuthContext, request: Request, fmt: str, rng: DateRange, filters: dict) -> Response:
     rows = [
         {
-            **r.model_dump(by_alias=True), "statusText": "Active" if r.is_active else "Former",
+            **r.model_dump(by_alias=True), "statusText": "Active" if r.is_active else "Inactive",
             "lastCompleted": _day(r.last_completed_at),
         }
         for r in _list_rows(ctx, rng, filters, offset=None, limit=EXPORT_ROW_CAP)
@@ -174,7 +174,7 @@ def export_employee(ctx: AuthContext, request: Request, user_id: int, fmt: str, 
     who = [
         f"Employee: {e.name}", f"Employee Code: {e.employee_code or ''}", f"Email: {e.email or ''}",
         f"Department: {e.department or ''}", f"Location: {e.location or ''}", f"Designation: {e.designation or ''}",
-        f"Status: {'Active' if e.is_active else 'Former employee'}", period_line(rng),
+        f"Status: {'Active' if e.is_active else 'Inactive'}", period_line(rng),
     ]
     titles = export_titles(ctx, REPORT, *who)
     grid: list[list] = [*[[t] for t in titles], [], TRAINING_HEADER]

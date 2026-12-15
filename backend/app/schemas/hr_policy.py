@@ -55,8 +55,7 @@ class AdminPolicyRow(CamelModel):
 
 class PolicyFiltersOut(CamelModel):
     locations: list[str]
-    departments: list[str]  # every department, offered when the policy is for all locations
-    departments_by_location: dict[str, list[str]]  # keyed by an entry of `locations`
+    departments: list[str]  # every department, whatever the location
 
 
 class HistoryOut(CamelModel):

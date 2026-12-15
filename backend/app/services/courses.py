@@ -6,7 +6,7 @@ from decimal import Decimal
 from fastapi import HTTPException, status
 
 from ..models import Course, LmsCertificate
-from . import certificate_template_ref, quiz as quiz_service
+from . import audience, certificate_template_ref, quiz as quiz_service
 from ..core.utils import utcnow
 from ..repositories import courses as repo
 from ..schemas.learning import ContentModuleOut, ContentQuizQuestionOut, ContentScormOut, ModuleOut
@@ -34,6 +34,7 @@ def _course_dict(c: Course, module_count: int, has_scorm: bool) -> dict:
 def catalog_fields(c: Course) -> dict:
     """The course's catalog details (instructor, tags, delivery, language, enrolment, publication date)."""
     return {
+        "audience_org": c.audience_org, "audience_cells": list(c.audience_cells or []),
         "instructor_name": c.instructor_name, "keywords": list(c.keywords or []), "bands": list(c.bands or []),
         "grades": list(c.grades or []), "delivery_mode": c.delivery_mode, "language": c.language,
         "enrollment_open": c.enrollment_open is not False, "published_at": c.published_at,
@@ -41,11 +42,11 @@ def catalog_fields(c: Course) -> dict:
 
 
 def list_courses(ctx: AuthContext) -> list[dict]:
-    return [_course_dict(c, mc, hs) for c, mc, hs in repo.list_courses(ctx.db)]
+    return [_course_dict(c, mc, hs) for c, mc, hs in repo.list_courses(ctx.db, viewer=audience.viewer(ctx))]
 
 
 def get_course(ctx: AuthContext, course_id: int) -> dict:
-    row = repo.get_course(ctx.db, course_id)
+    row = repo.get_course(ctx.db, course_id, viewer=audience.viewer(ctx))
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     c, mc, hs = row

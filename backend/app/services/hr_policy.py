@@ -247,23 +247,15 @@ def admin_list(
 
 
 def filters(ctx: AuthContext) -> PolicyFiltersOut:
-    """The locations of the users, the departments, and which departments each location has people in. Spellings that
-    differ only in case count as one, as they do when a policy is matched to a user."""
-    departments = department_list.by_lower_name(ctx.db)
+    """The locations of the users and the departments. Spellings of a location that differ only in case count as one,
+    as they do when a policy is matched to a user."""
     locations: dict[str, str] = {}
-    by_location: dict[str, set[str]] = {}
-    for location, department in sorted(repo.user_places(ctx.db), key=lambda r: (r[0] or "", r[1] or "")):
+    for location, _department in sorted(repo.user_places(ctx.db), key=lambda r: (r[0] or "", r[1] or "")):
         if location:
             locations.setdefault(location.lower(), location)
-            found = by_location.setdefault(location.lower(), set())
-            if department and department.lower() in departments:
-                found.add(department.lower())
     return PolicyFiltersOut(
         locations=[locations[key] for key in sorted(locations)],
-        departments=list(departments.values()),
-        departments_by_location={
-            locations[key]: [departments[d] for d in departments if d in by_location[key]] for key in sorted(locations)
-        },
+        departments=department_list.list_names(ctx),
     )
 
 

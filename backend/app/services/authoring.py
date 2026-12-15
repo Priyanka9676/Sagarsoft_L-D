@@ -9,7 +9,7 @@ from sqlalchemy.exc import IntegrityError
 from ..core.constants import COURSE_LEVELS, DELIVERY_MODES
 from ..models import Course, CourseModule, QuizQuestion
 from ..schemas.courses import CourseIn, CourseModuleUpdate, CourseUpdate, QuizQuestionUpdate
-from . import certificate_template_ref, course_covers, module_media, scorm as scorm_service, audit, course_search
+from . import audience, certificate_template_ref, course_covers, module_media, scorm as scorm_service, audit, course_search
 from ..core.utils import utcnow
 from ..repositories import authoring as repo, categories as category_repo, certificate_templates as template_repo
 from ..schemas.authoring import TenantCourseOut, TenantModuleIn, TenantQuizQuestionIn
@@ -24,6 +24,7 @@ def options(ctx: AuthContext) -> dict:
     rows = template_repo.course_form_options(ctx.db)
     return {
         "category_types": category_repo.active_names(ctx.db),
+        "audience": audience.chart(ctx.db),
         "certificate_template_options": [
             {"id": template_id, "certificate_id": certificate_id, "name": name, "is_default": is_default}
             for template_id, certificate_id, name, is_default in rows
@@ -124,9 +125,10 @@ def create_course(ctx: AuthContext, request: Request, body: CourseIn) -> Course:
     if manual_code and repo.code_taken(db, manual_code):
         raise HTTPException(409, f"Course code '{manual_code}' is already in use")
     category = _category(ctx, body.category)
+    chosen = audience.resolve(db, body.audience_org, body.audience_cells)
     course = Course(
-        **body.model_dump(exclude=_SERVER_OWNED_COURSE_FIELDS | {"category"}),
-        category=category,
+        **body.model_dump(exclude=_SERVER_OWNED_COURSE_FIELDS | {"category", "audience_org", "audience_cells"}),
+        category=category, **chosen,
         # the code (when not given) is unique: a placeholder first, the real value once the id is known.
         code=manual_code or f"pending-{uuid.uuid4().hex[:8]}",
         is_active=True,
@@ -256,7 +258,7 @@ def create_quiz_question(ctx: AuthContext, request: Request, course_id: int, bod
 # noted).
 _COURSE_UPDATE_IGNORED = {"price", "type", "lms_course_id", "scorm_package", "remove_scorm", "reason"}
 # null clears these (no duration / never expires / no level, instructor, delivery mode or language)
-_COURSE_CLEARABLE = {"duration_hours", "cert_valid_months", "level", "instructor_name", "delivery_mode", "language"}
+_COURSE_CLEARABLE = {"duration_hours", "cert_valid_months", "level", "instructor_name", "delivery_mode", "language", "audience_org"}
 _MODULE_NOT_NULL = {"order", "title", "type", "content", "status"}  # null cannot clear these
 _QUESTION_NOT_NULL = {"type", "category", "text", "options", "correct_index", "marks", "explanation"}
 # what learners see of a course: changing one of these sends them a Course Update notification
@@ -287,6 +289,11 @@ def update_course(
             data["category"] = course.category  # unchanged: kept even when that category was switched off since
         else:
             data["category"] = _category(ctx, data["category"])
+    if "audience_org" in data or "audience_cells" in data:
+        data.update(audience.resolve(
+            db, data.get("audience_org", course.audience_org), data.get("audience_cells", course.audience_cells),
+            course.audience_cells,
+        ))
     certificate_id = data.pop("certificate_id", None)
     if certificate_id is not None:
         data["certificate_id"] = _certificate_template(ctx, certificate_id, course.certificate_id)

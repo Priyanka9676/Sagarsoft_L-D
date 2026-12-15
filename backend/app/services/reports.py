@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 from ..core.utils import utcnow
 from ..repositories import reports as repo
 from ..schemas.common import DateRange
+from . import departments
 from .quiz import DEFAULT_PASS_SCORE
 
 EXPORT_ROW_CAP = 50_000
@@ -101,7 +102,7 @@ def completion_filter_options(db: Session) -> dict:
         course_locations.setdefault(course_id, set()).add(location)
     return {
         "locations": o["locations"],
-        "departments": [{"department": d, "location": loc or ""} for d, loc in o["departments"]],
+        "departments": list(departments.by_lower_name(db).values()),
         "courses": [{"id": cid, "name": name, "locations": sorted(course_locations.get(cid, ()))} for cid, name in o["courses"]],
         "batches": [{"batchId": str(bid), "name": name, "courseId": cid} for bid, name, cid in o["batches"]],
     }

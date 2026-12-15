@@ -5,7 +5,6 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 import pytest
-from fastapi import HTTPException
 
 from app import models as m
 from app.core.constants import DEFAULT_CATEGORIES
@@ -175,26 +174,26 @@ def test_a_new_course_is_saved_with_its_catalog_details_and_publication_date(lea
     ctx = learner(world.learner_a)
     course = authoring.create_course(ctx, None, CourseIn(
         name="Data Privacy", category="Technical", instructor_name="  Anu   Rao ", keywords=["GDPR", "gdpr", " "],
-        bands=["B3"], grades=["G1", "G2"], delivery_mode="Blended", language="English", enrollment_open=False,
+        delivery_mode="Blended", language="English", enrollment_open=False,
     ))
     assert course.instructor_name == "Anu Rao"
     assert course.keywords == ["GDPR"]  # blanks and repeats (ignoring case) dropped
-    assert (course.bands, course.grades, course.delivery_mode, course.enrollment_open) == (["B3"], ["G1", "G2"], "Blended", False)
+    assert (course.delivery_mode, course.enrollment_open) == ("Blended", False)
     assert course.published_at is not None and abs(course.published_at - utcnow()) < timedelta(minutes=1)
 
 
 def test_an_update_can_clear_the_details(learner, world):
     ctx = learner(world.learner_a)
     course = authoring.create_course(ctx, None, CourseIn(
-        name="Data Privacy", category="Technical", instructor_name="Anu", bands=["B3"], language="English",
+        name="Data Privacy", category="Technical", instructor_name="Anu", language="English",
     ))
-    authoring.update_course(ctx, None, course.id, CourseUpdate(instructor_name=None, language="", bands=[], enrollment_open=False))
-    assert (course.instructor_name, course.language, course.bands, course.enrollment_open) == (None, None, [], False)
+    authoring.update_course(ctx, None, course.id, CourseUpdate(instructor_name=None, language="", enrollment_open=False))
+    assert (course.instructor_name, course.language, course.enrollment_open) == (None, None, False)
 
 
 @pytest.mark.parametrize("field, value", [
-    ("bands", ["B1, B2"]),  # a comma would break the comma-separated filters
-    ("grades", ["x" * 31]),
+    ("audience_org", "Sales"),
+    ("audience_cells", ["1-1"]),
     ("keywords", [f"k{i}" for i in range(21)]),
     ("instructor_name", "<script>"),
     ("language", "-"),

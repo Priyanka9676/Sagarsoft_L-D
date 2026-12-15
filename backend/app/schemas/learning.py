@@ -32,6 +32,8 @@ class CourseOut(CamelModel):
     keywords: list[str] = []
     bands: list[str] = []
     grades: list[str] = []
+    audience_org: str | None = None
+    audience_cells: list[str] = []
     delivery_mode: str | None = None
     language: str | None = None
     enrollment_open: bool = True

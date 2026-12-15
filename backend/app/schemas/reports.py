@@ -63,7 +63,7 @@ class EmployeeHistoryPage(CamelModel):
 
 
 class EmployeeHistoryFilters(CamelModel):
-    """The list's drop-downs: every location and department among the organisation's employees."""
+    """The list's drop-downs: every location among the employees, and every department."""
     locations: list[str]
     departments: list[str]
 

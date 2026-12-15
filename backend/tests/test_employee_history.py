@@ -13,7 +13,6 @@ from openpyxl import load_workbook
 
 from app import models as m
 from app import models as lm
-from app.core.enums import EnrollmentStatus
 
 BASE = "/lms/reports/employee-history"
 VIEW = "report.employee_history.view"
@@ -92,7 +91,10 @@ def test_the_list_is_searched_and_filtered_by_place(db, history, world):
     assert [r["name"] for r in client.get(BASE, params={"q": "emp04"}).json()["items"]] == ["Ann"]
     assert [r["name"] for r in client.get(BASE, params={"department": "Finance"}).json()["items"]] == ["Ann"]
     assert client.get(BASE, params={"location": "Pune"}).json()["total"] == 0
-    assert client.get(f"{BASE}/filters").json() == {"locations": ["Hyderabad"], "departments": ["Finance"]}
+    found = client.get(f"{BASE}/filters").json()
+    assert found["locations"] == ["Hyderabad"]
+    # every department of the list, not only those somebody is in
+    assert found["departments"][:2] == ["IT", "Finance & Accounts"] and "Finance" in found["departments"]
 
 
 def test_the_period_counts_trainings_enrolled_in_it(db, history, world):
@@ -165,6 +167,7 @@ def test_the_list_exports_as_csv(history, world):
     assert r.status_code == 200 and r.headers["content-type"].startswith("text/csv")
     text = r.content.decode("utf-8")
     assert "All employees" in text and "Ann" in text and "Bob" in text and "Cat" not in text
+    assert text.splitlines()[0] == "Sagarsoft (India) Limited"  # the company's full name tops every download
 
 
 # ------------------------------------------------------------------------- an employee's own history (self view)

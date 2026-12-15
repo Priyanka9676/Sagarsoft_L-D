@@ -2,7 +2,7 @@
 one employee over their tenure. Read-only.
 
 A training is an active enrolment (a removed or reassigned one is not); the period filters `enrollments.created_at`,
-as in the other reports. Former (deactivated) employees keep their history and are listed too.
+as in the other reports. Inactive (deactivated) employees keep their history and are listed too.
 """
 from __future__ import annotations
 
@@ -109,12 +109,10 @@ def employee_totals(db: Session, rng: DateRange, **filters):
     return db.execute(_employee_filters(stmt, **filters)).one()
 
 
-def employee_places(db: Session) -> tuple[list[str], list[str]]:
-    """(locations, departments) of the employees, trimmed, blanks left out, sorted."""
-    loc, dept = func.trim(LmsUser.location), func.trim(LmsUser.department)
-    locations = [r[0] for r in db.execute(select(loc).where(loc != "").distinct().order_by(loc))]
-    departments = [r[0] for r in db.execute(select(dept).where(dept != "").distinct().order_by(dept))]
-    return locations, departments
+def employee_locations(db: Session) -> list[str]:
+    """The locations of the employees, trimmed, blanks left out, sorted."""
+    loc = func.trim(LmsUser.location)
+    return [r[0] for r in db.execute(select(loc).where(loc != "").distinct().order_by(loc))]
 
 
 # ------------------------------------------------------------------------------------------- one employee

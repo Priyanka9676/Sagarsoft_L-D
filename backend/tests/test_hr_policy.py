@@ -4,21 +4,13 @@ from __future__ import annotations
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import event, text
-from starlette.requests import Request
+from sqlalchemy import event
 
-from app import models as m
 from app.core.config import get_settings
 from app import models as lm
 from app.core.database import get_db
-from app.repositories.users import load_active_user
-from app.schemas.admin import RolePrivilegesIn
-from app.core.security import AuthContext
 from app.core.security import create_access_token
-from app.services import roles as role_service
 from app.main import app
-
-from .conftest import World as W
 
 ROLES = {"admin": 11, "hr": 12, "manager": 13, "employee": 14}
 # privilege code -> the roles that hold it by default (sql_change_scripts/01-12-2026/lms_policy_privileges.sql)
@@ -27,6 +19,7 @@ DEFAULTS = {
     "policy.dashboard.view": {"admin", "hr", "manager"},
     "policy.admin": {"admin", "hr"},
     "policy.approve": {"admin", "manager"},
+    "report.export": {"admin", "hr"},  # held outside the policies module in the real seed; the policy reports' files need it
 }
 ADMIN, HR, MANAGER, EMPLOYEE, OTHER_PLACE, INACTIVE = 3001, 3002, 3003, 3004, 3005, 3006
 BASE = "/lms/hr-policies"
@@ -143,6 +136,7 @@ ROUTES = [
     ("GET", "/reports/pending?versionId=1", {"admin", "hr", "manager"}),
     ("GET", "/reports/department-compliance?versionId=1", {"admin", "hr", "manager"}),
     ("GET", "/reports/version-history", {"admin", "hr", "manager"}),
+    ("GET", "/reports/employee-status/export", {"admin", "hr"}),  # also needs report.export, which a manager does not hold
 ]
 USER_OF = {"admin": ADMIN, "hr": HR, "manager": MANAGER, "employee": EMPLOYEE}
 
@@ -346,11 +340,10 @@ class TestAuthoring:
         past = call(HR, "GET", "/admin?page=9&pageSize=5").json()
         assert (past["page"], past["total"], len(past["items"])) == (1, 2, 2)
 
-    def test_filters_list_the_departments_of_each_location(self, call):
+    def test_filters_list_the_locations_and_every_department(self, call):
         found = call(HR, "GET", "/admin/filters").json()
         assert found["locations"] == ["Delhi", "PUNE"]  # " PUNE " and "Pune" are one place
         assert found["departments"][:2] == ["IT", "Finance & Accounts"] and {"HR", "Sales"} <= set(found["departments"])
-        assert found["departmentsByLocation"] == {"Delhi": ["Sales"], "PUNE": ["HR", "Sales"]}
 
 
 class TestWorkflow:
@@ -488,6 +481,26 @@ class TestReports:
         [dept] = call(HR, "GET", f"/reports/department-compliance?versionId={sales}").json()["items"]
         assert (dept["totalEmployees"], dept["viewed"], dept["acknowledged"], dept["pending"]) == (3, 2, 1, 2)
         assert call(HR, "GET", "/reports/version-history").json()["total"] == 2
+
+    @pytest.mark.parametrize("report,rows", [
+        ("employee-status", 1), ("viewed", 2), ("pending", 2), ("departments", 1), ("version-history", 2),
+    ])
+    def test_every_dashboard_report_exports_to_excel(self, call, sales, report, rows):
+        from io import BytesIO
+        from openpyxl import load_workbook
+
+        r = call(ADMIN, "GET", f"/reports/{report}/export?format=xlsx&versionId={sales}")
+        assert r.status_code == 200, r.text
+        assert r.headers["content-disposition"].startswith("attachment") and ".xlsx" in r.headers["content-disposition"]
+        sheet = load_workbook(BytesIO(r.content)).active
+        grid = [[c for c in row] for row in sheet.iter_rows(values_only=True)]
+        head = next(i for i, row in enumerate(grid) if row and row[0] in ("Policy Name", "Employee ID", "Department"))
+        assert len([row for row in grid[head + 1:] if any(v is not None for v in row)]) == rows
+
+    def test_the_export_needs_its_version_and_a_real_one(self, call, sales):
+        assert call(ADMIN, "GET", "/reports/viewed/export").status_code == 422
+        assert call(ADMIN, "GET", "/reports/viewed/export?versionId=99999").status_code == 404
+        assert call(ADMIN, "GET", "/reports/nothing/export").status_code == 422
 
     @pytest.mark.parametrize("path", [
         "/admin", "/admin/filters", "/my", "/my/pending", "/dashboard", "/dashboard/policies",

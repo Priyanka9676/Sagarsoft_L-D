@@ -141,13 +141,11 @@ def completion_counts(db: Session, rng: DateRange, today: date, **filters) -> di
 
 
 def completion_filter_options(db: Session) -> dict[str, list]:
-    """The report's dropdowns: locations, (department, location) pairs, assigned courses with the locations of
-    their learners, and batches. The page cascades them (location -> department / course, course -> batch)."""
+    """The report's dropdowns: locations, assigned courses with the locations of their learners, and batches.
+    The page cascades them (location -> course, course -> batch)."""
     loc = func.trim(LmsUser.location)
-    dept = func.trim(LmsUser.department)
     users = (LmsUser.is_active.is_(True),)
     locations = [r[0] for r in db.execute(select(distinct(loc)).where(*users, loc != "").order_by(loc))]
-    departments = db.execute(select(distinct(dept), loc).where(*users, dept != "").order_by(dept)).all()
     courses = db.execute(
         select(Course.id, Course.name).order_by(Course.name)
     ).all()
@@ -160,7 +158,7 @@ def completion_filter_options(db: Session) -> dict[str, list]:
         select(Batch.batch_id, Batch.name, Batch.course_id)
         .group_by(Batch.batch_id, Batch.name, Batch.course_id).order_by(Batch.name)
     ).all()
-    return {"locations": locations, "departments": departments, "courses": courses, "enrolled": enrolled, "batches": batches}
+    return {"locations": locations, "courses": courses, "enrolled": enrolled, "batches": batches}
 
 
 # ------------------------------------------------------------------------------------- group / category

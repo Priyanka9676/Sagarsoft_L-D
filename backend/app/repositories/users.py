@@ -76,9 +76,10 @@ def by_employee_code(db: Session, employee_code: str) -> LmsUser | None:
 
 def _filtered(
     stmt, *, q: str | None, role_code: str | None, is_active: bool | None,
-    department: str | None, location: str | None,
+    department: str | None, location: str | None, designations: list[str] | None = None,
 ):
-    """The shared user filter (list, counters, batch resolution). Location / department match case-insensitively."""
+    """The shared user filter (list, counters, batch resolution). Location / department match case-insensitively.
+    `designations` (lower case) keeps only those; None = no such filter."""
     if q:
         like = f"%{escape_like(q.strip())}%"
         stmt = stmt.where(LmsUser.name.ilike(like, escape="\\") | LmsUser.employee_code.ilike(like, escape="\\"))
@@ -90,16 +91,18 @@ def _filtered(
         stmt = stmt.where(func.lower(LmsUser.department) == department.strip().lower())
     if location:
         stmt = stmt.where(func.lower(LmsUser.location) == location.strip().lower())
+    if designations is not None:
+        stmt = stmt.where(func.lower(LmsUser.designation).in_(designations))
     return stmt
 
 
 def list_with_roles(
     db: Session, *, q: str | None, role_code: str | None, is_active: bool | None,
-    department: str | None, location: str | None, limit: int, offset: int,
+    department: str | None, location: str | None, limit: int, offset: int, designations: list[str] | None = None,
 ) -> tuple[list[tuple[LmsUser, Role]], int]:
     stmt = _filtered(
         select(LmsUser, Role).join(Role, Role.id == LmsUser.role_id), q=q, role_code=role_code,
-        is_active=is_active, department=department, location=location,
+        is_active=is_active, department=department, location=location, designations=designations,
     )
     total = db.scalar(select(func.count()).select_from(stmt.subquery())) or 0
     # newest first: by creation time, then by last modification time (id breaks ties so pages never overlap)
@@ -206,7 +209,7 @@ def bump_token_epoch(db: Session, user_ids) -> None:
 
 def assignment_counts(
     db: Session, course_id: int, today: date, *, q: str | None, role_code: str | None,
-    is_active: bool | None, department: str | None, location: str | None,
+    is_active: bool | None, department: str | None, location: str | None, designations: list[str] | None = None,
 ) -> tuple[int, int]:
     """(eligible, assigned) over the WHOLE filter: eligible = active and not assigned to the course (an expired
     assignment does not count as assigned)."""
@@ -217,6 +220,7 @@ def assignment_counts(
             func.count().filter(assigned),
         ).select_from(LmsUser).join(Role, Role.id == LmsUser.role_id),
         q=q, role_code=role_code, is_active=is_active, department=department, location=location,
+        designations=designations,
     )
     eligible, assigned_n = db.execute(stmt).one()
     return int(eligible or 0), int(assigned_n or 0)
@@ -224,14 +228,14 @@ def assignment_counts(
 
 def resolve_batch_candidates(
     db: Session, course_id: int, today: date, *, department: str | None, location: str | None,
-    exclude_ids: list[int],
+    exclude_ids: list[int], designations: list[str] | None = None,
 ) -> tuple[list[int], int]:
     """(eligible user ids, number of already-assigned users skipped) for every ACTIVE user matching the filter,
     minus `exclude_ids`. Ordered by id so the batch rows are stable."""
     assigned = LmsUser.id.in_(assigned_users_select(course_id, today))
     stmt = _filtered(
         select(LmsUser.id, assigned).where(LmsUser.is_active.is_(True)), q=None, role_code=None,
-        is_active=None, department=department, location=location,
+        is_active=None, department=department, location=location, designations=designations,
     )
     if exclude_ids:
         stmt = stmt.where(LmsUser.id.not_in(exclude_ids))
@@ -239,19 +243,7 @@ def resolve_batch_candidates(
     return [uid for uid, is_assigned in rows if not is_assigned], sum(1 for _, is_assigned in rows if is_assigned)
 
 
-def _distinct(db: Session, column, extra=None) -> list[str]:
-    stmt = select(column).where(
-        LmsUser.is_active.is_(True), column.is_not(None), func.btrim(column) != ""
-    )
-    if extra is not None:
-        stmt = stmt.where(extra)
-    return sorted({v.strip() for v in db.scalars(stmt.distinct())}, key=lambda v: (v.lower(), v))
-
-
 def distinct_locations(db: Session) -> list[str]:
-    return _distinct(db, LmsUser.location)
-
-
-def distinct_departments(db: Session, location: str | None = None) -> list[str]:
-    extra = func.lower(LmsUser.location) == location.strip().lower() if location else None
-    return _distinct(db, LmsUser.department, extra)
+    column = LmsUser.location
+    stmt = select(column).where(LmsUser.is_active.is_(True), column.is_not(None), func.trim(column) != "")
+    return sorted({v.strip() for v in db.scalars(stmt.distinct())}, key=lambda v: (v.lower(), v))

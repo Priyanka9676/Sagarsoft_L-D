@@ -2,6 +2,8 @@
 signed-in user whose role may use it."""
 from __future__ import annotations
 
+from typing import Literal
+
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile, status
 
 from ..core.enums import HrPolicyStatus
@@ -13,7 +15,7 @@ from ..schemas.hr_policy import (
 )
 from ..core.enums import RoleCode
 from ..core.security import AuthContext, require_privilege, require_any_privilege
-from ..services import hr_policy as service, hr_policy_reports as reports
+from ..services import hr_policy as service, hr_policy_exports as exports, hr_policy_reports as reports
 
 router = APIRouter(prefix="/hr-policies", tags=["LMS General Policy Documents"])
 
@@ -182,6 +184,19 @@ def version_history_report(
     policy_id: int | None = Query(None, alias="policyId"), p: PageParams = Depends(), ctx: AuthContext = Depends(_dashboard)
 ):
     return reports.version_history(ctx, policy_id, p)
+
+
+@router.get("/reports/{report}/export")
+def export_report(
+    report: Literal["employee-status", "viewed", "pending", "departments", "version-history"],
+    request: Request,
+    fmt: Literal["csv", "xlsx"] = Query("xlsx", alias="format"),
+    version_id: int | None = Query(None, alias="versionId"),
+    policy_id: int | None = Query(None, alias="policyId"),
+    ctx: AuthContext = Depends(require_privilege("policy.dashboard.view", "report.export")),
+):
+    """Any of the five dashboard reports, every row, as an Excel (or CSV) file."""
+    return exports.policy_report(ctx, request, report, fmt, version_id=version_id, policy_id=policy_id)
 
 
 # ------------------------------------------------------------------------------------------------ one policy (declared

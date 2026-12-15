@@ -4,7 +4,7 @@ from pydantic import EmailStr, Field, field_validator, model_validator
 
 from ..core.enums import Gender, RoleCode
 from ..services.names import CODE_MAX, NAME_MAX, PLACE_MAX
-from .validators import DepartmentText, CodeText, FullName, PlaceText
+from .validators import ListedText, CodeText, FullName, PlaceText
 from .common import CamelModel, UtcDateTime
 
 
@@ -64,9 +64,9 @@ class UserCreateIn(CamelModel):
     last_name: str | None = Field(None, min_length=1, max_length=100)
     email: EmailStr | None = None
     role_code: RoleCode
-    department: DepartmentText = Field(None, max_length=PLACE_MAX)
+    department: ListedText = Field(None, max_length=PLACE_MAX)
     location: PlaceText = Field(None, max_length=PLACE_MAX)
-    designation: PlaceText = Field(None, max_length=PLACE_MAX)
+    designation: ListedText = Field(None, max_length=PLACE_MAX)
     gender: Gender | None = None
     manager_user_id: int | None = None
 
@@ -99,9 +99,9 @@ class UserPatchIn(CamelModel):
     last_name: str | None = Field(None, min_length=1, max_length=100)
     email: EmailStr | None = None
     role_code: RoleCode | None = None
-    department: DepartmentText = Field(None, max_length=PLACE_MAX)
+    department: ListedText = Field(None, max_length=PLACE_MAX)
     location: PlaceText = Field(None, max_length=PLACE_MAX)
-    designation: PlaceText = Field(None, max_length=PLACE_MAX)
+    designation: ListedText = Field(None, max_length=PLACE_MAX)
     gender: Gender | None = None
     manager_user_id: int | None = None
     is_active: bool | None = None

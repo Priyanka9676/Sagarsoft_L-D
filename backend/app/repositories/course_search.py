@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session, lazyload
 
 from ..models import Course, CourseModule, CourseFeedback, Enrollment
 from ..core.enums import OverallRating
+from .audience import Viewer, visible_to
 
 # An overall rating as a number, for the average: excellent 5 ... very poor 1.
 RATING_SCORES = {
@@ -49,8 +50,10 @@ class CourseHit:
     my_enrollment_id: int | None
 
 
-def _published():
-    return select(Course).where(Course.is_active.is_(True))
+def _published(viewer: Viewer | None = None):
+    """Every published course, or for an employee the ones meant for them."""
+    stmt = select(Course).where(Course.is_active.is_(True))
+    return stmt if viewer is None else stmt.where(visible_to(viewer))
 
 
 def _json_text(column):
@@ -106,10 +109,10 @@ def _last_if_null(column):
 
 
 def search(
-    db: Session, user_id: int, s: CourseSearch, *, limit: int, offset: int
+    db: Session, user_id: int, s: CourseSearch, *, limit: int, offset: int, viewer: Viewer | None = None
 ) -> tuple[list[CourseHit], int]:
     """One page of the matching courses, and how many match in all."""
-    base = _filtered(_published(), s)
+    base = _filtered(_published(viewer), s)
     total = db.scalar(select(func.count()).select_from(base.with_only_columns(Course.id).subquery())) or 0
 
     score = case(*((CourseFeedback.overall_rating == r, n) for r, n in RATING_SCORES.items()), else_=None)
@@ -171,10 +174,10 @@ def search(
     return hits, int(total)
 
 
-def facet_rows(db: Session) -> list[tuple]:
+def facet_rows(db: Session, viewer: Viewer | None = None) -> list[tuple]:
     """(category, level, delivery mode, language, bands, grades, keywords, duration hours) of every published course:
     what the filter choices are built from."""
-    stmt = _published().with_only_columns(
+    stmt = _published(viewer).with_only_columns(
         Course.category, Course.level, Course.delivery_mode, Course.language, Course.bands, Course.grades,
         Course.keywords, Course.duration_hours,
     )
@@ -182,6 +185,6 @@ def facet_rows(db: Session) -> list[tuple]:
 
 
 def course_tags(db: Session) -> list[tuple]:
-    """(language, bands, grades, keywords) of every course, any status: the course form's suggestions."""
-    stmt = select(Course.language, Course.bands, Course.grades, Course.keywords)
+    """(language, keywords) of every course, any status: the course form's suggestions."""
+    stmt = select(Course.language, Course.keywords)
     return [tuple(r) for r in db.execute(stmt).all()]

@@ -15,18 +15,36 @@ class CertificateTemplateChoice(CamelModel):
     is_default: bool = False  # the course form pre-selects the choice that has this
 
 
+class ChartRow(CamelModel):
+    id: int
+    name: str
+
+
+class ChartTitle(CamelModel):
+    name: str
+    org: str
+    band_id: int
+    grade_id: int
+
+
+class AudienceChart(CamelModel):
+    """The bands and grades chart: a course is ticked for boxes of it (only boxes with a job title exist)."""
+    bands: list[ChartRow]
+    grades: list[ChartRow]
+    titles: list[ChartTitle]
+
+
 class AuthoringOptionsOut(CamelModel):
     """The choice-lists the course form is built from: its Category select, and its Certificate Template select (the
     active templates). Each choice carries its id, which is what a course is saved with. The catalog
-    fields: the fixed levels and delivery modes, and as suggestions the languages, bands, grades and keywords the
-    courses already use (any other value may be typed)."""
+    fields: the fixed levels and delivery modes, the bands and grades chart, and as suggestions the languages and
+    keywords the courses already use (any other value may be typed)."""
     category_types: list[str]
     certificate_template_options: list[CertificateTemplateChoice] = []
     levels: list[str] = []
     delivery_modes: list[str] = []
     language_options: list[str] = []
-    band_options: list[str] = []
-    grade_options: list[str] = []
+    audience: AudienceChart
     keyword_options: list[str] = []
 
 
@@ -86,6 +104,8 @@ class TenantCourseOut(CamelModel):
     keywords: list[str] = []
     bands: list[str] = []
     grades: list[str] = []
+    audience_org: str | None = None
+    audience_cells: list[str] = []
     delivery_mode: str | None = None
     language: str | None = None
     enrollment_open: bool = True

@@ -4,6 +4,7 @@ from __future__ import annotations
 from fastapi import BackgroundTasks, HTTPException, Request, Response, status
 from sqlalchemy.exc import IntegrityError
 
+from ..core.constants import EXPORT_COMPANY_NAME
 from ..core.utils import fmt_datetime, utcnow
 from ..core.enums import AuditOutcome, EnrollmentStatus, ModuleProgressStatus, OverallRating
 from ..models import CourseFeedback, LmsCertificate, QuizAttempt
@@ -92,7 +93,7 @@ def my_learning_export(ctx: AuthContext) -> Response:
         f"Email: {ctx.user.email or ''}", f"Code: {ctx.user.employee_code or ''}",
     ]
     grid = [
-        [ctx.org_name], [report], *[[w] for w in who], [f"Downloaded: {fmt_datetime(utcnow())}"], [],
+        [EXPORT_COMPANY_NAME], [report], *[[w] for w in who], [f"Downloaded: {fmt_datetime(utcnow())}"], [],
         ["Course", "Category", "Start", "End", "Due", "Status", "Progress %", "Expired", "Certificate No"],
         *[[
             i.course_name, i.category, i.start_date, i.end_date, i.due_date, i.status.value, i.progress_pct,

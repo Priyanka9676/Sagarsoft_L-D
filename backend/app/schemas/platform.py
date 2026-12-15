@@ -1,9 +1,10 @@
 """Schemas of the application's own administration: course categories and the audit log."""
 from typing import Annotated, Any, Literal
 
-from pydantic import StringConstraints
+from pydantic import AfterValidator, StringConstraints
 
 from .common import CamelModel, Paged, UtcDateTime
+from .courses import clean_master_name
 
 CategoryName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 CategoryText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
@@ -28,6 +29,33 @@ class CategoryUpdate(CamelModel):
     name: CategoryName | None = None
     description: CategoryText | None = None
     status: Literal["Active", "Inactive"] | None = None
+
+
+MasterName = Annotated[str, AfterValidator(clean_master_name)]  # one grade or band
+
+
+class MasterOut(CamelModel):
+    id: int
+    name: str
+    status: str
+
+
+class MasterIn(CamelModel):
+    name: MasterName
+
+
+class MasterUpdate(CamelModel):
+    """Fields not sent are left alone."""
+
+    name: MasterName | None = None
+    status: Literal["Active", "Inactive"] | None = None
+
+
+class JobTitleOut(CamelModel):
+    name: str
+    org: str
+    band: str
+    grade: str
 
 
 class AuditEntryOut(CamelModel):

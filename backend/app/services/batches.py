@@ -14,7 +14,7 @@ from ..repositories.scope import find_course
 from ..schemas.common import PageParams, paged
 from ..schemas.learning import BatchCreatedOut, BatchCreateIn, BatchMemberOut, BatchOut, BatchSummaryOut, RejectIn
 from ..core.security import AuthContext
-from . import audit, settings as settings_service
+from . import audience, audit, settings as settings_service
 from .enrollments import create_enrollments
 from ..notifications.services import events as notification_events
 
@@ -62,8 +62,8 @@ def create_batch(
     skipped = 0
     user_ids = list(dict.fromkeys(body.user_ids))
     if user_ids:
-        found = {u.id for u in user_repo.users_by_ids(db, user_ids, active_only=True)}
-        if found != set(user_ids):
+        users = user_repo.users_by_ids(db, user_ids, active_only=True)
+        if {u.id for u in users} != set(user_ids):
             raise HTTPException(status.HTTP_404_NOT_FOUND, "One or more users were not found")
         assigned = repo.assigned_user_reasons(db, course.id, today, user_ids)
         if assigned:
@@ -72,10 +72,12 @@ def create_batch(
                 {"detail": "One or more users are already assigned to this course", "userIds": sorted(assigned)},
                 status_code=status.HTTP_409_CONFLICT,
             )
+        audience.require_in_audience(db, course, users)
     else:
         user_ids, skipped = user_repo.resolve_batch_candidates(
             db, course.id, today, department=filter_value(body.department),
             location=filter_value(body.location), exclude_ids=list(dict.fromkeys(body.exclude_user_ids)),
+            designations=audience.allowed_designations(db, course),
         )
         if not user_ids:
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "No eligible users for the selected filters")

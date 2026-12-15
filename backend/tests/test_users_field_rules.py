@@ -1,6 +1,7 @@
 """The fields of a user created or edited through the API follow the same rules as the Excel import: name (letters, single
-spaces), email (at most 255 characters), and location and designation (letters, numbers, hyphens, single
-spaces). They are checked on the request models. A department is checked against the departments table (test_departments)."""
+spaces), email (at most 255 characters), and location (letters, numbers, hyphens, single spaces). They are
+checked on the request models. Department and designation are checked against their tables (test_departments,
+test_audience)."""
 from __future__ import annotations
 
 import pytest
@@ -8,7 +9,7 @@ from pydantic import ValidationError
 
 from app.schemas.admin import UserCreateIn, UserOut, UserPatchIn
 
-FIELDS = ["location", "designation"]
+FIELDS = ["location"]
 
 
 def _create(**fields) -> UserCreateIn:

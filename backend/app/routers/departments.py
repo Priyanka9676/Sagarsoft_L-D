@@ -1,4 +1,4 @@
-"""/lms/departments: the list the user form's Department drop-down offers."""
+"""/lms/departments: the list the Department drop-downs offer."""
 from fastapi import APIRouter, Depends
 
 from ..core.security import AuthContext, require_privilege
