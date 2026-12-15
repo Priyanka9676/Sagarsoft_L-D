@@ -88,7 +88,18 @@ def render_grid(
                 if offset % 2:
                     c.fill = stripe
         ws.freeze_panes = ws.cell(row=head + 1, column=1)
-        ws.auto_filter.ref = f"A{head}:{get_column_letter(cols)}{max(table_end, head + 1)}"
+        last = max(table_end, head + 1)
+        ref = f"A{head}:{get_column_letter(cols)}{last}"
+        names = [str(v) for v in data[head - 1]]
+        if table_end > head and all(names) and len(set(n.lower() for n in names)) == len(names):
+            # A real Excel table: its filter and sort buttons work in desktop Excel and in Excel for the web (a plain filter
+            # over a range is not always honoured there). No table style: the borders and stripes above stay.
+            from openpyxl.worksheet.table import Table, TableStyleInfo
+            grid_table = Table(displayName="ReportTable", ref=ref)
+            grid_table.tableStyleInfo = TableStyleInfo(name=None, showRowStripes=False)
+            ws.add_table(grid_table)
+        else:  # no rows, or headings a table cannot have (empty, repeated): the plain filter
+            ws.auto_filter.ref = ref
     for r in bold_rows:
         for c in ws[r + 1]:
             c.font = Font(bold=True)

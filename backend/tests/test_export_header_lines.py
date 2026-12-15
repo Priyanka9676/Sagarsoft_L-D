@@ -35,7 +35,7 @@ def test_my_learning_export_ends_with_the_figures_of_the_page_cards(learner, wor
     # the table's filter stops above them, so sorting or filtering it never moves the figures
     header_row = next(r for r in range(1, ws.max_row + 1) if ws.cell(row=r, column=1).value == "Course")
     last_course_row = ws.max_row - 8
-    assert ws.auto_filter.ref == f"A{header_row}:I{max(last_course_row, header_row + 1)}"
+    assert [t.ref for t in ws.tables.values()] == [f"A{header_row}:I{max(last_course_row, header_row + 1)}"]  # an Excel table: its buttons filter and sort
 
 
 def test_report_titles_end_with_who_downloaded(learner, world):

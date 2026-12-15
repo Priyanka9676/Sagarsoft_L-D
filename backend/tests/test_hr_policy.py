@@ -493,6 +493,7 @@ class TestReports:
         assert r.status_code == 200, r.text
         assert r.headers["content-disposition"].startswith("attachment") and ".xlsx" in r.headers["content-disposition"]
         sheet = load_workbook(BytesIO(r.content)).active
+        assert sheet.tables and not sheet.auto_filter.ref  # a real Excel table, so its filter and sort buttons work
         grid = [[c for c in row] for row in sheet.iter_rows(values_only=True)]
         head = next(i for i, row in enumerate(grid) if row and row[0] in ("Policy Name", "Employee ID", "Department"))
         assert len([row for row in grid[head + 1:] if any(v is not None for v in row)]) == rows
