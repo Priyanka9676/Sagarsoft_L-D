@@ -34,8 +34,14 @@ function setup(o: Opts = {}) {
       return HttpResponse.json({
         locations: ['Hyderabad', 'Pune'],
         departments: ['Finance', 'HR'],
+        bands: ['Doer', 'Trainee'],
+        grades: ['G1', 'G2'],
       })
     }),
+    http.get(url('/lms/job-titles'), () => HttpResponse.json([
+      { name: 'Engineer', org: 'Tech', band: 'Doer', grade: 'G2' },
+      { name: 'Trainee', org: 'Support', band: 'Trainee', grade: 'G1' },
+    ])),
     http.get(url('/lms/users'), ({ request }) => {
       userQueries.push(Object.fromEntries(new URL(request.url).searchParams))
       const items = o.items ?? ITEMS
@@ -50,6 +56,17 @@ function setup(o: Opts = {}) {
       if (o.conflict) return HttpResponse.json({ detail: 'Some learners are already assigned.', userIds: o.conflict }, { status: 409 })
       if (o.createError) return HttpResponse.json({ detail: o.createError.detail }, { status: o.createError.status })
       return HttpResponse.json({ batchId: 'b-1', addedCount: 42, skippedCount: 8 }, { status: 201 })
+    }),
+  )
+  server.use(
+    http.post(url('/lms/batches/multiple'), async ({ request }) => {
+      const body = (await request.json()) as Record<string, unknown>
+      created.push(body)
+      const one = { batchId: 'b-1', addedCount: 1, skippedCount: 0 }
+      return HttpResponse.json({
+        batches: [{ ...one, courseId: 1, courseName: 'Workplace Safety' }],
+        addedCount: 1, skippedCount: 1, skippedCourses: ['POSH Awareness'],
+      }, { status: 201 })
     }),
   )
   return { userQueries, filterQueries, created }
@@ -90,7 +107,17 @@ describe('create batch: location -> department -> users', () => {
 
     await pick('Department', 'HR') // available while location is All
     await pick('Location', 'Pune')
-    expect(screen.getByRole('combobox', { name: 'Department' }).closest('.ant-select')).toHaveTextContent('HR')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Department' }))
+    await waitFor(() => expect(optionRows().find((r) => r.textContent === 'HR')).toHaveClass('ant-select-item-option-selected'))
+    restore()
+  })
+
+  it('several departments at once are sent comma-separated', async () => {
+    const s = setup()
+    const { restore } = await openModal()
+    await pick('Department', 'Finance')
+    await pick('Department', 'HR')
+    await waitFor(() => expect(s.userQueries.some((q) => q.department === 'Finance,HR')).toBe(true))
     restore()
   })
 
@@ -100,7 +127,7 @@ describe('create batch: location -> department -> users', () => {
     await pick('Course', 'Workplace Safety')
     await pick('Category', 'Compliance')
     const course = () => screen.getByRole('combobox', { name: 'Course' })
-    expect(course().closest('.ant-select')).toHaveTextContent('Select a course')
+    expect(course().closest('.ant-select')).toHaveTextContent('Select one or more courses')
     await userEvent.click(course())
     const names = () => optionRows().map((r) => r.textContent)
     await waitFor(() => expect(names()).toContain('POSH Awareness'))
@@ -119,6 +146,30 @@ describe('create batch: location -> department -> users', () => {
     expect(s.userQueries[0]).not.toHaveProperty('location')
     await pick('Location', 'Pune')
     await waitFor(() => expect(s.userQueries.some((q) => q.location === 'Pune' && q.courseId === '1')).toBe(true))
+    restore()
+  })
+
+  it('narrows the employees by the Organisation, Band and Grade drop-downs', async () => {
+    const s = setup()
+    const { restore } = await openModal()
+    await waitFor(() => expect(s.userQueries.length).toBeGreaterThan(0))
+    expect(s.userQueries[0]).not.toHaveProperty('band')
+    // several bands at once
+    await pick('Band', 'Doer')
+    await pick('Band', 'Trainee')
+    await waitFor(() => expect(s.userQueries.some((q) => q.band === 'Doer,Trainee')).toBe(true))
+    // choosing an organisation drops the band it does not have
+    await pick('Organisation', 'Tech Org')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Band' }))
+    // only the bands the Tech organisation has
+    const option = await waitFor(() => {
+      const found = optionRows().find((r) => r.textContent === 'Doer')
+      expect(found).toBeTruthy()
+      return found!
+    })
+    expect(option).toBeInTheDocument()
+    await pick('Grade', 'G2 · Engineer')
+    await waitFor(() => expect(s.userQueries.some((q) => q.org === 'Tech' && q.band === 'Doer' && q.grade === 'G2')).toBe(true))
     restore()
   })
 
@@ -145,7 +196,6 @@ describe('create batch: location -> department -> users', () => {
     const s = setup()
     const { restore } = await openModal()
     await userEvent.type(screen.getByLabelText('Batch Name'), 'Q4 Safety wave')
-    await pick('Course', 'Workplace Safety')
     await pick('Assign Type', 'All Employees')
     await screen.findByText(/42 employees will be added/)
     expect(screen.queryByRole('combobox', { name: 'Select Users' })).not.toBeInTheDocument()
@@ -179,6 +229,27 @@ describe('create batch: location -> department -> users', () => {
     await waitFor(() => expect(s.created).toHaveLength(1))
     expect(s.created[0]).toMatchObject({ userIds: [1] })
     expect(s.created[0]).not.toHaveProperty('location')
+    restore()
+  })
+
+  it('several courses: asks for one batch each, without a course on the user list', async () => {
+    const s = setup()
+    const { restore } = await openModal()
+    await pick('Course', 'POSH Awareness')
+    await waitFor(() => expect(s.userQueries.some((q) => !('courseId' in q))).toBe(true))
+    expect(screen.getByText('Each course gets its own batch with the same name, dates and learners.')).toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Batch Name'), 'Two at once')
+    await pick('Assign Type', 'All Employees')
+    await screen.findByText(/to each of the 2 batches/)
+    const [start, end] = screen.getAllByPlaceholderText(/Start date|End date/)
+    await userEvent.type(start, '2099-01-10{enter}')
+    await userEvent.type(end, '2099-01-20{enter}')
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create 2 Batches' }))
+    await waitFor(() => expect(s.created).toHaveLength(1))
+    expect(s.created[0]).toMatchObject({ courseIds: [1, expect.any(Number)], name: 'Two at once' })
+    expect(s.created[0]).not.toHaveProperty('courseId')
+    expect(s.created[0]).not.toHaveProperty('userIds') // the server picks them course by course
+    await screen.findByText('1 batch created: 1 added, 1 skipped (already assigned). No batch for POSH Awareness: nobody left to add')
     restore()
   })
 

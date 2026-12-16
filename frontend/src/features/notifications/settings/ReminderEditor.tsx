@@ -1,4 +1,5 @@
-import { Select, Tag } from 'antd'
+import { Tag } from 'antd'
+import { Select } from '../../../components/ui/Select'
 import { Plus } from 'lucide-react'
 import { REMINDER_CHOICES, dayLabel } from './meta'
 

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Button, DatePicker, Form, Input, Modal, Select, Tag } from 'antd'
+import { Alert, Button, DatePicker, Form, Input, Modal, Tag } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { Ban, BookOpen, CalendarClock, CalendarPlus, Clock, ExternalLink, Globe, MapPin, Pencil, UserRound, Users } from 'lucide-react'
 import { listBatches } from '../../api/learning'
 import { cancelCalendarEvent, createCalendarEvent, updateCalendarEvent } from '../../api/calendar'

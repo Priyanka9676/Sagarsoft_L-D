@@ -165,7 +165,7 @@ export function validateCertMonths(value: string): string | null {
 export const INSTRUCTOR_MAX = 150
 export const LANGUAGE_MAX = 40
 export const KEYWORD_MAX = 40
-export const KEYWORDS_MAX = 20
+export const KEYWORDS_MAX = 5
 /** one band or grade, and how many a course may list */
 export const TAG_MAX = 30
 export const TAGS_MAX = 20

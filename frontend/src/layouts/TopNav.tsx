@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
+import { ProductName } from '../components/ui/ProductName'
+import { isCompanyName } from '../brand/brandIdentity'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Dropdown } from 'antd'
 import { ChevronDown } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { useBrandIdentity } from '../brand/BrandContext'
-import { LndTag } from '../components/ui/LndTag'
 import { firstAllowedPath, matchItem, visibleGroups } from './navConfig'
 
 /** The employee's menu: one bar across the top in the brand's primary colour, in place of the sidebar.
@@ -27,11 +28,16 @@ export function TopNav({ children }: { children: ReactNode }) {
         <Link to={firstAllowedPath(has) ?? '/'} aria-label="Go to Dashboard" className="lms-topnav-brand">
           {identity?.logoUrl ? (
             <img className="lms-topnav-logo" src={identity.logoUrl} alt={identity.name ?? 'Logo'} />
+          ) : isCompanyName(identity?.name) ? (
+            <>
+              <img className="lms-topnav-lockup" src="/sagarsoft-logo-white.png" alt="Sagarsoft" />
+              <ProductName />
+            </>
           ) : (
             <>
               <img className="lms-topnav-mark" src="/sagarsoft-mark.png" alt="" />
               <span className="lms-topnav-name font-display">
-                {identity?.name ?? 'Sagarsoft'} <LndTag name={identity?.name ?? 'Sagarsoft'} />
+                {identity?.name}
               </span>
             </>
           )}

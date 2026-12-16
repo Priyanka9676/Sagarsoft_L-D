@@ -1,5 +1,5 @@
-import { Button, Input, Select, Tag } from 'antd'
-import { Search } from 'lucide-react'
+import { Button, Tag } from 'antd'
+import { Select } from '../../components/ui/Select'
 import type { LmsUser } from '../../api/types'
 import { TenantRing } from '../../components/ui/TenantLoader'
 
@@ -84,24 +84,7 @@ export function UserMultiSelect({
         filterOption={false}
         virtual={false}
         listHeight={240}
-        classNames={{ popup: { root: 'learner-dropdown' } }}
-        popupRender={(menu) => (
-          <>
-            <div className="learner-dropdown-search">
-              <Input
-                allowClear
-                autoFocus
-                aria-label="Search Learners"
-                placeholder="Search by name or employee code"
-                prefix={<Search size={14} aria-hidden="true" />}
-                value={search}
-                onChange={(ev) => onSearchChange(ev.target.value)}
-                onKeyDown={(ev) => ev.stopPropagation()}
-              />
-            </div>
-            {menu}
-          </>
-        )}
+        search={{ value: search, onChange: onSearchChange, label: 'Search Learners', placeholder: 'Search by name or employee code' }}
         loading={loading}
         suffixIcon={loading ? <TenantRing size={16} /> : undefined}
         disabled={disabled}

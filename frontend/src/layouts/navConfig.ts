@@ -1,5 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
+  BadgeCheck,
   BookOpen,
   CalendarDays,
   ChartNoAxesGantt,
@@ -12,6 +13,7 @@ import {
   FolderTree,
   History,
   GraduationCap,
+  Inbox,
   LayoutDashboard,
   LibraryBig,
   ListChecks,
@@ -89,7 +91,7 @@ export const NAV: NavGroup[] = [
       {
         path: "/course-catalog",
         label: "Course Catalog",
-        subtitle: "Search published courses by title, code, instructor, keyword, band or grade",
+        subtitle: "Search published courses by title, code, instructor or keyword",
         privilege: P.catalogView,
         icon: Compass,
       },
@@ -114,11 +116,28 @@ export const NAV: NavGroup[] = [
         icon: LibraryBig,
       },
       {
+        path: "/course-requests",
+        label: "Course Requests",
+        subtitle: "Employees asking to be enrolled",
+        privilege: P.requestApprove,
+        anyOf: [P.batchManage],
+        icon: Inbox,
+      },
+      {
         path: "/course-content",
         label: "Course Content",
         subtitle: "Edit Courses, Modules & Quiz Questions",
         privilege: P.contentView,
         icon: FileText,
+      },
+      {
+        path: "/approvals",
+        label: "Approvals",
+        subtitle: "New courses are published once they are approved",
+        privilege: P.courseApprove,
+        // authors follow their own requests here
+        anyOf: [P.contentView],
+        icon: BadgeCheck,
       },
       {
         path: "/course-announcements",
@@ -198,7 +217,7 @@ export const NAV: NavGroup[] = [
       {
         path: "/admin",
         label: "Admin Panel",
-        subtitle: "Manage users, branding and certificates",
+        subtitle: "Manage users, email, branding and certificates",
         privilege: P.userManage,
         icon: SlidersHorizontal,
       },

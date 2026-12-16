@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Dropdown, Select, Tag, Tooltip } from 'antd'
+import { Button, Dropdown, Tag, Tooltip } from 'antd'
+import { Select } from '../../../components/ui/Select'
 import { BellRing, CheckCircle2, Download, Mail, MailX, RotateCw, SkipForward } from 'lucide-react'
 import { exportNotificationLogs, getNotificationLogSummary, listNotificationLogs, resendNotification } from '../../../api/notifications'
 import type { NotificationLogItem } from '../../../api/types'

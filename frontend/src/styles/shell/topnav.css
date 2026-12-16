@@ -37,13 +37,16 @@
   max-width: 160px;
   object-fit: contain;
 }
+/* the company logo picture (mark and name), straight on the bar */
+.lms-topnav-lockup {
+  display: block;
+  width: auto;
+  height: 62px;
+}
 .lms-topnav-mark {
-  width: 42px;
-  height: 40px;
-  padding: 5px;
-  border-radius: 10px;
-  background: #fff; /* a plate: the orange mark must show on any brand colour */
-  object-fit: contain;
+  width: 82px;
+  height: 56px;
+  object-fit: contain; /* the mark as it is, with no plate behind it */
 }
 .lms-topnav-name {
   font-size: 17px;
@@ -171,7 +174,8 @@
 @media (max-width: 1299.98px) {
   .lms-topnav-inner { gap: 12px; padding: 0 16px; }
   .lms-topnav-link { padding: 0 11px; }
-  .lms-topnav-name { display: none; }
+  .lms-topnav-name,
+  .lms-topnav .product-name { display: none; }
   .lms-topnav .lms-user-pill > span.text-start { display: none !important; }
 }
 

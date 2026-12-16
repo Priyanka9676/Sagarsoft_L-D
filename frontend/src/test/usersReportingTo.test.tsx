@@ -83,11 +83,12 @@ describe('Users: "Reporting To" in the add-user popup', () => {
 })
 
 describe('Users table', () => {
-  it('shows name, employee code, email, role, location, department, designation, reporting to, status and actions', async () => {
+  it('shows the account, the employee details, both managers, status and actions', async () => {
     const { restore } = await renderApp('/admin', ALL_PRIVILEGES)
     await screen.findByText('Meera Iyer', {}, T)
     expect(screen.getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
-      'Name', 'Employee Code', 'Email', 'Role', 'Location', 'Department', 'Designation', 'Reporting To', 'Status', 'Actions',
+      'Name', 'Employee Code', 'Email', 'Role', 'Emp Type', 'DOJ', 'Location', 'Department', 'Designation', 'Reporting To',
+      'L2 Manager', 'Client', 'Experience', 'Status', 'Actions',
     ])
     restore()
   }, 30000)
@@ -96,6 +97,26 @@ describe('Users table', () => {
     const { restore } = await renderApp('/admin', ALL_PRIVILEGES)
     const row = (await screen.findByText('Meera Iyer', {}, T)).closest('tr') as HTMLElement
     expect(within(row).getByText('Vikram Shah')).toBeInTheDocument()
+    restore()
+  }, 30000)
+})
+
+describe('Users: employee details in the popup', () => {
+  it('sends what is filled in and leaves the blank ones out', async () => {
+    const sent = captureCreate()
+    const { restore } = await renderApp('/admin', ALL_PRIVILEGES)
+    await userEvent.click(await screen.findByRole('button', { name: /add user/i }, T))
+    const dialog = within(await screen.findByRole('dialog', {}, T))
+    await userEvent.type(dialog.getByLabelText(/^Full Name/), 'New Person')
+    await userEvent.type(dialog.getByLabelText('Employee Code'), 'NEW1')
+    await userEvent.type(dialog.getByLabelText(/^Client/), 'Acme Corp')
+    await userEvent.click(dialog.getByLabelText('Emp Type'))
+    await userEvent.click((await screen.findAllByTitle('Contract', {}, T))[0])
+    await userEvent.click(dialog.getByRole('button', { name: /create user/i }))
+    await waitFor(() => expect(sent.body).toBeDefined(), T)
+    expect(sent.body).toMatchObject({ client: 'Acme Corp', empType: 'Contract' })
+    expect(sent.body).not.toHaveProperty('dateOfJoining')
+    expect(sent.body).not.toHaveProperty('l2ManagerUserId')
     restore()
   }, 30000)
 })

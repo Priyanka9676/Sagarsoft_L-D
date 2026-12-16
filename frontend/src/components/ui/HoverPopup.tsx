@@ -16,6 +16,7 @@ export function HoverPopup({
   anchorClassName = '',
   accent,
   width = 380,
+  rise = 40,
   children,
 }: {
   content: () => ReactNode
@@ -24,6 +25,8 @@ export function HoverPopup({
   /** the popup's accent colour (--accent) */
   accent?: string
   width?: number
+  /** how far above the hovered element's top the popup starts (a small thumbnail needs some; a card none) */
+  rise?: number
   children: ReactNode
 }) {
   const anchorRef = useRef<HTMLSpanElement>(null)
@@ -51,7 +54,7 @@ export function HoverPopup({
     const r = el.getBoundingClientRect()
     const side = r.right + 14 + width <= window.innerWidth - 8 ? 'right' : 'left'
     const left = side === 'right' ? r.right + 14 : Math.max(8, r.left - 14 - width)
-    setPopup({ top: r.top - 40, left, side, anchor: r.top + r.height / 2 })
+    setPopup({ top: r.top - rise, left, side, anchor: r.top + r.height / 2 })
   }
 
   // Once its height is known, keep the popup under the app's top bar and above the bottom of the window.

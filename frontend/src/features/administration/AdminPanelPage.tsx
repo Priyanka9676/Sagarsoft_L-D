@@ -6,10 +6,12 @@ import { P } from '../../auth/privileges'
 import BrandingTab from './BrandingTab'
 import BulkUploadTab from './BulkUploadTab'
 import CertificateTab from './CertificateTab'
+import EmailSettingsTab from './EmailSettingsTab'
 import UsersTab from './UsersTab'
 
 /**
- * Admin Panel: user management, bulk upload of users, the login branding and the certificate templates. Other LMS
+ * Admin Panel: user management, bulk upload of users, the e-mail provider, the login branding and the certificate
+ * templates. Other LMS
  * settings live in LMS Admin > Settings.
  */
 export default function AdminPanelPage() {
@@ -18,6 +20,7 @@ export default function AdminPanelPage() {
   const tabs: { key: string; label: string; show: boolean; render: () => ReactNode }[] = [
     { key: 'users', label: 'Users', show: true, render: () => <UsersTab /> },
     { key: 'bulk', label: 'Bulk Upload', show: has(P.userManage), render: () => <BulkUploadTab /> },
+    { key: 'email', label: 'Email Settings', show: has(P.settingsManage), render: () => <EmailSettingsTab /> },
     { key: 'branding', label: 'Branding', show: has(P.settingsManage), render: () => <BrandingTab /> },
     { key: 'certificate', label: 'Certificate', show: has(P.settingsManage), render: () => <CertificateTab /> },
   ].filter((t) => t.show)

@@ -5,6 +5,7 @@ import type {
   CompletionRow,
   Course,
   CourseDetail,
+  EmailSettings,
   LmsSettings,
   LmsUser,
   Me,
@@ -70,10 +71,14 @@ const ALL_PRIVS = [
   "batch.approve",
   "enrollment.manage",
   "content.view",
+  "course.approve",
+  "report.organization.view",
   "learning.view",
   "training_history.view",
   "calendar.view",
   "course_catalog.view",
+  "enrollment.request",
+  "enrollment.request.approve",
   "learning.launch",
   "progress.write_own",
   "certificate.view_own",
@@ -86,6 +91,7 @@ const LEARNER_PRIVS = [
   "training_history.view",
   "calendar.view",
   "course_catalog.view",
+  "enrollment.request",
   "learning.launch",
   "progress.write_own",
   "certificate.view_own",
@@ -98,6 +104,8 @@ const privNames: Record<string, string> = {
   "training_history.view": "My Training History",
   "calendar.view": "Calendar",
   "course_catalog.view": "Course Catalog",
+  "enrollment.request": "Request to Enroll",
+  "enrollment.request.approve": "Approve Team Requests",
   "learning.launch": "Launch Courses",
   "progress.write_own": "Save Own Course Progress",
   "certificate.view_own": "View Own Certificates",
@@ -122,12 +130,14 @@ const privNames: Record<string, string> = {
   "batch.approve": "Approve or Reject Batches",
   "enrollment.manage": "Manage Enrollments",
   "content.view": "View LMS Content",
+  "course.approve": "Approve or Reject Courses",
+  "report.organization.view": "Organisation-wide Reports",
 };
 const moduleOf = (code: string) => {
   if (code.startsWith("dashboard")) return "dashboard";
   if (/^(learning|progress|certificate\.view_own|feedback)/.test(code)) return "self_service";
   if (code.startsWith("report")) return "reports";
-  if (/^(batch|enrollment|content|calendar)/.test(code))
+  if (/^(batch|enrollment|content|course\.approve|calendar)/.test(code))
     return "learning_mgmt";
   return "administration";
 };
@@ -201,7 +211,8 @@ const users: LmsUser[] = Array.from({ length: 48 }, (_, i) => {
   };
 });
 /** A user as the API returns it: with the name of whoever they report to. */
-const withManager = (u: LmsUser) => ({ ...u, managerName: users.find((m) => m.id === u.managerUserId)?.name ?? null });
+const nameOf = (id?: number | null) => users.find((m) => m.id === id)?.name ?? null;
+const withManager = (u: LmsUser) => ({ ...u, managerName: nameOf(u.managerUserId), l2ManagerName: nameOf(u.l2ManagerUserId) });
 
 /** Roles a user may report to; the API refuses any other person as "Reporting to" (422). */
 const REPORTING_ROLES: readonly string[] = ["admin", "hr", "manager"];
@@ -424,6 +435,21 @@ let batches: BatchDetail[] = [
   },
 ];
 
+let emailSettings: EmailSettings = {
+  saved: false,
+  provider: "smtp",
+  hasBrevoApiKey: false,
+  senderEmail: "",
+  senderName: "",
+  smtpHost: "",
+  smtpPort: 587,
+  smtpUsername: "",
+  hasSmtpPassword: false,
+  smtpFrom: "",
+  smtpStarttls: true,
+  emailOn: true,
+  configured: false,
+};
 let settings: LmsSettings = {
   batchApprovalRequired: true,
   certValidMonths: 12,
@@ -552,7 +578,9 @@ const completionRows: CompletionRow[] = Array.from({ length: 37 }, (_, i) => {
     email: `${users[i + 2].employeeCode}@example.test`.toLowerCase(),
     employeeCode: users[i + 2].employeeCode,
     department: users[i + 2].department ?? "",
-    location: users[i + 2].location ?? "",
+        org: i % 2 ? "Support" : "Tech",
+    band: `B${(i % 3) + 1}`,
+    grade: `G${(i % 4) + 1}`,
     courseName: courses[i % 3].name,
     category: courses[i % 3].category,
     batchName: "Batch " + ((i % 3) + 1),
@@ -757,6 +785,7 @@ const table: [RouteKey, string, Handler][] = [
       totalAcknowledgements: 0,
     }),
   ],
+  ["AUTH_SSO_CONFIG", "GET", () => ({ enabled: false })],
   [
     "AUTH_LOGIN",
     "POST",
@@ -895,7 +924,7 @@ const table: [RouteKey, string, Handler][] = [
       return st(201, { ...withManager(u), temporaryPassword: "Temp#1234" });
     },
   ],
-  ["USERS_EXPORT", "GET", () => ({ blobText: "Employee Name,Employee Code,EmailID,Location,Department,Designation,Gender,Status\n", filename: "users_template.xlsx" })],
+  ["USERS_EXPORT", "GET", () => ({ blobText: "Emp Type,Group,Emp ID,Emp Name,DOJ,Band,Grade,Designation,L1 Manager,L2 Manager,Client,Total Experience,Corporate Mail ID,Department,Location,Gender,Status\n", filename: "users_template.xlsx" })],
   [
     "USERS_IMPORT",
     "POST",
@@ -908,9 +937,9 @@ const table: [RouteKey, string, Handler][] = [
       if (/bad/i.test(name))
         return rejected([
           "Row 3: Location can contain letters, numbers and hyphens only, with a single space between words (at most 120 characters)",
-          "Row 3: EmailID is not a valid email address",
-          "Row 5: Employee Code 'EMP1' is repeated: it is already used in row 2",
-          "Row 7: Employee Name is required",
+          "Row 3: Corporate Mail ID is not a valid email address",
+          "Row 5: Emp ID 'EMP1' is repeated: it is already used in row 2",
+          "Row 7: Emp Name is required",
         ]);
       return { created: 2, updated: 1, skipped: 0 };
     },
@@ -1021,6 +1050,24 @@ const table: [RouteKey, string, Handler][] = [
       return st(204);
     },
   ],
+  ["EMAIL_SETTINGS", "GET", () => emailSettings],
+  [
+    "EMAIL_SETTINGS",
+    "PUT",
+    (c) => {
+      const { brevoApiKey, smtpPassword, ...rest } = c.body;
+      emailSettings = {
+        ...emailSettings,
+        ...rest,
+        saved: true,
+        configured: true,
+        hasBrevoApiKey: emailSettings.hasBrevoApiKey || !!brevoApiKey,
+        hasSmtpPassword: emailSettings.hasSmtpPassword || !!smtpPassword,
+      };
+      return emailSettings;
+    },
+  ],
+  ["EMAIL_SETTINGS_TEST", "POST", () => ({ status: "sent", error: null })],
   [
     "NOTIFICATION_TYPES",
     "GET",
@@ -1226,8 +1273,10 @@ const table: [RouteKey, string, Handler][] = [
       const rows = completionRows.filter(
         (r) =>
           (!c.query.status || r.status === c.query.status) &&
-          (!c.query.location || r.location === c.query.location) &&
-          (!c.query.department || r.department === c.query.department) &&
+          (!c.query.org || c.query.org.split(",").includes(r.org ?? "")) &&
+          (!c.query.band || c.query.band.split(",").includes(r.band ?? "")) &&
+          (!c.query.grade || c.query.grade.split(",").includes(r.grade ?? "")) &&
+          (!c.query.department || c.query.department.split(",").includes(r.department ?? "")) &&
           (!c.query.q ||
             (r.employeeCode ?? '')
               .toLowerCase()
@@ -1251,13 +1300,16 @@ const table: [RouteKey, string, Handler][] = [
     "REPORT_COMPLETION_FILTERS",
     "GET",
     () => ({
-      locations: ["Pune", "Mumbai"],
-      departments: DEPARTMENTS,
-      courses: courses.map((c, i) => ({
-        id: c.id,
-        name: c.name,
-        locations: i % 2 ? ["Mumbai"] : ["Pune"],
+      titles: Array.from({ length: 12 }, (_, i) => ({
+        name: `Title ${i + 1}`,
+        org: i % 2 ? "Support" : "Tech",
+        band: `B${(i % 3) + 1}`,
+        grade: `G${(i % 4) + 1}`,
       })),
+      bands: ["B1", "B2", "B3"],
+      grades: ["G1", "G2", "G3", "G4"],
+      departments: DEPARTMENTS,
+      courses: courses.map((c) => ({ id: c.id, name: c.name })),
       batches: [
         { batchId: "00000000-0000-0000-0000-000000000001", name: "Batch 1", courseId: courses[0].id },
         { batchId: "00000000-0000-0000-0000-000000000002", name: "Batch 2", courseId: courses[1].id },
@@ -1381,7 +1433,7 @@ const table: [RouteKey, string, Handler][] = [
           employeeCode: r.employeeCode,
           employeeName: r.employeeName,
           email: r.email,
-          location: r.location,
+          location: users[r.enrollmentId + 1].location,
           department: r.department,
           courseName: r.courseName,
           category: r.category ?? "Uncategorised",
@@ -1761,6 +1813,12 @@ const table: [RouteKey, string, Handler][] = [
         c.query,
       ),
   ],
+  // the mock has no course waiting for approval
+  [
+    "COURSE_APPROVALS",
+    "GET",
+    (c) => ({ ...(page([], c.query) as object), counts: { pending: 0, approved: 0, rejected: 0 } }),
+  ],
   // before "BATCH" ({batchId}), which would otherwise match "summary"
   [
     "BATCHES_SUMMARY",
@@ -2135,6 +2193,7 @@ export async function mockTransport(init: MockInit): Promise<MockResult> {
   if (
     !sessionUser &&
     pathname !== ROUTES.AUTH_LOGIN &&
+    pathname !== ROUTES.AUTH_SSO_CONFIG &&
     pathname !== ROUTES.AUTH_REFRESH &&
     pathname !== ROUTES.HEALTH
   ) {

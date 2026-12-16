@@ -119,3 +119,20 @@
   color: var(--shell-primary); background: color-mix(in srgb, var(--shell-surface) 95%, transparent); box-shadow: 0 2px 8px color-mix(in srgb, var(--shell-shade) 25%, transparent);
 }
 .lms-content-page .course-grid-quick-slot:has(button:disabled) { cursor: not-allowed; }
+
+/* ---- Courses tab: an even row of numbers, cards that lift, and the next step on a course without modules ---- */
+@media (min-width: 992px) { .lms-content-page .course-stats > .col { flex: 1 1 0; } }
+.lms-content-page .course-stats .stat-card { height: 100%; border-color: var(--shell-line-100); box-shadow: 0 2px 10px color-mix(in srgb, var(--shell-side) 5%, transparent); }
+.lms-content-page .course-grid-card { border-radius: 16px; transition: transform 160ms ease, box-shadow 160ms ease, border-color 160ms ease; }
+.lms-content-page .course-grid-card:hover { transform: translateY(-3px); border-color: var(--shell-primary-soft); box-shadow: 0 14px 28px -16px color-mix(in srgb, var(--shell-side) 45%, transparent); }
+.lms-content-page .course-grid-name { min-height: 0; }
+.lms-content-page .course-grid-body { display: flex; flex-direction: column; flex: 1 1 auto; }
+.lms-content-page .course-grid-facts { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--shell-line-100); }
+.lms-content-page .course-grid-next { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+.lms-content-page .course-grid-next .course-grid-warn { margin: 0; }
+.lms-content-page .course-grid-add {
+  display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; height: 28px; padding: 0 10px; border: 1px solid var(--shell-primary-soft); border-radius: 8px;
+  background: var(--shell-tint-100); color: var(--shell-primary); font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.lms-content-page .course-grid-add:hover { background: var(--shell-primary); border-color: var(--shell-primary); color: var(--shell-on-primary); }
+@media (prefers-reduced-motion: reduce) { .lms-content-page .course-grid-card, .lms-content-page .course-grid-card:hover { transform: none; transition: none; } }

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Segmented, Select } from 'antd'
+import { Segmented } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { ArrowLeft, Bell } from 'lucide-react'
 import { participationReport, sendReminders } from '../../api/reports'
 import type { ParticipationDim, ParticipationRow, ParticipationView } from '../../api/types'

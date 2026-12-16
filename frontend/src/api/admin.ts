@@ -1,7 +1,7 @@
 import { REFERENCE_TTL_MS, buildPath, downloadFile, get, invalidate, patch, post, put, type Query } from './client'
 import type {
   CertificateTemplateInput, CertificateTemplateUpdate, CreatedUser, LmsSettings, LmsUser, Privilege, Role,
-  ReportingToOption, TenantCertificateTemplate, UserFilterOptions, UserImportResult, UserInput, UsersPage,
+  ReportingToOption, TenantCertificateTemplate, UserFilterOptions, UserImportResult, AzureSyncResult, UserInput, UsersPage,
 } from './types'
 
 /** API paths used by this module (relative to VITE_API_BASE_URL). {param} placeholders are filled by buildPath. */
@@ -13,6 +13,7 @@ export const adminPaths = {
   JOB_TITLES: '/lms/job-titles',
   USERS_EXPORT: '/lms/users/export',
   USERS_IMPORT: '/lms/users/import',
+  USERS_SYNC_AZURE: '/lms/users/sync-azure',
   USER: '/lms/users/{id}',
   USER_RESET_PASSWORD: '/lms/users/{id}/reset-password',
   ROLES: '/lms/roles',
@@ -74,6 +75,8 @@ export function importUsers(file: File) {
   form.append('file', file)
   return post<UserImportResult>(adminPaths.USERS_IMPORT, { form })
 }
+/** Employees from Microsoft (Azure); `dryRun` only reports what would change. */
+export const syncAzureUsers = (dryRun: boolean) => post<AzureSyncResult>(adminPaths.USERS_SYNC_AZURE, { query: { dryRun } })
 export const resetUserPassword = (id: number) => post<{ temporaryPassword: string }>(buildPath(adminPaths.USER_RESET_PASSWORD, { id }))
 
 // ---- roles and privileges (reference data, cached) ----

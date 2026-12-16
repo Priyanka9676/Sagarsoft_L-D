@@ -171,6 +171,8 @@
 .doc-sheet-tab { flex: none; padding: 4px 12px; border: 1px solid var(--shell-line-200); border-radius: 8px; background: transparent; color: var(--shell-text-500); font-size: 12.5px; }
 .doc-sheet-tab.is-active { border-color: var(--shell-primary); background: var(--shell-primary); color: var(--shell-on-primary); }
 .module-preview-body, .module-html { display: flow-root; }
+.module-html a { color: var(--shell-primary); text-decoration: underline; overflow-wrap: anywhere; }
+.module-html iframe { display: block; width: 100%; max-width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; margin: 6px 0; }
 /* video modules have two extra fields (link, size), so their drop area is a little shorter to keep the form on one screen */
 .media-drop.is-compact:not(.has-file) { min-height: 110px; }
 

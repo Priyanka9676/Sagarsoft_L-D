@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { AzureSyncButton } from './AzureSyncButton'
 // import { useNavigate } from 'react-router-dom' // only the Bulk upload button used it (commented out below)
-import { Alert, Button, ConfigProvider, Form, Input, Modal, Select } from 'antd'
+import { Alert, Button, ConfigProvider, Form, Input, InputNumber, Modal } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { KeyRound, LucideProvider, PenLine, /* Upload, */ UserPlus } from 'lucide-react'
 import { createUser, getUserFilterOptions, listDepartments, listJobTitles, listReportingTo, listRoles, listUsers, resetUserPassword, updateUser } from '../../api/admin'
 import type { LmsUser, RoleCode, UserInput } from '../../api/types'
@@ -22,7 +24,7 @@ import { useSearchText, useUrlFilters } from '../../hooks/useUrlFilters'
 import { CODE_MAX, NAME_MAX, PLACE_MAX, validateCode, validateName, validatePlace } from '../../utils/validation'
 import { ContentTable } from '../learning-management/content/ContentTable'
 import { useContentTheme } from '../learning-management/content/contentTheme'
-import { Pager, ReportPage } from '../reports/reportUi'
+import { fmtDate, Pager, ReportPage } from '../reports/reportUi'
 
 interface FormValues extends Omit<UserInput, 'roleCode'> { roleCode: string; isActive?: boolean }
 
@@ -80,6 +82,11 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
           ...rest,
           name: rest.name.trim(),
           managerUserId: rest.managerUserId ?? null,
+          l2ManagerUserId: rest.l2ManagerUserId ?? null,
+          empType: rest.empType ?? null,
+          dateOfJoining: rest.dateOfJoining || null,
+          client: rest.client?.trim() || null,
+          totalExperience: rest.totalExperience ?? null,
           // cleared fields: a blank email or gender is sent as null, so it is removed rather than refused or ignored
           email: rest.email?.trim() || null,
           gender: rest.gender ?? null,
@@ -92,9 +99,11 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
         onSaved()
       } else {
         // optional fields: blanks are left out rather than sent as ''
-        const { employeeCode, email, ...others } = v
+        const { employeeCode, email, dateOfJoining, client, ...others } = v
         const created = await createUser({
           ...others,
+          ...(dateOfJoining ? { dateOfJoining } : {}),
+          ...(client?.trim() ? { client: client.trim() } : {}),
           name: others.name.trim(),
           ...(email?.trim() ? { email: email.trim() } : {}),
           ...(employeeCode?.trim() ? { employeeCode: employeeCode.trim() } : {}),
@@ -108,6 +117,12 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
       setBusy(false)
     }
   }
+
+  const managers = (reporting.data ?? []).filter((o) => o.id !== user?.id).map((o) => ({ value: o.id, label: `${o.name} (${o.roleName})` }))
+  // An L2 manager the user already has stays on offer (by name) even after they stop being one.
+  const l2Managers = user?.l2ManagerUserId && user.l2ManagerName && !managers.some((o) => o.value === user.l2ManagerUserId)
+    ? [...managers, { value: user.l2ManagerUserId, label: user.l2ManagerName }]
+    : managers
 
   // A department the user already has stays on offer even when it is not in the list, so saving keeps it.
   const departmentOptions = [...new Set([...(departmentList.data ?? []), ...(user?.department ? [user.department] : [])])].map((d) => ({ value: d, label: d }))
@@ -202,8 +217,13 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
                         optionFilterProp="label"
                         placeholder="Select (optional)"
                         loading={reporting.loading}
-                        options={(reporting.data ?? []).filter((o) => o.id !== user?.id).map((o) => ({ value: o.id, label: `${o.name} (${o.roleName})` }))}
+                        options={managers}
                       />
+                    </Form.Item>
+                  </div>
+                  <div className="col-md-6">
+                    <Form.Item name="l2ManagerUserId" label={<L label="L2 Manager" optional />}>
+                      <Select aria-label="L2 Manager" allowClear showSearch optionFilterProp="label" placeholder="Select (optional)" loading={reporting.loading} options={l2Managers} />
                     </Form.Item>
                   </div>
                   {user && (
@@ -219,6 +239,14 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
               <div className="d-flex flex-column gap-3">
                 <SectionTitle>Work Details</SectionTitle>
                 <div className="row g-3">
+                  <div className="col-md-6">
+                    <Form.Item name="empType" label={<L label="Emp Type" optional />}>
+                      <Select aria-label="Emp Type" allowClear placeholder="Select emp type" options={['Permanent', 'Contract', 'Intern'].map((t) => ({ value: t, label: t }))} />
+                    </Form.Item>
+                  </div>
+                  <div className="col-md-6"><Form.Item name="dateOfJoining" label={<L label="DOJ" optional hint="Date of joining." />}><Input type="date" /></Form.Item></div>
+                  <div className="col-md-6"><Form.Item name="client" label={<L label="Client" optional />}><Input maxLength={PLACE_MAX} placeholder="Enter client" /></Form.Item></div>
+                  <div className="col-md-6"><Form.Item name="totalExperience" label={<L label="Total Experience" optional hint="In years, for example 4.5." />}><InputNumber min={0} max={60} step={0.5} precision={1} style={{ width: '100%' }} placeholder="Years" /></Form.Item></div>
                   <div className="col-md-6"><Form.Item name="location" label={<L label="Location" optional />} rules={placeRules}><Input maxLength={PLACE_MAX} placeholder="Enter location" /></Form.Item></div>
                   <div className="col-md-6"><Form.Item name="department" label={<L label="Department" optional />}><Select aria-label="Department" allowClear showSearch placeholder="Select department" loading={departmentList.loading} options={departmentOptions} /></Form.Item></div>
                   <div className="col-md-6"><Form.Item name="designation" label={<L label="Designation" optional hint="The job title from the bands and grades chart." />}><Select aria-label="Designation" allowClear showSearch optionFilterProp="label" placeholder="Select designation" loading={titles.loading} options={designationOptions} /></Form.Item></div>
@@ -246,9 +274,6 @@ function UserFormModal({ open, user, onClose, onSaved }: { open: boolean; user: 
 
 /** Every text cell: shown in full, breaking onto more lines inside its own fixed-width column (even a long word) instead of ending in "…". */
 const oneLine = (v?: string | null) => (v ? <TruncatedText>{v}</TruncatedText> : <span className="tenant-muted">-</span>)
-
-/** Below this width the Users table scrolls sideways inside its card (the page itself never does). */
-const USERS_SCROLL_X = 1180
 
 /** The platform tables' dot pill, as on the report pages. */
 const StatusPill = ({ active }: { active: boolean }) => (
@@ -280,18 +305,23 @@ export default function UsersTab() {
   const total = data?.total ?? 0
   const anyFilter = Boolean(values.q || values.roleCode || values.isActive || values.location || values.department)
 
-  // Shares of the table's width, as the Learning Progress Report sizes its columns: the table fills its card (the
-  // Actions column keeps its own fixed width) and only scrolls sideways on narrower screens (USERS_SCROLL_X).
+  // Fixed widths: with this many columns the table scrolls sideways inside its card (the page itself never does), and the
+  // name and the actions stay in view.
   const columns = [
-    { title: 'Name', width: '12%', dataIndex: 'name', render: oneLine },
-    { title: 'Employee Code', width: '8%', dataIndex: 'employeeCode', render: oneLine },
-    { title: 'Email', width: '13%', dataIndex: 'email', render: oneLine },
-    { title: 'Role', width: '8%', dataIndex: 'roleCode', render: (r: RoleCode) => <Badge tone="purple">{roleName(r)}</Badge> },
-    { title: 'Location', width: '8%', dataIndex: 'location', render: oneLine },
-    { title: 'Department', width: '9%', dataIndex: 'department', render: oneLine },
-    { title: 'Designation', width: '10%', dataIndex: 'designation', render: oneLine },
-    { title: 'Reporting To', width: '10%', dataIndex: 'managerName', render: oneLine },
-    { title: 'Status', width: '10%', className: 'col-center', dataIndex: 'isActive', render: (a: boolean) => <StatusPill active={a} /> },
+    { title: 'Name', width: 170, fixed: 'left' as const, dataIndex: 'name', render: oneLine },
+    { title: 'Employee Code', width: 120, dataIndex: 'employeeCode', render: oneLine },
+    { title: 'Email', width: 220, dataIndex: 'email', render: oneLine },
+    { title: 'Role', width: 110, dataIndex: 'roleCode', render: (r: RoleCode) => <Badge tone="purple">{roleName(r)}</Badge> },
+    { title: 'Emp Type', width: 110, dataIndex: 'empType', render: oneLine },
+    { title: 'DOJ', width: 120, dataIndex: 'dateOfJoining', render: (v?: string | null) => oneLine(v ? fmtDate(v) : null) },
+    { title: 'Location', width: 120, dataIndex: 'location', render: oneLine },
+    { title: 'Department', width: 150, dataIndex: 'department', render: oneLine },
+    { title: 'Designation', width: 170, dataIndex: 'designation', render: oneLine },
+    { title: 'Reporting To', width: 150, dataIndex: 'managerName', render: oneLine },
+    { title: 'L2 Manager', width: 150, dataIndex: 'l2ManagerName', render: oneLine },
+    { title: 'Client', width: 140, dataIndex: 'client', render: oneLine },
+    { title: 'Experience', width: 110, dataIndex: 'totalExperience', render: (v?: number | null) => oneLine(v == null ? null : `${v} yrs`) },
+    { title: 'Status', width: 110, className: 'col-center', dataIndex: 'isActive', render: (a: boolean) => <StatusPill active={a} /> },
     {
       title: 'Actions',
       key: 'actions',
@@ -318,6 +348,7 @@ export default function UsersTab() {
           searchLabel="Search"
           newLabel="Add User"
           onNew={() => { setEditing(null); setFormOpen(true) }}
+          extra={<AzureSyncButton onSynced={users.refetch} />}
           // Bulk upload button hidden for now (the Bulk Upload tab is still reachable from its own tab):
           // extra={<Button icon={<Upload size={14} />} onClick={() => navigate('/admin?tab=bulk')}>Bulk Upload</Button>}
         >
@@ -375,7 +406,6 @@ export default function UsersTab() {
           <>
             <ContentTable<LmsUser>
               rowKey="id"
-              scroll={{ x: USERS_SCROLL_X }}
               columns={columns}
               dataSource={rows}
               loading={loading}

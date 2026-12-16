@@ -39,7 +39,7 @@ describe('the Learning Progress table', () => {
     await waitFor(() => expect(rows().length).toBeGreaterThan(0), { timeout: 8000 })
     expect(screen.queryByRole('columnheader', { name: '#' })).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Actions' })).not.toBeInTheDocument()
-    for (const filtered of ['Location', 'Department', 'Course', 'Batch', 'Status']) { // every dropdown's value has a column
+    for (const filtered of ['Org', 'Band', 'Grade', 'Department', 'Course', 'Batch', 'Status']) { // every dropdown's value has a column
       expect(screen.getAllByRole('columnheader', { name: filtered }).length).toBeGreaterThan(0)
     }
     expect(rows()[0].querySelector('.report-row-arrow')).not.toBeNull() // every row shows that it opens
@@ -58,7 +58,7 @@ describe('the Learning Progress table', () => {
     expect(within(pane).getByRole('button', { name: /Preview Certificate/ })).toBeInTheDocument() // this enrollment has one
     expect(within(pane).getByRole('button', { name: /View Score/ })).toBeInTheDocument()
     // each value is in one place only: the table's columns are not repeated
-    for (const inTable of ['Employee', 'Location', 'Department', 'Course', 'Batch', 'Category', 'Status', 'Progress']) {
+    for (const inTable of ['Employee', 'Org', 'Band', 'Grade', 'Department', 'Course', 'Batch', 'Category', 'Status', 'Progress']) {
       expect(within(pane).queryByText(inTable)).not.toBeInTheDocument()
       expect(screen.getAllByRole('columnheader', { name: inTable }).length).toBeGreaterThan(0) // stays in the table while a row is open
     }

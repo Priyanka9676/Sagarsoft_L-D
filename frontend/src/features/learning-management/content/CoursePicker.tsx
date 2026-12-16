@@ -1,7 +1,9 @@
 import { useState } from 'react'
-import { Empty, Input, Select } from 'antd'
+import { Empty, Input } from 'antd'
+import { Select } from '../../../components/ui/Select'
 import { BookOpen, Search } from 'lucide-react'
 import type { CourseDetail } from '../../../api/types'
+import { courseStateLabel } from './courseApproval'
 
 /** Left-hand "pick a course" card shared by the Modules and Quiz Questions tabs (only courses the tenant created). */
 export function CoursePicker({ courses, selectedId, onSelect, categories }: { courses: CourseDetail[]; selectedId: number | null; onSelect: (id: number) => void; categories: string[] }) {
@@ -31,7 +33,7 @@ export function CoursePicker({ courses, selectedId, onSelect, categories }: { co
               <li key={c.id}>
                 <button type="button" className={`course-picker-item${c.id === selectedId ? ' is-active' : ''}`} aria-pressed={c.id === selectedId} onClick={() => onSelect(c.id)}>
                   <span className="name">{c.name}</span>
-                  <span className="code">{c.code}{c.status === 'Inactive' ? ' · Inactive' : ''}</span>
+                  <span className="code">{c.code}{courseStateLabel(c) === 'Active' ? '' : ` · ${courseStateLabel(c)}`}</span>
                 </button>
               </li>
             ))}

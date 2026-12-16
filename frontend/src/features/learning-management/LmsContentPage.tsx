@@ -6,12 +6,15 @@ import { listCertificateTemplates } from '../../api/admin'
 import { getAuthoringOptions } from '../../api/authoring'
 import type { CourseStatusFilter } from '../../api/learning'
 import type { CourseDetail } from '../../api/types'
+import { useAuth } from '../../auth/AuthContext'
+import { P } from '../../auth/privileges'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '../../components/ui/State'
 import { Tabs } from '../../components/ui/Tabs'
 import { useQuery } from '../../hooks/useQuery'
 import { useContentTheme } from './content/contentTheme'
 import './content/contentPage.css'
 import { CourseFormModal } from './content/CourseFormModal'
+import { approvalOf } from './content/courseApproval'
 import { CoursesTab } from './content/CoursesTab'
 import { DeactivateCourseModal } from './content/DeactivateCourseModal'
 import { ModulesTab } from './content/ModulesTab'
@@ -38,7 +41,10 @@ export default function LmsContentPage() {
   const tab: TabKey = isTab(params.get('tab')) ? (params.get('tab') as TabKey) : 'courses'
   // The Courses tab asks the API for the selected status (?status=Active|Inactive; All sends none); the Modules and Quiz
   // pickers need every course the tenant created, Inactive ones included, so they read the unfiltered list.
-  const [courseStatus, setCourseStatus] = useState<CourseStatusFilter>('Active')
+  const { has } = useAuth()
+  const canApprove = has(P.courseApprove)
+  // an author's new course is not Active until approved, so authors start on All
+  const [courseStatus, setCourseStatus] = useState<CourseStatusFilter>(canApprove ? 'Active' : 'All')
   const { courses, created, loading, error, refresh } = useContentCourses(tab === 'courses' ? courseStatus : 'All')
   const options = useQuery(getAuthoringOptions, 'authoring-options')
   const categoryTypes = options.data?.categoryTypes ?? []
@@ -49,8 +55,10 @@ export default function LmsContentPage() {
   // A course is saved with a template's id. The choices are exactly those templates: nothing is added to the list.
   const certificateTemplateOptions = (templates.data ?? []).filter((t) => t.status === 'Active' && !t.isDefault).map((t) => ({ id: t.id, certificateId: t.certificateId, name: t.name, isDefault: t.isDefault }))
   const courseParam = Number(params.get('course')) || null
-  // The Modules and Quiz tabs share one selected course; until one is picked the first course the organisation created is used.
-  const selectedCourseId = courseParam ?? created[0]?.id ?? null
+  // An approver sees every course here, anyone else those not yet approved (a pending one read only).
+  const open = canApprove ? created : created.filter((c) => approvalOf(c) !== 'approved')
+  // The Modules and Quiz tabs share one selected course; until one is picked the first open course is used.
+  const selectedCourseId = open.find((c) => c.id === courseParam)?.id ?? open[0]?.id ?? null
 
   const go = (patch: { tab?: TabKey; course?: number | null }) =>
     setParams((prev) => {
@@ -68,7 +76,7 @@ export default function LmsContentPage() {
 
   const newCourse = () => setForm({ open: true })
   const noCreated = (
-    <EmptyBlock text="You have not created any courses yet.">
+    <EmptyBlock text={canApprove ? 'You have not created any courses yet.' : 'No course is open for changes. Approved courses are read-only.'}>
       <Button type="primary" onClick={() => { go({ tab: 'courses' }); newCourse() }}>New Course</Button>
     </EmptyBlock>
   )
@@ -82,13 +90,13 @@ export default function LmsContentPage() {
       <Tabs variant="line" icons={TAB_ICONS} tabs={TABS} active={tab} onChange={(key) => go({ tab: key as TabKey })} />
 
       {tab === 'courses' && (
-        <CoursesTab courses={courses} status={courseStatus} onStatusChange={setCourseStatus} categoryTypes={categoryTypes} onNewCourse={newCourse} onEdit={(course) => setForm({ open: true, course })} onToggleStatus={setStatusFor} />
+        <CoursesTab courses={courses} status={courseStatus} onStatusChange={setCourseStatus} categoryTypes={categoryTypes} onNewCourse={newCourse} onEdit={(course) => setForm({ open: true, course })} onToggleStatus={setStatusFor} onAddModules={(course) => go({ tab: 'modules', course: course.id })} />
       )}
-      {tab === 'modules' && (created.length === 0 ? noCreated : (
-        <ModulesTab courses={created} categories={categoryTypes} selectedCourseId={selectedCourseId} onSelectCourse={(id) => go({ course: id })} onChanged={refresh} />
+      {tab === 'modules' && (open.length === 0 ? noCreated : (
+        <ModulesTab courses={open} categories={categoryTypes} selectedCourseId={selectedCourseId} onSelectCourse={(id) => go({ course: id })} onChanged={refresh} />
       ))}
-      {tab === 'quiz' && (created.length === 0 ? noCreated : (
-        <QuizQuestionsTab courses={created} categories={categoryTypes} selectedCourseId={selectedCourseId} onSelectCourse={(id) => go({ course: id })} onChanged={refresh} />
+      {tab === 'quiz' && (open.length === 0 ? noCreated : (
+        <QuizQuestionsTab courses={open} categories={categoryTypes} selectedCourseId={selectedCourseId} onSelectCourse={(id) => go({ course: id })} onChanged={refresh} />
       ))}
 
       <CourseFormModal

@@ -6,7 +6,10 @@ import { ImportSuccessModal, ProblemsCard, useBulkUserUpload } from './bulkUserU
 import './bulkUpload.css'
 
 // The column names, exactly as the server's template has them (names and order): the first row of the file must match.
-const HEADERS = ['Employee Name', 'Employee Code', 'EmailID', 'Location', 'Department', 'Designation', 'Gender', 'Status'] as const
+const HEADERS = [
+  'Emp Type', 'Group', 'Emp ID', 'Emp Name', 'DOJ', 'Band', 'Grade', 'Designation', 'L1 Manager', 'L2 Manager', 'Client',
+  'Total Experience', 'Corporate Mail ID', 'Department', 'Location', 'Gender', 'Status',
+] as const
 
 /** A column name inside a sentence. */
 const C = ({ children }: { children: string }) => <span className="bu-col">{children}</span>
@@ -101,39 +104,55 @@ export default function BulkUploadTab() {
 
           <ul className="bu-list">
             <li>
-              <C>Employee Code</C> / <C>EmailID</C>: every row needs at least one. An existing employee with that code or email is updated; otherwise a new
+              <C>Emp ID</C> / <C>Corporate Mail ID</C>: every row needs at least one. An existing employee with that ID or mail is updated; otherwise a new
               employee is created.
             </li>
             <li>
-              <C>Employee Name</C> and <C>Status</C> (<E>Active</E> or <E>Inactive</E>) are required on every row. The name is letters only, one space between
+              <C>Emp Name</C> and <C>Status</C> (<E>Active</E> or <E>Inactive</E>) are required on every row. The name is letters only, one space between
               words, up to 150 characters.
             </li>
           </ul>
 
-          <p className="bu-subhead">Optional columns: leave the cell empty to skip it. If it is filled, it is checked:</p>
+          <p className="bu-subhead">Optional columns: leave the cell empty to skip it. The template's drop-downs and checks refuse wrong values:</p>
           <ul className="bu-list bu-defs" aria-label="Optional Columns">
             <li>
-              <C>Location</C>
+              <C>Emp Type</C>
               <span>
-                letters, numbers and hyphens only, one space between words, up to 120 characters (e.g. <E>Hyderabad</E>).
-              </span>
-            </li>
-            <li>
-              <C>Department</C>
-              <span>
-                letters, numbers and hyphens only, one space between words, up to 120 characters (e.g. <E>Human Resources</E>).
+                <E>Permanent</E>, <E>Contract</E> or <E>Intern</E>.
               </span>
             </li>
             <li>
               <C>Designation</C>
+              <span>from the drop-down. Group, Band and Grade always follow it, so a different one is corrected.</span>
+            </li>
+            <li>
+              <C>Department</C>
+              <span>from the drop-down.</span>
+            </li>
+            <li>
+              <C>L1 / L2 Manager</C>
+              <span>an active Admin, HR or Manager already in the system.</span>
+            </li>
+            <li>
+              <C>DOJ</C>
               <span>
-                letters, numbers and hyphens only, one space between words, up to 120 characters (e.g. <E>Sales Executive</E>).
+                a date as <E>dd-mm-yyyy</E>.
               </span>
+            </li>
+            <li>
+              <C>Total Experience</C>
+              <span>
+                years, e.g. <E>4.5</E>.
+              </span>
+            </li>
+            <li>
+              <C>Client / Location</C>
+              <span>pick from the drop-down or type a new one.</span>
             </li>
             <li>
               <C>Gender</C>
               <span>
-                <E>Male</E>, <E>Female</E> or <E>Other</E>, in capitals or small letters.
+                <E>Male</E>, <E>Female</E> or <E>Other</E>.
               </span>
             </li>
           </ul>
@@ -141,7 +160,7 @@ export default function BulkUploadTab() {
           <ul className="bu-notes">
             <li>
               <Info size={15} aria-hidden="true" />
-              <span>If any row has a problem, nothing is imported and each problem is listed with its row number.</span>
+              <span>A small spelling mistake is mapped to the listed name and shown after the upload. If any row has a problem, nothing is imported.</span>
             </li>
             <li>
               <Info size={15} aria-hidden="true" />

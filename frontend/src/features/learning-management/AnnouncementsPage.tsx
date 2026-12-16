@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Form, Input, Modal, Select, Switch, Tag, Tooltip } from 'antd'
+import { Button, Form, Input, Modal, Switch, Tag, Tooltip } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { Megaphone, Undo2 } from 'lucide-react'
 import { listBatches, listCourses } from '../../api/learning'
 import { listAnnouncements, postAnnouncement, withdrawAnnouncement } from '../../api/announcements'

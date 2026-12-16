@@ -204,7 +204,7 @@ button.bp-tab:focus-visible {
 .bp-default-logo {
   display: block;
   width: auto;
-  height: 72px;
+  height: 128px;
 }
 /* the brand's logo as it is (no plate), the same size in both layouts, as on the tenant's login page */
 .bp-brand-logo {

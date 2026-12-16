@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Select, Tooltip } from 'antd'
+import { Tooltip } from 'antd'
+import { Select } from '../../../components/ui/Select'
 import {
   AlertTriangle, Award, BookOpen, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Eye,
-  HelpCircle, Layers, LayoutGrid, List, Pencil, ShieldCheck, Target,
+  HelpCircle, Layers, LayoutGrid, List, Pencil, Plus, ShieldCheck, Target,
 } from 'lucide-react'
 import type { CourseDetail as Course } from '../../../api/types'
+import { useAuth } from '../../../auth/AuthContext'
+import { P } from '../../../auth/privileges'
 import { EmptyBlock } from '../../../components/ui/State'
 import { IconButton } from '../../../components/ui/IconButton'
 import { ListCard } from '../../../components/ui/ListCard'
@@ -13,6 +16,7 @@ import { StatCard } from '../../../components/ui/StatCard'
 import { PillToolbar } from '../../../components/ui/Toolbar'
 import { durationLabel } from '../../../utils/duration'
 import { ContentCoursePreview, hasFinalAssessment } from '../ContentCoursePreview'
+import { approvalOf, courseStateLabel as statusText } from './courseApproval'
 import { CourseCertificate } from './CourseCertificate'
 import { courseCoverUrl, moduleKindLabel, moduleTypeIcon } from './courseCover'
 import { useTemplateName } from './useTemplateName'
@@ -64,10 +68,13 @@ function popupBounds() {
 // Only one hover popup is open at a time: opening one closes whichever card's popup is still showing.
 let activePopup: { owner: HTMLElement | null; close: () => void } | null = null
 
-interface CardActions { onPreview: () => void; onEdit: () => void; onToggleStatus: () => void }
+/** `onEdit` / `onToggleStatus` are absent when the user may not do it (the server refuses too). */
+interface CardActions { onPreview: () => void; onEdit?: () => void; onToggleStatus?: () => void }
+
+const isApproved = (c: Course) => approvalOf(c) === 'approved'
 
 /** One course card of the grid: cover with quick actions, name, code and one facts line. */
-function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Course } & CardActions) {
+function GridCard({ course, onPreview, onEdit, onToggleStatus, onAddModules }: { course: Course; onAddModules?: () => void } & CardActions) {
   const modules = activeModulesOf(course)
   const outcomes = (course.learningOutcomes ?? []).filter(Boolean)
   const [failedCover, setFailedCover] = useState<string | null>(null)
@@ -195,10 +202,12 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Cours
         <img src={cover} alt="" onError={() => setFailedCover(cover)} />
         <span className="course-grid-cover-hover" aria-hidden="true"><Eye size={16} /> Preview course</span>
         <span className="course-grid-quick" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-          <span className="course-grid-quick-slot" title="Edit Course">
-            <button type="button" aria-label={`Edit course ${course.name}`} onClick={act(onEdit)}><Pencil size={14} /></button>
-          </span>
-          {course.status === 'Active' ? (
+          {onEdit && (
+            <span className="course-grid-quick-slot" title="Edit Course">
+              <button type="button" aria-label={`Edit course ${course.name}`} onClick={act(onEdit)}><Pencil size={14} /></button>
+            </span>
+          )}
+          {!onToggleStatus ? null : course.status === 'Active' ? (
             <span className="course-grid-quick-slot" title="Deactivate">
               <button type="button" aria-label={`Deactivate ${course.name}`} className="is-warn" onClick={act(onToggleStatus)}><Ban size={14} /></button>
             </span>
@@ -208,7 +217,7 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Cours
             </span>
           )}
         </span>
-        <span className={`course-grid-status ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{course.status}</span>
+        <span className={`course-grid-status ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{statusText(course)}</span>
       </div>
       <div className="course-grid-body">
         <h3 className="course-grid-name">{course.name}</h3>
@@ -221,7 +230,12 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Cours
             <span key={label || 'duration'}>{icon}<strong>{value}</strong>{label ? ` ${label}` : null}</span>
           ))}
         </div>
-        {hasNoModules(course) && <div className="course-grid-warn"><AlertTriangle size={13} aria-hidden="true" /> No modules yet</div>}
+        {hasNoModules(course) && (
+          <div className="course-grid-next">
+            <div className="course-grid-warn"><AlertTriangle size={13} aria-hidden="true" /> No modules yet</div>
+            {onAddModules && <button type="button" className="course-grid-add" onClick={act(onAddModules)}><Plus size={13} aria-hidden="true" /> Add modules</button>}
+          </div>
+        )}
       </div>
       {popup && createPortal(
         <div
@@ -250,8 +264,8 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus }: { course: Cours
 function RowActions({ course, onPreview, onEdit, onToggleStatus }: { course: Course } & CardActions) {
   return (
     <div className="course-row-actions d-flex align-items-center gap-1 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-      <IconButton icon={<Pencil size={14} />} title="Edit Course" ariaLabel={`Edit course ${course.name}`} tone="blue" onClick={onEdit} />
-      {course.status === 'Inactive'
+      {onEdit && <IconButton icon={<Pencil size={14} />} title="Edit Course" ariaLabel={`Edit course ${course.name}`} tone="blue" onClick={onEdit} />}
+      {!onToggleStatus ? null : course.status === 'Inactive'
         ? <IconButton icon={<CheckCircle2 size={14} />} title="Re-Activate" ariaLabel={`Re-Activate ${course.name}`} tone="green" onClick={onToggleStatus} />
         : <IconButton icon={<Ban size={14} />} title="Deactivate" ariaLabel={`Deactivate ${course.name}`} tone="amber" onClick={onToggleStatus} />}
       <IconButton icon={<Eye size={14} />} title="Full Preview" ariaLabel={`Preview ${course.name}`} tone="purple" onClick={onPreview} />
@@ -283,7 +297,7 @@ function ListRow({ course, expanded, onToggle, first, ...actions }: { course: Co
             <span className="course-row-stat"><HelpCircle size={13} aria-hidden="true" /> {plural(questions, 'question')}</span>
           </div>
         </div>
-        <span className={`course-status-pill ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{course.status}</span>
+        <span className={`course-status-pill ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{statusText(course)}</span>
         <RowActions course={course} {...actions} />
         <span className="course-row-chevron" aria-hidden="true"><ChevronDown size={16} /></span>
       </div>
@@ -377,7 +391,7 @@ function RowDetail({ course: c }: { course: Course }) {
  * The Courses tab: the courses of the selected status, grouped by category, as a grid or a list.
  */
 export function CoursesTab({
-  courses, status, onStatusChange, categoryTypes, onNewCourse, onEdit, onToggleStatus,
+  courses, status, onStatusChange, categoryTypes, onNewCourse, onEdit, onToggleStatus, onAddModules,
 }: {
   courses: Course[]
   /** The status tab; the page re-reads the content course list (GET /lms/content/courses?status=) when it changes, so `courses` is already that status. */
@@ -387,12 +401,16 @@ export function CoursesTab({
   onNewCourse: () => void
   onEdit: (course: Course) => void
   onToggleStatus: (course: Course) => void
+  /** opens the Modules tab on a course that has none yet */
+  onAddModules?: (course: Course) => void
 }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('all')
   const [view, setView] = useState<View>('grid')
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
   const [previewing, setPreviewing] = useState<Course | null>(null)
+  const { has } = useAuth()
+  const canApprove = has(P.courseApprove)
 
   // Category order follows the category list; any other category comes after them.
   const categories = useMemo(() => {
@@ -418,21 +436,30 @@ export function CoursesTab({
   const groups = categories.filter((g) => category === 'all' || g === category).map((g) => ({ name: g, courses: filtered.filter((c) => categoryOf(c) === g) }))
   const toggleGroup = (g: string) => setOpen((prev) => { const n = new Set(prev); if (n.has(g)) n.delete(g); else n.add(g); return n })
   const toggleRow = (id: number) => setExpanded((prev) => { const n = new Set(prev); if (n.has(id)) n.delete(id); else n.add(id); return n })
-  const actionsFor = (c: Course): CardActions => ({ onPreview: () => setPreviewing(c), onEdit: () => onEdit(c), onToggleStatus: () => onToggleStatus(c) })
+  // Without course.approve only a draft or rejected course can be edited, and none can be switched on.
+  const actionsFor = (c: Course): CardActions => ({
+    onPreview: () => setPreviewing(c),
+    onEdit: canApprove || approvalOf(c) === 'draft' || approvalOf(c) === 'rejected' ? () => onEdit(c) : undefined,
+    onToggleStatus: canApprove && isApproved(c) ? () => onToggleStatus(c) : undefined,
+  })
 
   const activeCount = courses.filter((c) => c.status === 'Active').length
   const inactiveCount = courses.filter((c) => c.status === 'Inactive').length
+  const moduleTotal = courses.reduce((n, c) => n + moduleCountOf(c), 0)
+  const questionTotal = courses.reduce((n, c) => n + (c.quizQuestionCount ?? 0), 0)
 
   return (
     <>
       {/* Only the list the API returned for the selected status is loaded: a card is shown only when its count is known. */}
-      <div className="row row-cols-2 row-cols-lg-3 g-3 mb-4">
+      <div className="row row-cols-2 row-cols-lg-auto g-3 mb-3 course-stats">
         {status === 'All' && <div className="col"><StatCard icon={<BookOpen size={20} />} label="Total Courses" value={courses.length} hint="All courses in the system" tone="purple" /></div>}
         {status !== 'Inactive' && <div className="col"><StatCard icon={<CheckCircle2 size={20} />} label="Active Courses" value={activeCount} hint="Available to learners" tone="green" /></div>}
         {status !== 'Active' && <div className="col"><StatCard icon={<Ban size={20} />} label="Inactive Courses" value={inactiveCount} hint="Unavailable to learners" tone="slate" /></div>}
+        <div className="col"><StatCard icon={<Layers size={20} />} label="Total Modules" value={moduleTotal} hint="In the courses shown" tone="blue" /></div>
+        <div className="col"><StatCard icon={<HelpCircle size={20} />} label="Total Questions" value={questionTotal} hint="Quiz questions in these courses" tone="amber" /></div>
       </div>
 
-      <ListCard className="mb-4">
+      <ListCard className="mb-3">
         <PillToolbar<StatusFilter>
           query={query}
           onQueryChange={setQuery}
@@ -497,7 +524,7 @@ export function CoursesTab({
                   <p className="small mb-0 p-3" style={{ color: 'var(--shell-text-400)' }}>No courses match your filters in this layer.</p>
                 ) : view === 'grid' ? (
                   <div className="course-grid p-3">
-                    {inGroup.map((c) => <div key={c.id}><GridCard course={c} {...actionsFor(c)} /></div>)}
+                    {inGroup.map((c) => <div key={c.id}><GridCard course={c} {...actionsFor(c)} onAddModules={onAddModules && (canApprove || !isApproved(c)) ? () => onAddModules(c) : undefined} /></div>)}
                   </div>
                 ) : (
                   <div className="d-flex flex-column px-2 pb-2">

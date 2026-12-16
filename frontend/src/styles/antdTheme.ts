@@ -64,8 +64,8 @@ export const antdTheme = (p: Palette, mode: ColorMode = 'light'): ThemeConfig =>
     // primary buttons take the accent colour (the brand colour when the brand has no accent)
     Button: { fontWeight: 600, primaryShadow: 'none', defaultShadow: 'none', colorPrimary: p.accent, colorPrimaryHover: p.accentHover, colorPrimaryActive: p.accentHover, primaryColor: p.onAccent },
     Modal: { headerBg: p.raised, contentBg: p.raised, titleFontSize: 17, footerBg: p.tint50 },
-    // tooltips take the sidebar's colour in both modes, with its text colour
-    Tooltip: { colorBgSpotlight: p.side, colorTextLightSolid: p.onSide },
+    // tooltips are white cards (styles/base/tooltips.css), like the course hover popup
+    Tooltip: { colorBgSpotlight: p.surface, colorTextLightSolid: p.text900 },
     Tag: { defaultBg: p.page, defaultColor: p.primaryDark },
     Layout: { headerBg: p.surface, siderBg: p.surface, bodyBg: p.page },
     Tabs: { titleFontSize: 14, horizontalItemGutter: 28, inkBarColor: p.primary, itemSelectedColor: p.primary },

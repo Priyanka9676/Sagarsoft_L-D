@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
-import { Button, Select } from 'antd'
+import { Button } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { Award, CalendarCheck, CalendarDays, Check, ChevronRight, ClipboardList, Funnel, Gauge, Percent, TriangleAlert, Users, X } from 'lucide-react'
 import { completionFilterOptions, completionReport } from '../../api/reports'
 import type { CompletionFilterOptions, CompletionRow } from '../../api/types'
@@ -7,27 +8,25 @@ import { Badge } from '../../components/ui/Badge'
 import { BrandModal } from '../../components/ui/BrandModal'
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter'
 import { ListCard } from '../../components/ui/ListCard'
+import { MultiSelectFilter } from '../../components/ui/MultiSelectFilter'
 import { TruncatedText } from '../../components/ui/TruncatedText'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/State'
 import { PillToolbar } from '../../components/ui/Toolbar'
 import { CertificateModal } from '../self-service/CertificateModal'
 import { useQuery } from '../../hooks/useQuery'
 import { useUrlFilters } from '../../hooks/useUrlFilters'
+import { chartChoices } from '../learning-management/chartChoices'
 import { ContentTable } from '../learning-management/content/ContentTable'
 import { ExportButton, fmtDate, Pager, ProgressBar, ReportPage, StatTiles, useDraft } from './reportUi'
 import { ScoreReportView } from './ScoreReportView'
 
-const NO_OPTIONS: CompletionFilterOptions = { locations: [], departments: [], courses: [], batches: [] }
-
-const same = (a?: string | null, b?: string | null) => (a ?? '').trim().toLowerCase() === (b ?? '').trim().toLowerCase()
+const NO_OPTIONS: CompletionFilterOptions = { titles: [], bands: [], grades: [], departments: [], courses: [], batches: [] }
 
 type Preview = { kind: 'certificate'; row: CompletionRow } | { kind: 'score'; row: CompletionRow }
 
-/** Long dropdown values: the same tooltip when the chosen value or a list row ends in "…". */
-const longText = {
-  labelRender: ({ label }: { label?: ReactNode }) => <TruncatedText>{label}</TruncatedText>,
-  optionRender: ({ label }: { label?: ReactNode }) => <TruncatedText>{label}</TruncatedText>,
-}
+const listOf = (value: string) => (value ? value.split(',') : [])
+
+const named = (names: string[]) => names.map((n) => ({ value: n, label: n }))
 
 /** The platform tables' dot pill. */
 function StatusPill({ row }: { row: CompletionRow }) {
@@ -47,45 +46,43 @@ function PaneFact({ icon, label, value, empty }: { icon: ReactNode; label: strin
 }
 
 export default function CompletionReportPage() {
-  const { values, set, page, pageSize } = useUrlFilters({ dateFrom: '', dateTo: '', q: '', location: '', department: '', status: '', courseId: '', batchId: '' })
+  const { values, set, page, pageSize } = useUrlFilters({ dateFrom: '', dateTo: '', q: '', org: '', band: '', grade: '', department: '', status: '', courseId: '', batchId: '' })
   const filters = { ...values }
   const query = { ...filters, page, pageSize }
   const { data, loading, error, refetch } = useQuery((signal) => completionReport(query, signal), JSON.stringify(query))
   const options = useQuery(completionFilterOptions, 'completion-filter-options').data ?? NO_OPTIONS
-  const [draft, setDraft] = useDraft({ q: values.q, location: values.location, department: values.department, status: values.status, courseId: values.courseId, batchId: values.batchId, dateFrom: values.dateFrom, dateTo: values.dateTo })
+  const [draft, setDraft] = useDraft({ q: values.q, org: values.org, band: values.band, grade: values.grade, department: values.department, status: values.status, courseId: values.courseId, batchId: values.batchId, dateFrom: values.dateFrom, dateTo: values.dateTo })
   const [preview, setPreview] = useState<Preview | null>(null)
   const [detailsId, setDetailsId] = useState<number | null>(null)
 
-  // Location -> Course, Course -> Batch (as the source report); a choice that is no longer offered is cleared.
-  const coursesFor = (location: string) => {
-    if (!location) return options.courses
-    const inLocation = options.courses.filter((c) => c.locations.some((l) => same(l, location)))
-    return inLocation.length ? inLocation : options.courses // no course belongs to the location: offer all, not an empty list
+  // Org -> Band -> Grade and Course -> Batch; a choice that is no longer offered is dropped, the rest stay picked.
+  const chartFor = (org: string, band: string) => {
+    const orgs = listOf(org)
+    const titles = options.titles.filter((t) => !orgs.length || orgs.includes(t.org))
+    return chartChoices(titles, options.bands, options.grades, null, listOf(band))
   }
-  const batchesFor = (courseId: string) => options.batches.filter((b) => !courseId || String(b.courseId) === courseId)
+  const batchesFor = (courseId: string) => {
+    const ids = listOf(courseId)
+    return options.batches.filter((b) => !ids.length || ids.includes(String(b.courseId)))
+  }
+  const keep = (value: string, offered: string[]) => listOf(value).filter((v) => offered.includes(v)).join(',')
 
-  const departments = options.departments
-  const courses = coursesFor(draft.location)
+  const chart = chartFor(draft.org, draft.band)
   const batches = batchesFor(draft.courseId)
 
-  const onLocation = (location: string) => {
-    const next = { ...draft, location }
-    if (next.courseId && !coursesFor(location).some((c) => String(c.id) === next.courseId)) next.courseId = ''
-    if (next.batchId && !batchesFor(next.courseId).some((b) => b.batchId === next.batchId)) next.batchId = ''
-    setDraft(next)
+  const onChart = (org: string, band: string) => {
+    const keptBand = keep(band, chartFor(org, '').bands)
+    setDraft({ ...draft, org, band: keptBand, grade: keep(draft.grade, chartFor(org, keptBand).grades.map((g) => g.name)) })
   }
-  const onCourse = (courseId: string) => {
-    const next = { ...draft, courseId }
-    if (next.batchId && !batchesFor(courseId).some((b) => b.batchId === next.batchId)) next.batchId = ''
-    setDraft(next)
-  }
+  const onCourse = (courseId: string) =>
+    setDraft({ ...draft, courseId, batchId: keep(draft.batchId, batchesFor(courseId).map((b) => b.batchId)) })
 
   const summary = data?.summary
   const rows = data?.items ?? []
   const total = data?.total ?? 0
   // Read from the current rows, so the details stay fresh and close when the row leaves the page.
   const details = rows.find((r) => r.enrollmentId === detailsId) ?? null
-  const anyFilter = Boolean(values.q || values.location || values.department || values.status || values.courseId || values.batchId)
+  const anyFilter = Boolean(values.q || values.org || values.band || values.grade || values.department || values.status || values.courseId || values.batchId)
 
   return (
     <ReportPage>
@@ -114,24 +111,32 @@ export default function CompletionReportPage() {
               </div>
             }
           />
-          <div className="report-filters">
-            <Select size="small" {...longText} aria-label="Location" value={draft.location} onChange={onLocation}
-              options={[{ value: '', label: 'All Locations' }, ...options.locations.map((l) => ({ value: l, label: l }))]} />
-            <Select size="small" {...longText} aria-label="Department" value={draft.department} onChange={(v) => setDraft({ ...draft, department: v })}
-              options={[{ value: '', label: 'All Departments' }, ...departments.map((d) => ({ value: d, label: d }))]} />
-            <Select size="small" aria-label="Status" value={draft.status} onChange={(v) => setDraft({ ...draft, status: v })}
-              options={[{ value: '', label: 'All Statuses' }, { value: 'enrolled', label: 'Enrolled' }, { value: 'in_progress', label: 'In Progress' }, { value: 'completed', label: 'Completed' }]} />
-            <Select size="small" {...longText} aria-label="Course" value={draft.courseId} onChange={onCourse}
-              options={[{ value: '', label: 'All Courses' }, ...courses.map((c) => ({ value: String(c.id), label: c.name }))]} />
-            <Select size="small" {...longText} aria-label="Batch" value={draft.batchId} onChange={(v) => setDraft({ ...draft, batchId: v })}
-              options={[{ value: '', label: 'All Batches' }, ...batches.map((b) => ({ value: b.batchId, label: b.name }))]} />
+          <div className="report-filters progress-filters">
+            <MultiSelectFilter label="Org" allLabel="All Orgs" value={listOf(draft.org)} onChange={(v) => onChart(v.join(','), draft.band)}
+              options={named(chartFor('', '').orgs)} />
+            <MultiSelectFilter label="Band" allLabel="All Bands" value={listOf(draft.band)} onChange={(v) => onChart(draft.org, v.join(','))}
+              options={named(chart.bands)} />
+            <MultiSelectFilter label="Grade" allLabel="All Grades" value={listOf(draft.grade)} onChange={(v) => setDraft({ ...draft, grade: v.join(',') })}
+              options={named(chart.grades.map((g) => g.name))} />
+            <MultiSelectFilter label="Department" allLabel="All Departments" value={listOf(draft.department)} onChange={(v) => setDraft({ ...draft, department: v.join(',') })}
+              options={named(options.departments)} />
+            <div className="msf">
+              <span className="msf-label" aria-hidden="true">Status</span>
+              <Select size="small" aria-label="Status" value={draft.status} onChange={(v) => setDraft({ ...draft, status: v })}
+                options={[{ value: '', label: 'All Statuses' }, { value: 'enrolled', label: 'Enrolled' }, { value: 'in_progress', label: 'In Progress' }, { value: 'completed', label: 'Completed' }]} />
+            </div>
+            <MultiSelectFilter label="Course" allLabel="All Courses" value={listOf(draft.courseId)} onChange={(v) => onCourse(v.join(','))}
+              options={options.courses.map((co) => ({ value: String(co.id), label: co.name }))} />
+            <MultiSelectFilter label="Batch" allLabel="All Batches" value={listOf(draft.batchId)} onChange={(v) => setDraft({ ...draft, batchId: v.join(',') })}
+              // batch names repeat from course to course: the course under the name tells them apart
+              options={batches.map((b) => ({ value: b.batchId, label: b.name, hint: options.courses.find((co) => co.id === b.courseId)?.name }))} />
             <div className="ms-auto d-flex gap-2">
               <Button
                 // clears what was typed and not yet applied too: the draft only follows the URL when the URL changes, and with
                 // nothing applied yet it does not
                 onClick={() => {
-                  setDraft({ q: '', location: '', department: '', status: '', courseId: '', batchId: '', dateFrom: '', dateTo: '' })
-                  set({ q: '', location: '', department: '', status: '', courseId: '', batchId: '', dateFrom: '', dateTo: '' })
+                  setDraft({ q: '', org: '', band: '', grade: '', department: '', status: '', courseId: '', batchId: '', dateFrom: '', dateTo: '' })
+                  set({ q: '', org: '', band: '', grade: '', department: '', status: '', courseId: '', batchId: '', dateFrom: '', dateTo: '' })
                 }}
               >
                 Reset
@@ -150,8 +155,8 @@ export default function CompletionReportPage() {
                 dataSource={rows}
                 locale={{ emptyText: anyFilter ? 'No enrollments match these filters — try adjusting your search or clearing a filter.' : 'No enrollments yet.' }}
                 pagination={false}
-                // The fixed columns below plus ~120px each for Employee and Course: fits a 1600px screen without scrolling.
-                scroll={{ x: details ? 1150 : 1240 }}
+                // The fixed columns below plus ~120px each for Employee and Course.
+                scroll={{ x: details ? 1270 : 1360 }}
                 rowClassName={(r) => `report-row${r.enrollmentId === details?.enrollmentId ? ' is-selected' : ''}`}
                 onRow={(r) => {
                   const selected = r.enrollmentId === details?.enrollmentId
@@ -179,7 +184,9 @@ export default function CompletionReportPage() {
                     ),
                   },
                   // The values the dropdowns above filter on.
-                  { title: 'Location', width: 112, dataIndex: 'location', render: (v?: string | null) => <TruncatedText>{v || '-'}</TruncatedText> },
+                  { title: 'Org', width: 90, dataIndex: 'org', render: (v?: string | null) => <TruncatedText>{v || '-'}</TruncatedText> },
+                  { title: 'Band', width: 80, dataIndex: 'band', render: (v?: string | null) => <TruncatedText>{v || '-'}</TruncatedText> },
+                  { title: 'Grade', width: 84, dataIndex: 'grade', render: (v?: string | null) => <TruncatedText>{v || '-'}</TruncatedText> },
                   { title: 'Department', width: 120, dataIndex: 'department', render: (v?: string | null) => <TruncatedText>{v || '-'}</TruncatedText> },
                   { title: 'Course', dataIndex: 'courseName', render: (v: string) => <TruncatedText twoLines>{v}</TruncatedText> },
                   { title: 'Batch', width: 120, dataIndex: 'batchName', render: (v?: string | null) => <TruncatedText twoLines>{v || '-'}</TruncatedText> },

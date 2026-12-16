@@ -1,24 +1,26 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
-import { Button, ConfigProvider, Input, Pagination, Select, Tooltip } from 'antd'
-import dayjs from 'dayjs'
-import { ArrowRight, CalendarDays, CircleCheck, Clock, Languages, LucideProvider, MonitorPlay, Search, Star, UserRound, Users, X } from 'lucide-react'
+import { useSearchParams } from 'react-router-dom'
+import { Button, ConfigProvider, Input, Pagination } from 'antd'
+import { Select } from '../../components/ui/Select'
+import { Clock, LucideProvider, MonitorPlay, Search, X } from 'lucide-react'
 import { getCourseSearchOptions, searchCourses } from '../../api/learning'
 import type { CourseSearchItem, CourseSearchQuery, CourseSort } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { P } from '../../auth/privileges'
+import { HoverPopup } from '../../components/ui/HoverPopup'
 import { ListCard } from '../../components/ui/ListCard'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '../../components/ui/State'
 import { useQuery } from '../../hooks/useQuery'
 import { useSearchText, useUrlFilters } from '../../hooks/useUrlFilters'
 import { useContentTheme } from '../learning-management/content/contentTheme'
 import '../learning-management/content/contentPage.css'
-import { courseCoverUrl } from '../learning-management/content/courseCover'
-import { courseOutlinePath } from './learningTabs'
+import { CatalogCourseDrawer } from './CatalogCourseDrawer'
+import { CatalogHoverContent } from './CatalogHoverContent'
+import { Cover, CourseActions, CourseState, Rating, hoursLabel, plural } from './catalogParts'
 
 /** Every filter, as it is kept in the URL (several values comma-separated); '' = not filtered. */
 const FILTERS = {
-  q: '', category: '', level: '', duration: '', deliveryMode: '', language: '', band: '', grade: '', availability: '', sort: 'title',
+  q: '', category: '', level: '', deliveryMode: '', availability: '', sort: 'title',
 }
 type FilterKey = keyof typeof FILTERS
 
@@ -31,14 +33,6 @@ export const SORT_CHOICES: { value: string; label: string; sort: CourseSort; ord
   { value: 'popular', label: 'Most Popular', sort: 'popularity', order: 'desc' },
 ]
 
-/** Duration ranges; the API's bounds are inclusive and durations have at most two decimals, so they do not overlap. */
-export const DURATION_CHOICES: { value: string; label: string; minHours?: number; maxHours?: number }[] = [
-  { value: 'short', label: 'Up to 1 hour', maxHours: 1 },
-  { value: 'medium', label: '1 to 3 hours', minHours: 1.01, maxHours: 3 },
-  { value: 'long', label: '3 to 8 hours', minHours: 3.01, maxHours: 8 },
-  { value: 'extended', label: 'More than 8 hours', minHours: 8.01 },
-]
-
 const AVAILABILITY_CHOICES = [
   { value: 'open', label: 'Open for Enrollment' },
   { value: 'closed', label: 'Closed for Enrollment' },
@@ -48,89 +42,46 @@ const PAGE_SIZE_CHOICES = [10, 20, 30]
 const DEFAULT_PAGE_SIZE = 20
 
 const listOf = (value: string) => (value ? value.split(',').filter(Boolean) : [])
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? '' : 's'}`
-const day = (iso?: string | null) => (iso ? dayjs(iso).format('DD MMM YYYY') : '')
 
-/** "45 min", "1.5 h", "12 h". */
-export function hoursLabel(hours?: number | null): string {
-  if (hours == null || hours <= 0) return ''
-  return hours < 1 ? `${Math.round(hours * 60)} min` : `${Number(hours.toFixed(2))} h`
+/** The popup's top line takes the colour of the category's cover (as the card's category name does). */
+const CATEGORY_ACCENT: Record<string, string> = {
+  Technical: 'var(--tone-0f766e)', Support: 'var(--shell-accent)', Management: 'var(--tone-7c3aed)',
 }
 
-function Cover({ item }: { item: CourseSearchItem }) {
-  const [failed, setFailed] = useState<string | null>(null)
-  const src = courseCoverUrl({ coverImageUrl: item.coverImageUrl, category: item.category }, failed)
-  return <img src={src} alt="" onError={() => setFailed(src)} />
-}
-
-function Rating({ item }: { item: CourseSearchItem }) {
-  if (item.rating == null) return <span className="catalog-rating is-none">No ratings yet</span>
-  const label = `Rated ${item.rating} out of 5 by ${plural(item.ratingCount, 'learner')}`
-  return (
-    <Tooltip title={label}>
-      <span className="catalog-rating" aria-label={label}>
-        <Star size={13} aria-hidden="true" className="catalog-star" />
-        <strong>{item.rating.toFixed(1)}</strong>
-        <span className="catalog-muted">({item.ratingCount})</span>
-      </span>
-    </Tooltip>
-  )
-}
-
-function Tags({ label, values }: { label: string; values?: string[] }) {
-  if (!values?.length) return null
-  return (
-    <div className="catalog-tags" aria-label={label}>
-      <span className="catalog-tags-label">{label}</span>
-      {values.map((v) => <span key={v} className="catalog-tag">{v}</span>)}
-    </div>
-  )
-}
-
-/** One state per card: being enrolled matters more to the learner than whether others can still join. */
-function Status({ item }: { item: CourseSearchItem }) {
-  if (item.myEnrollmentId != null) return <span className="catalog-status is-enrolled"><CircleCheck size={13} aria-hidden="true" />Enrolled</span>
-  const closed = item.enrollmentOpen === false
-  return <span className={`catalog-status ${closed ? 'is-closed' : 'is-open'}`}><span className="dot" />{closed ? 'Enrollment Closed' : 'Open for Enrollment'}</span>
-}
-
-function CatalogCard({ item }: { item: CourseSearchItem }) {
+function CatalogCard({ item, onChanged, onOpen }: { item: CourseSearchItem; onChanged: () => void; onOpen: (id: number) => void }) {
   const { has } = useAuth()
+  // an enrolled course opens itself from anywhere on the card; any other opens its details
   const canOpen = item.myEnrollmentId != null && has(P.learningLaunch)
+  const keywords = item.keywords?.slice(0, 4).map((k) => `#${k}`).join('  ')
   return (
-    <article className={`course-grid-card catalog-card h-100 d-flex flex-column${canOpen ? ' is-openable' : ''}`} data-testid="catalog-card" aria-label={item.name}>
+    <HoverPopup anchorClassName="d-block h-100" width={340} rise={0} accent={CATEGORY_ACCENT[item.category]} content={() => <CatalogHoverContent item={item} />}>
+    <article className={`course-grid-card catalog-card h-100 d-flex flex-column${canOpen ? ' is-openable' : ''}`} data-testid="catalog-card" data-category={item.category} aria-label={item.name}>
       <div className="course-grid-cover">
         <Cover item={item} />
+        <CourseState item={item} />
       </div>
       <div className="course-grid-body">
         <div className="catalog-card-head">
-          <span className="course-grid-code">{item.code}</span>
-          <Status item={item} />
+          <div className="catalog-category"><span className="catalog-category-name">{item.category}</span>{item.level && <span className="catalog-level">{item.level}</span>}</div>
+          <span className="catalog-code">{item.code}</span>
         </div>
-        <h3 className="course-grid-name" title={item.name}>{item.name}</h3>
-        <div className="catalog-category">{item.category}{item.level && <span className="catalog-level">{item.level}</span>}</div>
-        {item.description && <p className="catalog-desc" title={item.description}>{item.description}</p>}
-        <div className="course-grid-facts catalog-facts">
-          {hoursLabel(item.durationHours) && <span><Clock size={13} aria-hidden="true" />{hoursLabel(item.durationHours)}</span>}
-          {item.deliveryMode && <span><MonitorPlay size={13} aria-hidden="true" />{item.deliveryMode}</span>}
-          {item.language && <span><Languages size={13} aria-hidden="true" />{item.language}</span>}
-          {item.instructorName && <span className="catalog-instructor"><UserRound size={13} aria-hidden="true" />{item.instructorName}</span>}
-        </div>
-        <Tags label="Bands" values={item.bands} />
-        <Tags label="Grades" values={item.grades} />
-        {!!item.keywords?.length && (
-          <div className="catalog-keywords" aria-label="Keywords">{item.keywords.slice(0, 6).map((k) => <span key={k}>#{k}</span>)}</div>
-        )}
+        <h3 className="course-grid-name">
+          {canOpen ? item.name : <button type="button" className="catalog-title-btn" aria-haspopup="dialog" onClick={() => onOpen(item.id)}>{item.name}</button>}
+        </h3>
+        {/* always two lines high, so the cards of a row read alike */}
+        <p className={`catalog-desc${item.description ? '' : ' is-empty'}`}>{item.description || keywords || 'No description yet'}</p>
         <div className="catalog-card-foot">
           <Rating item={item} />
-          <span className="catalog-stat"><Users size={13} aria-hidden="true" />{plural(item.learnerCount, 'learner')}</span>
-          {item.publishedAt && <span className="catalog-stat catalog-date" title="Published"><CalendarDays size={13} aria-hidden="true" />{day(item.publishedAt)}</span>}
+          <span className="catalog-card-facts">
+            {hoursLabel(item.durationHours) && <span className="catalog-stat"><Clock size={13} aria-hidden="true" />{hoursLabel(item.durationHours)}</span>}
+            {/* self-paced is the usual way, so only another one is worth a place on the card */}
+            {item.deliveryMode && item.deliveryMode !== 'Self-paced' && <span className="catalog-stat"><MonitorPlay size={13} aria-hidden="true" />{item.deliveryMode}</span>}
+          </span>
         </div>
-        {canOpen && (
-          <Link to={courseOutlinePath(item.myEnrollmentId!)} className="catalog-open">Go to Course<ArrowRight size={15} aria-hidden="true" /></Link>
-        )}
+        <div className="catalog-card-actions"><CourseActions item={item} onChanged={onChanged} /></div>
       </div>
     </article>
+    </HoverPopup>
   )
 }
 
@@ -149,28 +100,27 @@ function CategoryChips({ value, options, onChange }: { value: string; options: s
 }
 
 /** A filter of several values (any of them matches), kept comma-separated in the URL. */
-function MultiFilter({ label, value, options, onChange, empty }: { label: string; value: string; options: string[]; onChange: (v: string) => void; empty?: string }) {
+function MultiFilter({ label, hint, value, options, onChange }: { label: string; hint?: string; value: string; options: string[]; onChange: (v: string) => void }) {
   return (
     <Select
       mode="multiple"
       aria-label={label}
-      placeholder={label}
+      placeholder={hint ?? label}
       allowClear
       maxTagCount="responsive"
       className="catalog-filter"
       popupMatchSelectWidth={false}
       value={listOf(value)}
       options={options.map((o) => ({ value: o, label: o }))}
-      notFoundContent={empty ?? 'Nothing to choose from'}
+      notFoundContent="Nothing to choose from"
       onChange={(v: string[]) => onChange(v.join(','))}
     />
   )
 }
 
 /**
- * Course Catalog: search the organisation's published courses by title, code, description, instructor, keywords, band
- * and grade; filter by category (chips), difficulty, duration, delivery mode, language, band, grade and enrollment
- * availability; sort by title, publication date, rating or popularity. Every choice lives in the URL, so a search can be bookmarked or shared.
+ * Course Catalog: search the organisation's published courses by title, code, description, instructor and keywords;
+ * filter by category (chips), difficulty, delivery mode and enrollment availability; sort by title, publication date, rating or popularity. Every choice lives in the URL, so a search can be bookmarked or shared.
  */
 export default function CourseCatalogPage() {
   const contentTheme = useContentTheme()
@@ -180,31 +130,26 @@ export default function CourseCatalogPage() {
   const pageSize = PAGE_SIZE_CHOICES.includes(requested) ? requested : DEFAULT_PAGE_SIZE
   const [text, setText] = useSearchText(f.q, (q) => set({ q }))
   const top = useRef<HTMLDivElement>(null)
+  const [openId, setOpenId] = useState<number | null>(null)
 
   const sortChoice = SORT_CHOICES.find((s) => s.value === f.sort) ?? SORT_CHOICES[0]
-  const duration = DURATION_CHOICES.find((d) => d.value === f.duration)
   const query = useMemo<CourseSearchQuery>(() => ({
     q: f.q || undefined,
     category: f.category || undefined,
     level: f.level || undefined,
     deliveryMode: f.deliveryMode || undefined,
-    language: f.language || undefined,
-    minHours: duration?.minHours,
-    maxHours: duration?.maxHours,
-    band: f.band || undefined,
-    grade: f.grade || undefined,
     availability: f.availability === 'open' || f.availability === 'closed' ? f.availability : undefined,
     sort: sortChoice.sort,
     order: sortChoice.order,
     page,
     pageSize,
-  }), [f, duration, sortChoice, page, pageSize])
+  }), [f, sortChoice, page, pageSize])
   const results = useQuery((signal) => searchCourses(query, signal), JSON.stringify(query))
   const options = useQuery(getCourseSearchOptions, 'course-search-options')
   const o = options.data
 
   const filtered = (Object.keys(FILTERS) as FilterKey[]).some((k) => k !== 'sort' && f[k] !== '')
-  const clearAll = () => { setText(''); set({ q: '', category: '', level: '', duration: '', deliveryMode: '', language: '', band: '', grade: '', availability: '' }) }
+  const clearAll = () => { setText(''); set({ q: '', category: '', level: '', deliveryMode: '', availability: '' }) }
   const data = results.data
   const changePage = (next: number, size: number) => {
     if (size !== pageSize) set({ pageSize: String(size) })
@@ -228,21 +173,8 @@ export default function CourseCatalogPage() {
             className="catalog-search"
           />
           <div className="catalog-filters" role="group" aria-label="Filters">
-            <MultiFilter label="Difficulty Level" value={f.level} options={o?.levels ?? []} onChange={(v) => set({ level: v })} />
-            <Select
-              aria-label="Duration"
-              placeholder="Duration"
-              allowClear
-              className="catalog-filter"
-              popupMatchSelectWidth={false}
-              value={duration?.value}
-              options={DURATION_CHOICES.map(({ value, label }) => ({ value, label }))}
-              onChange={(v?: string) => set({ duration: v ?? '' })}
-            />
-            <MultiFilter label="Delivery Mode" value={f.deliveryMode} options={o?.deliveryModes ?? []} onChange={(v) => set({ deliveryMode: v })} />
-            <MultiFilter label="Language" value={f.language} options={o?.languages ?? []} onChange={(v) => set({ language: v })} empty="No course lists a language yet" />
-            <MultiFilter label="Band" value={f.band} options={o?.bands ?? []} onChange={(v) => set({ band: v })} empty="No course lists a band yet" />
-            <MultiFilter label="Grade" value={f.grade} options={o?.grades ?? []} onChange={(v) => set({ grade: v })} empty="No course lists a grade yet" />
+            <MultiFilter label="Difficulty Level" hint="Level" value={f.level} options={o?.levels ?? []} onChange={(v) => set({ level: v })} />
+            <MultiFilter label="Delivery Mode" hint="Delivery" value={f.deliveryMode} options={o?.deliveryModes ?? []} onChange={(v) => set({ deliveryMode: v })} />
             <Select
               aria-label="Enrollment"
               placeholder="Enrollment"
@@ -287,7 +219,7 @@ export default function CourseCatalogPage() {
           ) : (
             <>
               <div className="course-grid catalog-grid">
-                {data.items.map((item) => <div key={item.id}><CatalogCard item={item} /></div>)}
+                {data.items.map((item) => <div key={item.id}><CatalogCard item={item} onChanged={results.refetch} onOpen={setOpenId} /></div>)}
               </div>
               {data.total > PAGE_SIZE_CHOICES[0] && (
                 <div className="d-flex justify-content-end mt-4">
@@ -306,6 +238,12 @@ export default function CourseCatalogPage() {
           )}
         </>
       )}
+      <CatalogCourseDrawer
+        item={data?.items.find((i) => i.id === openId) ?? null}
+        onClose={() => setOpenId(null)}
+        onChanged={results.refetch}
+        onKeyword={(k) => { setOpenId(null); setText(k); set({ q: k }) }}
+      />
     </div>
     </LucideProvider>
     </ConfigProvider>

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { App as AntApp, ConfigProvider } from 'antd'
 import { http, HttpResponse } from 'msw'
 import type { CourseDetail, ModuleContent } from '../api/types'
+import { toEmbedUrl } from '../components/ui/embedUrl'
 import { ModuleFormModal, type CourseModule } from '../features/learning-management/content/ModuleFormModal'
 import { ModuleViewer } from '../features/self-service/ModuleViewer'
 import { server, url } from './server'
@@ -41,15 +42,20 @@ describe('Add Module: External Video URL and Display Size', () => {
     const { posts, dialog } = openForm()
     await userEvent.type(dialog.getByPlaceholderText('Enter module title'), 'Intro video')
     await chooseType(dialog, 'Video')
+    expect(dialog.queryByRole('textbox', { name: 'External Video URL' })).not.toBeInTheDocument() // a file to start with
     await userEvent.click(dialog.getByRole('button', { name: 'Create Module' }))
-    expect(await dialog.findByText('Upload a video file, or paste a video link below.')).toBeInTheDocument()
+    expect(await dialog.findByText('Upload a video file.')).toBeInTheDocument()
 
+    await userEvent.click(dialog.getByText('Video link'))
+    expect(dialog.queryByRole('button', { name: 'Choose a video' })).not.toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Create Module' }))
+    expect(await dialog.findByText('Paste a video link.')).toBeInTheDocument()
     await userEvent.type(dialog.getByRole('textbox', { name: 'External Video URL' }), 'not a link')
     await userEvent.tab()
     expect(await dialog.findByText('The link cannot contain spaces.')).toBeInTheDocument()
     await userEvent.clear(dialog.getByRole('textbox', { name: 'External Video URL' }))
     await userEvent.type(dialog.getByRole('textbox', { name: 'External Video URL' }), 'https://youtu.be/abc12345')
-    await waitFor(() => expect(dialog.queryByText('Upload a video file, or paste a video link below.')).not.toBeInTheDocument())
+    await waitFor(() => expect(dialog.queryByText('The link cannot contain spaces.')).not.toBeInTheDocument())
 
     await userEvent.click(dialog.getByRole('combobox', { name: 'Display Size' }))
     await userEvent.click((await screen.findAllByText('Medium (50%)')).find((el) => el.closest('.ant-select-item-option')) as HTMLElement)
@@ -58,6 +64,22 @@ describe('Add Module: External Video URL and Display Size', () => {
     expect(posts[0]).toMatchObject({ title: 'Intro video', type: 'video', content: `<!-- display-size:50 --><!-- video-url:${encodeURIComponent('https://youtu.be/abc12345')} -->` })
     expect(posts[0]).not.toHaveProperty('media')
   }, 40000)
+
+  it('switching a saved file to a link saves the link and drops the file', async () => {
+    const { puts, dialog } = openForm({ id: 5, order: 1, title: 'Clip', type: 'video', status: 'Active', content: '', mediaUrl: '/course-modules/media/a.mp4' } as unknown as Partial<CourseModule>)
+    await userEvent.click(dialog.getByText('Video link'))
+    await userEvent.type(dialog.getByRole('textbox', { name: 'External Video URL' }), 'https://vimeo.com/123/ab12')
+    await userEvent.click(dialog.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0]).toEqual({ media: null, content: `<!-- display-size:100 --><!-- video-url:${encodeURIComponent('https://vimeo.com/123/ab12')} -->` })
+  }, 40000)
+
+  it('keeps the key an unlisted Vimeo video needs to play', () => {
+    const player = 'https://player.vimeo.com/video/123?h=ab12'
+    expect(toEmbedUrl('https://vimeo.com/123/ab12')).toBe(player)
+    expect(toEmbedUrl(player)).toBe(player)
+    expect(toEmbedUrl('https://vimeo.com/123')).toBe('https://player.vimeo.com/video/123')
+  })
 
   it('an image gets Display Size but no link; a text module gets neither', async () => {
     const { dialog } = openForm()

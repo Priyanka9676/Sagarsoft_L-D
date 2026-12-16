@@ -85,6 +85,34 @@ describe('report filters live in the URL', () => {
 })
 
 describe('report pages look like the source LMS', () => {
+  it('completion report filters take several values, except status', async () => {
+    const { calls, restore } = await renderApp('/reports/completion', ALL_PRIVILEGES)
+    const asked = (key: string) => calls.filter((c) => c.path === ROUTES.REPORT_COMPLETION).map((c) => new URLSearchParams(c.query).get(key))
+    await screen.findByRole('button', { name: 'Org' })
+    expect(screen.getByRole('combobox', { name: 'Status' }).closest('.ant-select')).not.toHaveClass('ant-select-multiple')
+
+    // tick two: the box names the first and counts the rest
+    await userEvent.click(screen.getByRole('button', { name: 'Org' }))
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Tech' }, { timeout: 8000 }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Support' }))
+    expect(screen.getByRole('button', { name: 'Org' })).toHaveTextContent('Tech+1')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: /Filter/ }))
+    await waitFor(() => expect(asked('org')).toContain('Tech,Support'), { timeout: 8000 })
+
+    // search, Select All and Clear inside the panel; the cross on the box clears too
+    await userEvent.click(screen.getByRole('button', { name: 'Department' }))
+    await userEvent.type(await screen.findByRole('textbox', { name: 'Search Department' }, { timeout: 8000 }), 'human')
+    await userEvent.click(screen.getByRole('button', { name: 'Select All' }))
+    expect(screen.getByRole('button', { name: 'Department' })).toHaveTextContent('Human Resources')
+    await userEvent.click(screen.getByRole('button', { name: 'Clear' }))
+    expect(screen.getByRole('button', { name: 'Department' })).toHaveTextContent('All Departments')
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(screen.getByRole('button', { name: 'Clear Org' }))
+    expect(screen.getByRole('button', { name: 'Org' })).toHaveTextContent('All Orgs')
+    restore()
+  }, 40000)
+
   it('completion report shows the stat tiles, the status label and the score report', async () => {
     const { restore } = await renderApp('/reports/completion', ALL_PRIVILEGES)
     expect(await screen.findByText('Total Enrollments')).toBeInTheDocument()

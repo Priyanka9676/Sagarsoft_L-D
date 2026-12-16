@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Button, Checkbox, Form, Input, Radio, Select } from 'antd'
+import { Button, Checkbox, Form, Input, Radio } from 'antd'
+import { Select } from '../../../components/ui/Select'
 import { HelpCircle, Plus, Trash2 } from 'lucide-react'
 import { BrandModal } from '../../../components/ui/BrandModal'
 import { scrollToFirstError } from '../../../components/ui/scrollToError'

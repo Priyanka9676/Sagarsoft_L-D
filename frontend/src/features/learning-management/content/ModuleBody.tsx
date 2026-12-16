@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
-import DOMPurify from 'dompurify'
 import { isDirectVideoUrl, toEmbedUrl } from '../../../components/ui/embedUrl'
+import { sanitizeContent } from '../../../components/ui/sanitizeContent'
 import { absoluteUrl } from '../../../config/env'
 import { parseDisplaySize, parseVideoUrl } from './displaySize'
 import { DocumentViewer } from './DocumentViewer'
@@ -16,7 +16,7 @@ const extOf = (name: string) => {
  *  here into the real document (PDF / Word pages in the shared viewer); everything else is shown as written. */
 function RichContent({ html }: { html: string }) {
   const parts = useMemo(() => {
-    const clean = DOMPurify.sanitize(html, { ADD_ATTR: ['target', 'data-name'] })
+    const clean = sanitizeContent(html)
     const doc = new DOMParser().parseFromString(`<div>${clean}</div>`, 'text/html')
     const out: ({ kind: 'html'; html: string } | { kind: 'doc'; href: string; name: string })[] = []
     let buffer = ''
@@ -38,7 +38,7 @@ function RichContent({ html }: { html: string }) {
     <div className="small module-html light-scope" style={{ color: 'var(--shell-text-700)' }}>
       {parts.map((p, i) =>
         p.kind === 'html' ? (
-          // sanitised above with DOMPurify; authored in the content editor, not learner input
+          // sanitised above (sanitizeContent); authored in the content editor, not learner input
           // eslint-disable-next-line react/no-danger
           <div key={i} dangerouslySetInnerHTML={{ __html: p.html }} />
         ) : (

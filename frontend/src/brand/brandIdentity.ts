@@ -26,6 +26,9 @@ export const BRAND_IDENTITY_KEY = 'kanvas.brandIdentity'
 const DEFAULT_TITLE = 'Sagarsoft - Enterprise Capability System'
 const DEFAULT_ICON = { href: '/favicon.png', type: 'image/png' }
 
+/** Whether the name is the one written in the company logo picture (no name saved counts): the picture then stands alone. */
+export const isCompanyName = (name: string | null | undefined) => !name?.trim() || name.trim().toLowerCase() === 'sagarsoft'
+
 /** A non-empty, trimmed string, or null. */
 export const brandText = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
 

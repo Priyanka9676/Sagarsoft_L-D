@@ -2,12 +2,13 @@
  * Copied from kavas_frontend src/components/branding/BrandPreview.tsx (Kanvas's Branding page preview), which draws this
  * app's LoginPage and workspace for a brand. Keep the two in step when either changes.
  */
+import { ProductName } from '../../../components/ui/ProductName'
+import { isCompanyName } from '../../../brand/brandIdentity'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { ArrowRight, Award, Bell, BookOpen, Building2, CalendarDays, ChartColumn, Check, Eye, FolderOpen, LayoutDashboard, Lock, CirclePlay, Settings } from 'lucide-react'
 import { brandImageSrc, type BrandDraft } from './previewModel'
 import { loginLayout } from './brandForm'
 import { alpha, brandPalette, type Palette } from '../../../brand/palette'
-import { LndTag } from '../../../components/ui/LndTag'
 import './BrandPreview.css'
 
 export type PreviewView = 'signin' | 'workspace'
@@ -110,7 +111,7 @@ function layoutOf(d: BrandDraft) {
 
 /** The brand's logo as it is (transparent where its file is), or the Sagarsoft logo: the same in both layouts. */
 function SignInLogo({ logo, fallback }: { logo: string | null; fallback: string }) {
-  return logo ? <img className="bp-brand-logo" src={logo} alt="" /> : <img className="bp-default-logo" src={fallback} alt="" />
+  return logo ? <img className="bp-brand-logo" src={logo} alt="" /> : <span className="auth-lockup"><img className="bp-default-logo" src={fallback} alt="" /><ProductName /></span>
 }
 
 /** LoginPage's classic layout: a brand-color panel beside the sign-in card. */
@@ -204,7 +205,7 @@ function BoldSignIn({ d, palette }: { d: BrandDraft; palette: Palette }) {
   const layout = layoutOf(d)
   const points = pointsOf(d)
   const page = d.loginPage
-  const defaultLogo = layout.hero || palette.onAccent.toLowerCase() === '#ffffff' ? '/sagarsoft-logo-white.png' : '/sagarsoft-logo.png'
+  const defaultLogo = layout.hero || palette.onAccent.toLowerCase() === '#ffffff' ? '/sagarsoft-logo-outlined.png' : '/sagarsoft-logo.png'
   return (
     <div className={`bpb ${layout.className}`} data-hl="template">
       {layout.pagePicture && <img className="bp-page-picture" src={layout.pagePicture} alt="" data-hl="hero pictureFill" />}
@@ -312,7 +313,7 @@ function BoldCentered({ d, palette }: { d: BrandDraft; palette: Palette }) {
   const hero = brandImageSrc(d.loginHeroImageUrl)
   const points = pointsOf(d)
   const page = d.loginPage
-  const defaultLogo = hero || palette.onAccent.toLowerCase() === '#ffffff' ? '/sagarsoft-logo-white.png' : '/sagarsoft-logo.png'
+  const defaultLogo = hero || palette.onAccent.toLowerCase() === '#ffffff' ? '/sagarsoft-logo-outlined.png' : '/sagarsoft-logo.png'
   return (
     <div className={`bpbc is-logo-${page.logoPosition}${hero ? ' has-picture' : ''}`} data-hl="template accent cardPosition">
       {hero && <img className="bpbc-picture" src={hero} alt="" data-hl="hero" />}
@@ -560,13 +561,13 @@ function WorkspaceScreen({ d, tenantName }: { d: BrandDraft; tenantName: string 
   return (
     <div className="bp-app">
       <aside className="bp-side">
-        {/* as the tenant's sidebar: the brand's logo, or the Sagarsoft mark beside the name and its line */}
+        {/* as the tenant's sidebar: the brand's logo, or the company logo picture, or the mark beside another name */}
         <div className={`bp-side-brand${logo ? ' has-logo' : ''}`}>
-          <img src={logo ?? '/sagarsoft-mark.png'} alt="" data-hl="logo" />
-          {!logo && (
+          <img src={logo ?? (isCompanyName(d.displayName) ? '/sagarsoft-logo-white.png' : '/sagarsoft-mark.png')} alt="" data-hl="logo" />
+          {!logo && !isCompanyName(d.displayName) && (
             <span className="bp-side-names">
               <strong data-hl="displayName">
-                {d.displayName.trim() || 'Sagarsoft'} <LndTag name={d.displayName} />
+                {d.displayName.trim()}
               </strong>
               <span className="bp-side-name" data-hl="headline">
                 {d.loginHeadline.trim() || 'Learning & Development'}

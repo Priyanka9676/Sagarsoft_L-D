@@ -1,0 +1,78 @@
+/* The New / Edit Course popup: pinned step bar, one card per section, pinned footer. */
+.ant-modal.brand-modal.course-form-modal .ant-modal-body { padding: 0 !important; background: var(--shell-page); }
+
+/* ---- step bar ---- */
+.cf-steps {
+  position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 10px 20px;
+  background: var(--shell-surface); border-bottom: 1px solid var(--shell-line-100); overflow-x: auto; scrollbar-width: none;
+}
+.cf-step {
+  flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 36px; padding: 0 12px;
+  border: 1px solid transparent; border-radius: 999px; background: transparent; cursor: pointer; white-space: nowrap;
+  font-size: 13px; font-weight: 500; color: var(--shell-text-500); transition: background 140ms ease, color 140ms ease;
+}
+.cf-step:hover { background: var(--shell-tint-100); color: var(--shell-text-900); }
+.cf-step:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: -2px; }
+.cf-step.is-active { background: var(--shell-tint-200); color: var(--shell-primary); font-weight: 700; }
+.cf-step-num {
+  display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+  border: 1.5px solid var(--shell-line-300); font-size: 11.5px; font-weight: 700;
+}
+.cf-step.is-active .cf-step-num { border-color: var(--shell-primary); background: var(--shell-primary); color: var(--shell-on-primary); }
+.cf-step.is-done .cf-step-num { border-color: rgb(22, 163, 74); background: rgb(22, 163, 74); color: #fff; }
+
+/* ---- sections ---- */
+.cf-sections { display: flex; flex-direction: column; gap: 14px; padding: 16px 20px; }
+.cf-section {
+  scroll-margin-top: 66px; padding: 18px 20px 20px; border-radius: 14px;
+  background: var(--shell-surface); border: 1px solid var(--shell-line-100);
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--shell-side) 5%, transparent);
+}
+.cf-section:focus-within { border-color: var(--shell-line-300); }
+.cf-section-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.cf-section-head h3 { margin: 0; font-size: 15px; font-weight: 700; color: var(--shell-text-900); }
+.cf-section-head p { margin: 1px 0 0; font-size: 12px; color: var(--shell-text-500); }
+.cf-section-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px;
+  background: var(--shell-tint-200); color: var(--shell-primary);
+}
+.cf-toggle { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--shell-line-150); background: var(--shell-tint-50); }
+
+/* ---- footer ---- */
+.cf-footer {
+  position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 20px; background: var(--shell-surface); border-top: 1px solid var(--shell-line-100);
+}
+.cf-progress { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--shell-text-500); }
+.cf-progress-bar { width: 110px; height: 6px; border-radius: 999px; background: var(--shell-tint-200); overflow: hidden; }
+.cf-progress-bar i { display: block; height: 100%; border-radius: 999px; background: var(--shell-primary); transition: width 220ms ease; }
+.cf-progress.is-complete { color: rgb(22, 163, 74); font-weight: 600; }
+.cf-progress.is-complete .cf-progress-bar i { background: rgb(22, 163, 74); }
+.cf-footer-actions { display: flex; gap: 10px; margin-left: auto; }
+
+/* ---- keywords: typed chips ---- */
+.kw-box {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 40px; padding: 5px 8px;
+  border: 1px solid var(--shell-line-200); border-radius: 10px; background: var(--shell-surface); transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+.kw-box:focus-within { border-color: var(--shell-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--shell-primary) 14%, transparent); }
+.kw-box input { flex: 1 1 200px; min-width: 0; height: 28px; padding: 0 4px; border: 0; outline: 0; background: transparent; font-size: 14px; color: var(--shell-text-900); }
+.kw-box input::placeholder { color: var(--tone-a8aeb8); font-size: 13px; }
+.kw-chip {
+  display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 11px; border-radius: 999px;
+  background: var(--shell-tint-200); color: var(--shell-primary); font-size: 12.5px; font-weight: 600;
+}
+.kw-chip button { display: inline-flex; padding: 2px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; }
+.kw-chip button:hover { background: var(--shell-tint-300); }
+.kw-foot { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--shell-text-400); }
+.kw-dots { display: inline-flex; gap: 4px; }
+.kw-dots i { width: 14px; height: 4px; border-radius: 999px; background: var(--shell-line-150); }
+.kw-dots i.is-on { background: var(--shell-primary); }
+
+@media (max-width: 767.98px) {
+  .cf-steps { padding: 8px 12px; }
+  .cf-step:not(.is-active) .cf-step-label { display: none; }
+  .cf-sections { padding: 12px; }
+  .cf-section { padding: 14px; }
+  .cf-progress-bar { width: 70px; }
+}

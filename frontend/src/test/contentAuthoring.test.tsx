@@ -16,7 +16,7 @@ afterAll(() => server.close())
 const CAT = 'Organization-wide'
 const mod = (id: number, order: number, title: string, status = 'Active', type = 'text') => ({ id, order, title, type, status })
 const course = (id: number, extra: Record<string, unknown> = {}) => ({
-  id, code: `C-${id}`, name: `Course ${id}`, category: CAT, level: 'Beginner', description: 'A course for learners.', durationHours: 2, passScore: 70,
+  id, code: `C-${id}`, name: `Course ${id}`, category: CAT, level: 'Beginner', deliveryMode: 'Self-paced', description: 'A course for learners.', durationHours: 2, passScore: 70,
   hasScorm: false, moduleCount: 1, quizQuestionCount: 0, isTenantCreation: true, status: 'Active', quizQuestionsPerAttempt: 'all',
   certValidMonths: 24, completionMessage: 'Well done!', learningOutcomes: ['Know things'],
   certificateId: '00000000-0000-4000-8000-000000000901', // the mock's 'Compliance Training' template
@@ -41,7 +41,7 @@ function setup(opts: { courses?: Record<string, any>[]; quiz?: Record<string, an
   server.use(
     http.get(url('/lms/content/courses'), () => HttpResponse.json(list)), // every course, Active and Inactive
     http.get(url('/lms/content/courses/:id/quiz'), () => HttpResponse.json(opts.quiz ?? [])),
-    http.get(url('/lms/authoring/options'), () => HttpResponse.json({ categoryTypes: [CAT, 'Role-based'] })),
+    http.get(url('/lms/authoring/options'), () => HttpResponse.json({ categoryTypes: [CAT, 'Role-based'], levels: ['Foundation'], deliveryModes: ['Blended'] })),
     http.post(url('/lms/authoring/uploads/cover'), () => { uploads.push('cover'); return HttpResponse.json({ coverImage: 'cover-1.png' }) }),
     http.post(url('/lms/authoring/uploads/media'), ({ request }) => { uploads.push(`media:${new URL(request.url).searchParams.get('kind')}`); return HttpResponse.json({ media: 'media-1.mp4' }) }),
     http.post(url('/lms/authoring/courses'), async (ctx) => {
@@ -95,6 +95,8 @@ describe('course form', () => {
     await userEvent.type(dialog().getByRole('textbox', { name: /^Course Code/ }), 'saf-9')
     expect(dialog().getByRole('textbox', { name: /^Course Code/ })).toHaveValue('SAF-9')
     await pickOption(dialog().getByRole('combobox', { name: 'Category' }), 'Role-based')
+    await pickOption(dialog().getByRole('combobox', { name: 'Difficulty Level' }), 'Foundation')
+    await pickOption(dialog().getByRole('combobox', { name: 'Delivery Mode' }), 'Blended')
     await userEvent.upload(dialog().getByLabelText('Cover Image File'), PNG())
     await waitFor(() => expect(uploads).toEqual(['cover']))
     await userEvent.click(dialog().getByRole('combobox', { name: 'Certificate Template' }))
@@ -124,6 +126,8 @@ describe('course form', () => {
     await userEvent.type(dialog().getByRole('textbox', { name: /^Title/ }), 'Duplicate me')
     await userEvent.type(dialog().getByRole('textbox', { name: /^Course Code/ }), 'dup-1')
     await pickOption(dialog().getByRole('combobox', { name: 'Category' }), CAT)
+    await pickOption(dialog().getByRole('combobox', { name: 'Difficulty Level' }), 'Foundation')
+    await pickOption(dialog().getByRole('combobox', { name: 'Delivery Mode' }), 'Blended')
     await userEvent.click(dialog().getByRole('combobox', { name: 'Certificate Template' }))
     await userEvent.click(await screen.findByTitle('Compliance Training'))
     await userEvent.click(dialog().getByRole('button', { name: 'Create Course' }))
@@ -195,7 +199,7 @@ describe('Modules tab', () => {
     expect(dialog().getByRole('textbox', { name: /^Sequence Order/ })).toHaveValue('3') // max + 1
     await pickOption(dialog().getByRole('combobox', { name: 'Content Type' }), 'Video')
     await userEvent.click(dialog().getByRole('button', { name: 'Create Module' }))
-    expect(await dialog().findByText('Upload a video file, or paste a video link below.')).toBeInTheDocument()
+    expect(await dialog().findByText('Upload a video file.')).toBeInTheDocument()
     await userEvent.upload(dialog().getByLabelText('Module File'), MP4())
     await waitFor(() => expect(uploads).toEqual(['media:video']))
     await userEvent.click(dialog().getByRole('button', { name: 'Create Module' }))

@@ -85,13 +85,23 @@
   object-fit: contain;
 }
 /* the mark: beside the name, and on its own when the sidebar is collapsed */
+/* the company logo picture (mark and name), in the middle of the logo block */
+.lms-sidebar-brand img.lms-sidebar-lockup {
+  width: auto;
+  height: 56px;
+}
+.lms-sidebar-brand:has(.lms-sidebar-lockup) {
+  justify-content: center;
+}
+/* the logo block is a link: without this NEXORA takes the dark link colour and vanishes on the dark block */
+.lms-sidebar-brand .product-name {
+  color: var(--side-text);
+}
 .lms-sidebar-brand img.lms-sidebar-mark-img {
   flex-shrink: 0;
-  width: 42px;
-  height: 40px;
-  padding: 5px;
-  border-radius: 10px;
-  background: #fff; /* a plate: the orange mark must show on any brand colour, orange included */
+  width: 66px;
+  height: 46px;
+  object-fit: contain; /* the mark as it is, with no plate behind it */
 }
 /* A brand's own logo covers the whole header inside its padding and keeps its proportions. */
 .lms-sidebar-brand.has-brand-logo {
@@ -116,7 +126,7 @@
   white-space: nowrap;
 }
 .lms-sidebar-name {
-  align-self: flex-start; /* only as wide as the name, so the L&D line under it ends there */
+  align-self: flex-start; /* only as wide as the name, so the tagline sits centred under it */
   color: var(--side-text);
   font-size: 17px;
   font-weight: 800;

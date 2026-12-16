@@ -1235,29 +1235,6 @@ main.lms-content:has(.player-page) {
   color: var(--shell-primary);
 }
 
-// ---- Create batch: learner dropdown (search bar on top, visible scrollbar) ----
-.learner-dropdown {
-  .learner-dropdown-search {
-    padding: 8px 8px 4px;
-  }
-  .ant-select-item-option-content {
-    white-space: normal;
-  }
-  // virtual={false}: antd renders a plain scroll box (max-height = listHeight), so a scrollbar shows once the list overflows.
-  div[style*='overflow-y'] {
-    overflow-y: auto !important;
-    scrollbar-width: thin;
-    scrollbar-color: var(--shell-line-300) transparent;
-    &::-webkit-scrollbar {
-      width: 8px;
-    }
-    &::-webkit-scrollbar-thumb {
-      background: var(--shell-tint-300);
-      border-radius: 999px;
-    }
-  }
-}
-
 // ---- LMS Admin: tab band, list cards, pills, settings ----
 // Tabs sit in a full-width white band under the top bar; the negative margins cancel .lms-content's padding.
 .admin-tabs.ant-tabs {
@@ -1721,26 +1698,6 @@ main.lms-content:has(.player-page) {
   &:active:not(:disabled) {
     color: var(--shell-primary-dark);
     transform: none;
-  }
-}
-
-// Tooltips in LMS Admin: the admin app's solid purple bubble with big rounded corners and a soft shadow.
-.admin-tip {
-  --antd-arrow-background-color: var(--shell-side);
-  .ant-tooltip-inner,
-  .ant-tooltip-container {
-    min-height: 0;
-    padding: 8px 14px;
-    background: var(--shell-side);
-    border-radius: 14px;
-    box-shadow: 0 12px 28px color-mix(in srgb, var(--shell-side-dark) 35%, transparent);
-    font-size: 13px;
-    font-weight: 500;
-    line-height: 1.35;
-    color: var(--shell-on-side);
-  }
-  .ant-tooltip-arrow::before {
-    background: var(--shell-side);
   }
 }
 

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
+import { ProductName } from "../components/ui/ProductName";
+import { isCompanyName } from "../brand/brandIdentity";
 import { Link, useLocation } from "react-router-dom";
 import { Tooltip } from "antd";
 import { ChevronDown, ChevronLeft } from "lucide-react";
 import { useAuth } from "../auth/AuthContext";
 import { useBrandIdentity } from "../brand/BrandContext";
-import { LndTag } from "../components/ui/LndTag";
 import { firstAllowedPath, matchItem, visibleGroups } from "./navConfig";
 import { useSidebarCollapse } from "./useSidebarCollapse";
 
@@ -138,12 +139,17 @@ export function Sidebar() {
           ) : identity?.logoUrl ? (
             // a brand's own logo fills the whole header
             <img src={identity.logoUrl} alt={identity.name ?? "Logo"} />
+          ) : isCompanyName(identity?.name) ? (
+            <>
+              <img className="lms-sidebar-lockup" src="/sagarsoft-logo-white.png" alt="Sagarsoft" />
+              <ProductName />
+            </>
           ) : (
             <>
               <img className="lms-sidebar-mark-img" src="/sagarsoft-mark.png" alt="" />
               <span className="lms-sidebar-names">
                 <span className="lms-sidebar-name font-display">
-                  {identity?.name ?? "Sagarsoft"} <LndTag name={identity?.name ?? "Sagarsoft"} />
+                  {identity?.name}
                 </span>              </span>
             </>
           )}

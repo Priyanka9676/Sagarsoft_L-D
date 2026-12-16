@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { AutoComplete, Button, Checkbox, Form, Input, Select } from 'antd'
-import { BookOpen, ImagePlus, X } from 'lucide-react'
+import { AutoComplete, Button, Checkbox, Form, Input } from 'antd'
+import { Select } from '../../../components/ui/Select'
+import { Award, BookOpen, Compass, FileText, ImagePlus, ListChecks, X } from 'lucide-react'
 import { BrandModal } from '../../../components/ui/BrandModal'
 import { scrollToFirstError } from '../../../components/ui/scrollToError'
-import { FieldLabel, FormButtons, SectionTitle } from '../../../components/ui/FieldLabel'
+import { FieldLabel } from '../../../components/ui/FieldLabel'
+import { FormSection, StepNav } from './CourseFormLayout'
+import { KeywordsInput } from './KeywordsInput'
 import { defaultCoverUrl } from './courseCover'
 import { createCourse, updateCourse, uploadCover } from '../../../api/authoring'
 import { ApiError } from '../../../api/client'
@@ -21,8 +24,8 @@ import {
 } from './courseValidation'
 import { isNotFound } from './useContentCourses'
 
-/** The course form's catalog choices (AuthoringOptions): fixed levels and delivery modes, and suggested tags. */
-export type CatalogOptions = Pick<AuthoringOptions, 'levels' | 'deliveryModes' | 'languageOptions' | 'keywordOptions'>
+/** The course form's catalog choices (AuthoringOptions): fixed levels and delivery modes, and suggested languages. */
+export type CatalogOptions = Pick<AuthoringOptions, 'levels' | 'deliveryModes' | 'languageOptions'>
 
 interface Values {
   name: string
@@ -96,7 +99,7 @@ const initialOf = (course?: CourseDetail): Values => ({
 
 const sameList = (a: readonly string[], b: readonly string[]) => JSON.stringify(normalizeTags(a)) === JSON.stringify(normalizeTags(b))
 const oneLine = (v: string) => v.trim().replace(/\s+/g, ' ')
-/** Keywords: type a value and press Enter or a comma; suggestions are what other courses use. */
+/** Options of a suggestion list. */
 const tagOptions = (values?: string[]) => (values ?? []).map((v) => ({ value: v, label: v }))
 /** A course keeps a level / delivery mode it already has even when it is not one of today's choices. */
 const withCurrent = (list: string[] | undefined, current?: string | null) => {
@@ -244,7 +247,7 @@ export function CourseFormModal({
   /** present when editing a course the tenant created */
   course?: CourseDetail
   categoryTypes: string[]
-  /** difficulty levels, delivery modes and the suggested languages, bands, grades and keywords */
+  /** difficulty levels, delivery modes and the suggested languages */
   catalogOptions?: CatalogOptions
   /** the certificate templates a course can use, by id: the default, then the active ones made in this LMS (Admin Panel > Certificate) */
   certificateTemplateOptions?: { id: number; certificateId: string; name: string; isDefault?: boolean }[]
@@ -272,6 +275,23 @@ export function CourseFormModal({
   const templates = certificateTemplateOptions
   const levels = useMemo(() => withCurrent(catalogOptions.levels, course?.level), [catalogOptions.levels, course?.level])
   const deliveryModes = useMemo(() => withCurrent(catalogOptions.deliveryModes, course?.deliveryMode), [catalogOptions.deliveryModes, course?.deliveryMode])
+
+  // What the step bar ticks and the footer counts: the required fields that have something in them.
+  const all = Form.useWatch([], form) as Partial<Values> | undefined
+  const now: Partial<Values> = { ...initial, ...all }
+  const filled = (v?: string) => !!v?.trim()
+  const basics = [filled(now.name), filled(now.code), filled(now.category)]
+  const catalog = [filled(now.level), filled(now.deliveryMode)]
+  const assessment = [filled(now.certificateId), ...(now.includeAssessment ? [filled(now.passScore)] : [])]
+  const required = [...basics, ...catalog, ...assessment]
+  const missing = required.filter((ok) => !ok).length
+  const steps = [
+    { id: 'basics', label: 'Basics', done: basics.every(Boolean) },
+    { id: 'outcomes', label: 'Outcomes', done: !!now.learningOutcomes?.some(filled) },
+    { id: 'catalog', label: 'Catalog', done: catalog.every(Boolean) },
+    { id: 'assessment', label: 'Certificate', done: assessment.every(Boolean) },
+    { id: 'cover', label: 'Cover', done: !!now.coverImage || !!course?.coverImageUrl },
+  ]
 
   const submit = async () => {
     setSubmitted(true)
@@ -301,7 +321,7 @@ export function CourseFormModal({
         if (normalizeTags(v.keywords).length) body.keywords = normalizeTags(v.keywords)
         if (!v.enrollmentOpen) body.enrollmentOpen = false // open is the default
         const saved = await createCourse(body)
-        notify.success('Course Created', body.name)
+        notify.success(saved.approvalStatus === 'draft' ? 'Course Saved as Draft' : 'Course Created', body.name)
         onSaved(saved, true)
       } else {
         const body: TenantCourseUpdate = {}
@@ -317,9 +337,9 @@ export function CourseFormModal({
         if (v.certValidMonths.trim() !== initial.certValidMonths) body.certValidMonths = v.certValidMonths.trim() ? Number(v.certValidMonths) : null
         if (v.coverImage) body.coverImage = v.coverImage // omitted = keep the current cover
         if (v.certificateId !== undefined && v.certificateId !== initial.certificateId) body.certificateId = v.certificateId
-        // catalog details: a cleared text or select is sent as null, a cleared list as []
-        if ((v.level ?? null) !== (initial.level ?? null)) body.level = v.level ?? null
-        if ((v.deliveryMode ?? null) !== (initial.deliveryMode ?? null)) body.deliveryMode = v.deliveryMode ?? null
+        // catalog details: a cleared text is sent as null, a cleared list as []
+        if (v.level !== initial.level) body.level = v.level
+        if (v.deliveryMode !== initial.deliveryMode) body.deliveryMode = v.deliveryMode
         if (oneLine(v.instructorName) !== oneLine(initial.instructorName)) body.instructorName = oneLine(v.instructorName) || null
         if (oneLine(v.language) !== oneLine(initial.language)) body.language = oneLine(v.language) || null
         if (!sameList(v.keywords, initial.keywords)) body.keywords = normalizeTags(v.keywords)
@@ -347,13 +367,15 @@ export function CourseFormModal({
       subtitle={course ? `${course.code} · manual content course` : 'Author a manually-built course for the catalog'}
       icon={<BookOpen size={20} />}
       footer={null}
+      width={920}
+      className="course-form-modal"
       onCancel={busy ? undefined : onClose}
       destroyOnHidden
     >
       <Form<Values> form={form} layout="vertical" requiredMark={false} validateTrigger="onBlur" onValuesChange={recheck} initialValues={initial} onFinish={() => void submit()} onFinishFailed={() => { setSubmitted(true); showFirstError() }}>
-        <div className="d-flex flex-column gap-4">
-          <div className="d-flex flex-column gap-3">
-            <SectionTitle>Basic Details</SectionTitle>
+        <StepNav steps={steps} />
+        <div className="cf-sections">
+          <FormSection id="basics" icon={<FileText size={18} />} title="Basic Details" note="The name, code and category learners see first">
             <div className="row g-3">
               <div className="col-md-6">
                 <Form.Item name="name" label={<L label="Title" required />} rules={[{ validator: (_, v: string) => reject(validateTitle(v ?? '')) }]}>
@@ -377,10 +399,9 @@ export function CourseFormModal({
             <Form.Item name="description" label={<L label="Description" optional />}>
               <Input.TextArea rows={3} maxLength={DESCRIPTION_MAX + 200} placeholder="Enter what learners will take away from this course" />
             </Form.Item>
-          </div>
+          </FormSection>
 
-          <div className="d-flex flex-column gap-3">
-            <SectionTitle>What You&apos;ll Learn</SectionTitle>
+          <FormSection id="outcomes" icon={<ListChecks size={18} />} title="What You'll Learn" note="Outcomes shown as a checklist on the course card">
             <Form.Item
               name="learningOutcomes"
               label={<L label="Outcomes" optional hint={`Shown as a checklist on the course card. Up to ${OUTCOMES_MAX} outcomes, ${OUTCOME_MAX} characters each.`} />}
@@ -389,19 +410,18 @@ export function CourseFormModal({
             >
               <OutcomesInput forceShow={submitted} />
             </Form.Item>
-          </div>
+          </FormSection>
 
-          <div className="d-flex flex-column gap-3">
-            <SectionTitle>Catalog Details</SectionTitle>
+          <FormSection id="catalog" icon={<Compass size={18} />} title="Catalog Details" note="How learners find the course in the catalog">
             <div className="row g-3">
               <div className="col-md-6">
-                <Form.Item name="level" label={<L label="Difficulty Level" optional />}>
-                  <Select aria-label="Difficulty Level" allowClear placeholder="Select level" options={levels.map((l) => ({ value: l, label: l }))} />
+                <Form.Item name="level" label={<L label="Difficulty Level" required />} rules={[{ required: true, message: 'Please select a difficulty level.' }]} validateTrigger="onChange">
+                  <Select aria-label="Difficulty Level" placeholder="Select level" options={levels.map((l) => ({ value: l, label: l }))} />
                 </Form.Item>
               </div>
               <div className="col-md-6">
-                <Form.Item name="deliveryMode" label={<L label="Delivery Mode" optional />}>
-                  <Select aria-label="Delivery Mode" allowClear placeholder="Select delivery mode" options={deliveryModes.map((d) => ({ value: d, label: d }))} />
+                <Form.Item name="deliveryMode" label={<L label="Delivery Mode" required />} rules={[{ required: true, message: 'Please select a delivery mode.' }]} validateTrigger="onChange">
+                  <Select aria-label="Delivery Mode" placeholder="Select delivery mode" options={deliveryModes.map((d) => ({ value: d, label: d }))} />
                 </Form.Item>
               </div>
               <div className="col-md-6">
@@ -424,10 +444,11 @@ export function CourseFormModal({
               name="keywords"
               label={<L label="Keywords" optional hint={`Words learners may search for. Press Enter or type a comma after each one. Up to ${KEYWORDS_MAX}.`} />}
               rules={[{ validator: (_, v: string[]) => reject(validateTags(v ?? [], 'keyword', KEYWORD_MAX, KEYWORDS_MAX)) }]}
+              validateTrigger="onChange"
             >
-              <Select aria-label="Keywords" mode="tags" tokenSeparators={[',']} placeholder="e.g. fire, evacuation" options={tagOptions(catalogOptions.keywordOptions)} />
+              <KeywordsInput />
             </Form.Item>
-            <div className="p-3" style={{ borderRadius: 12, border: '1px solid var(--shell-line-150)', background: 'var(--shell-tint-50)' }}>
+            <div className="cf-toggle">
               <Form.Item name="enrollmentOpen" valuePropName="checked" className="mb-0">
                 <Checkbox>
                   <span className="fw-semibold" style={{ color: 'var(--shell-text-900)' }}>Open for Enrollment</span>
@@ -435,11 +456,10 @@ export function CourseFormModal({
                 </Checkbox>
               </Form.Item>
             </div>
-          </div>
+          </FormSection>
 
-          <div className="d-flex flex-column gap-3">
-            <SectionTitle>Assessment &amp; Certification</SectionTitle>
-            <div className="p-3" style={{ borderRadius: 12, border: '1px solid var(--shell-line-150)', background: 'var(--shell-tint-50)' }}>
+          <FormSection id="assessment" icon={<Award size={18} />} title="Assessment &amp; Certification" note="Quiz, duration and the certificate learners get">
+            <div className="cf-toggle">
               <Form.Item name="includeAssessment" valuePropName="checked" className="mb-0">
                 <Checkbox>
                   <span className="fw-semibold" style={{ color: 'var(--shell-text-900)' }}>Include an Assessment</span>
@@ -505,24 +525,29 @@ export function CourseFormModal({
                 options={templates.map((o) => ({ value: o.certificateId, label: o.name }))}
               />
             </Form.Item>
-          </div>
+          </FormSection>
 
-          <div className="d-flex flex-column gap-3">
-            <SectionTitle>Cover Image</SectionTitle>
+          <FormSection id="cover" icon={<ImagePlus size={18} />} title="Cover Image" note="The picture on the course card">
             <Form.Item
               name="coverImage"
               label={<L label="Upload Image" optional hint={course ? 'Leave blank to keep the current image.' : 'Without an upload, the course uses the default cover for its category.'} />}
             >
               <CoverInput currentUrl={absoluteUrl(course?.coverImageUrl)} category={category} onBusyChange={setUploading} />
             </Form.Item>
-          </div>
+          </FormSection>
+        </div>
 
-          <FormButtons>
+        <div className="cf-footer">
+          <div className={`cf-progress${missing ? '' : ' is-complete'}`} role="status">
+            <span className="cf-progress-bar" aria-hidden="true"><i style={{ width: `${((required.length - missing) / required.length) * 100}%` }} /></span>
+            <span>{missing ? `${missing} required ${missing === 1 ? 'field' : 'fields'} left` : 'All required fields are filled'}</span>
+          </div>
+          <div className="cf-footer-actions">
             <Button onClick={onClose} disabled={busy}>Cancel</Button>
             <Button type="primary" htmlType="submit" loading={busy} disabled={busy || uploading}>
               {busy ? 'Saving…' : uploading ? 'Uploading…' : course ? 'Save Changes' : 'Create Course'}
             </Button>
-          </FormButtons>
+          </div>
         </div>
       </Form>
     </BrandModal>

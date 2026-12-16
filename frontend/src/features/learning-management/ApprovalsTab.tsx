@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Select, Tooltip } from 'antd'
+import { Tooltip } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { asItems } from '../../api/client'
 import { getSettings } from '../../api/admin'
 import { listBatchApprovals, listCourses } from '../../api/learning'

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Button, Checkbox, DatePicker, Form, Input, Select, Upload } from 'antd'
+import { Button, Checkbox, DatePicker, Form, Input, Upload } from 'antd'
+import { Select } from '../../components/ui/Select'
 import type { UploadFile } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
 import { FileUp, Trash2, Video } from 'lucide-react'

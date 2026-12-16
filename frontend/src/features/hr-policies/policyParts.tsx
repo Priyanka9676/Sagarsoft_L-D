@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode, type SyntheticEvent } from 'react'
-import DOMPurify from 'dompurify'
 import { Button, Segmented } from 'antd'
 import dayjs from 'dayjs'
 import { BookOpen, Download, FileText, Video } from 'lucide-react'
@@ -10,6 +9,7 @@ import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
 import { StatusPill, type PillTone } from '../learning-management/adminParts'
 import { isDirectVideoUrl, toEmbedUrl } from '../../components/ui/embedUrl'
+import { sanitizeContent } from '../../components/ui/sanitizeContent'
 import { DocumentViewer } from '../learning-management/content/DocumentViewer'
 
 /** File types the picker offers; the API refuses anything else. */
@@ -273,7 +273,7 @@ const KIND_LOOK: Record<PolicyMediaKind, { label: string; icon: ReactNode }> = {
 /** Written (hybrid) content, as a Course Content hybrid module shows it: the editor's HTML, cleaned. */
 export function PolicyContent({ html }: { html: string }) {
   // sanitised here; authored by a policy administrator in the content editor, never typed by the reader
-  const clean = useMemo(() => DOMPurify.sanitize(html, { ADD_ATTR: ['target', 'data-name'] }), [html])
+  const clean = useMemo(() => sanitizeContent(html), [html])
   return (
     <div className="policy-document policy-content">
       {/* eslint-disable-next-line react/no-danger */}

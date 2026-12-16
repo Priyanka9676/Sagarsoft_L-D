@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react'
-import { Button, Form, Input, Select, Upload } from 'antd'
+import { Button, Form, Input, Segmented, Upload } from 'antd'
+import { Select } from '../../../components/ui/Select'
 import { BrandModal } from '../../../components/ui/BrandModal'
 import { scrollToFirstError } from '../../../components/ui/scrollToError'
 import { FieldLabel as L, FormButtons } from '../../../components/ui/FieldLabel'
@@ -46,6 +47,8 @@ interface Values {
   content: string
   media: MediaValue | null
   scormPackage: ScormValue | null
+  /** how a video module gets its video: only that input is shown and saved */
+  videoSource: 'file' | 'link'
   videoUrl: string
   displaySize: number
 }
@@ -66,6 +69,7 @@ const initialOf = (module: CourseModule | undefined, nextOrder: number): Values 
   content: module && (module.type === 'text' || module.type === 'hybrid') ? module.content ?? '' : '',
   media: module?.mediaUrl ? { name: null, label: 'Current File', existing: true, url: absoluteUrl(module.mediaUrl) } : null,
   scormPackage: module?.type === 'scorm' && (module.hasScorm || module.scormPackageId) ? { existing: true } : null,
+  videoSource: !module?.mediaUrl && parseVideoUrl(module?.content) ? 'link' : 'file',
   videoUrl: parseVideoUrl(module?.content),
   displaySize: parseDisplaySize(module?.content),
 })
@@ -239,11 +243,11 @@ export function ModuleFormModal({
   const [uploading, setUploading] = useState(0)
   const track = (b: boolean) => setUploading((n) => Math.max(0, n + (b ? 1 : -1)))
   const showEditor = type === 'text' || type === 'hybrid'
+  const videoSource = Form.useWatch('videoSource', form) ?? initial.videoSource
+  const byLink = type === 'video' && videoSource === 'link'
   // Fields are checked when left; once a field shows an error it is re-checked on every change until it is fixed.
   const recheck = (changed: Partial<Values>) => {
     const names = (Object.keys(changed) as (keyof Values)[]).filter((n) => form.getFieldError(n).length > 0)
-    // a video link also satisfies the "upload a file" rule
-    if ('videoUrl' in changed && form.getFieldError('media').length > 0) names.push('media')
     if (names.length) form.validateFields(names).catch(() => undefined)
   }
 
@@ -261,15 +265,17 @@ export function ModuleFormModal({
     setBusy(true)
     try {
       const duration = normalizeDuration(v.duration)
-      // image / video modules keep their display size (and a video its link, unless it has a file) in `content`
-      const videoLink = v.type === 'video' && !v.media ? (v.videoUrl ?? '').trim() : ''
+      // image / video modules keep their display size (and a video its link) in `content`
+      const linked = v.type === 'video' && v.videoSource === 'link'
+      const videoLink = linked ? (v.videoUrl ?? '').trim() : ''
+      const media = linked ? null : v.media // saving a link drops the file
       const markers = v.type === 'image' || v.type === 'video' ? displaySizeMarker(v.displaySize ?? 100) + videoUrlMarker(videoLink) : ''
       if (!module) {
         const body: TenantModuleInput = { order: Number(v.order), title: v.title.trim().replace(/\s+/g, ' '), type: v.type }
         if (duration) body.duration = duration
         if (showEditor && v.content.trim()) body.content = v.content
         if (markers) body.content = markers
-        if (MEDIA_TYPES.includes(v.type) && v.media?.name) body.media = v.media.name
+        if (MEDIA_TYPES.includes(v.type) && media?.name) body.media = media.name
         if (v.type === 'scorm' && v.scormPackage && !v.scormPackage.existing) body.scormPackage = v.scormPackage.packageId
         const created = await createModule(course.id, body)
         // The server always creates a module Active; an Inactive pick is applied straight after (one PUT).
@@ -288,8 +294,8 @@ export function ModuleFormModal({
         else if (!showEditor && (v.type !== initial.type || (markers && ((v.displaySize ?? 100) !== initial.displaySize || videoLink !== initial.videoUrl)))) body.content = markers
         // media: omitted keeps the file, a new name replaces it, null clears it
         if (MEDIA_TYPES.includes(v.type)) {
-          if (v.media && !v.media.existing && v.media.name) body.media = v.media.name
-          else if (!v.media && initial.media) body.media = null
+          if (media && !media.existing && media.name) body.media = media.name
+          else if (!media && initial.media) body.media = null
         } else if (initial.media && MEDIA_TYPES.includes(initial.type)) body.media = null // moved to a type without a file
         // SCORM: a new package replaces/attaches; clearing an existing one detaches it
         if (v.scormPackage && !v.scormPackage.existing) body.scormPackage = v.scormPackage.packageId
@@ -389,25 +395,28 @@ export function ModuleFormModal({
           </Form.Item>
         )}
 
-        {MEDIA_TYPES.includes(type) && (
+        {type === 'video' && (
+          <Form.Item name="videoSource" label={<L label="Video Source" />}>
+            <Segmented block options={[{ value: 'file', label: 'Upload file' }, { value: 'link', label: 'Video link' }]} />
+          </Form.Item>
+        )}
+
+        {MEDIA_TYPES.includes(type) && !byLink && (
           <Form.Item
             name="media"
             className="form-item-grow"
             label={<L label={`Module ${type[0].toUpperCase() + type.slice(1)}`} required hint={fileHint} />}
-            rules={[{
-              validator: (_, v: MediaValue | null) =>
-                reject(v ? null : type !== 'video' ? `Upload a file for this ${type} module.` : (form.getFieldValue('videoUrl') ?? '').trim() ? null : 'Upload a video file, or paste a video link below.'),
-            }]}
+            rules={[{ validator: (_, v: MediaValue | null) => reject(v ? null : type === 'video' ? 'Upload a video file.' : `Upload a file for this ${type} module.`) }]}
           >
             <MediaInput type={type} onBusyChange={track} />
           </Form.Item>
         )}
 
-        {type === 'video' && (
+        {byLink && (
           <Form.Item
             name="videoUrl"
-            label={<L label="External Video URL" optional hint="Used only if no file is uploaded." />}
-            rules={[{ validator: (_, v: string) => reject(validateVideoLink(v ?? '', isPlayableLink)) }]}
+            label={<L label="External Video URL" required hint={initial.media ? 'Saving a link removes the uploaded file.' : 'A YouTube or Vimeo link, or a direct .mp4 / .webm link.'} />}
+            rules={[{ validator: (_, v: string) => reject((v ?? '').trim() ? validateVideoLink(v, isPlayableLink) : 'Paste a video link.') }]}
           >
             <Input aria-label="External Video URL" placeholder="e.g. YouTube or Vimeo link" />
           </Form.Item>

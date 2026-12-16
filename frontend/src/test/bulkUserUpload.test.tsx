@@ -49,12 +49,21 @@ describe("groupProblems", () => {
 
 describe("Admin Panel: Bulk upload tab", () => {
   const HEADERS = [
-    "Employee Name",
-    "Employee Code",
-    "EmailID",
-    "Location",
-    "Department",
+    "Emp Type",
+    "Group",
+    "Emp ID",
+    "Emp Name",
+    "DOJ",
+    "Band",
+    "Grade",
     "Designation",
+    "L1 Manager",
+    "L2 Manager",
+    "Client",
+    "Total Experience",
+    "Corporate Mail ID",
+    "Department",
+    "Location",
     "Gender",
     "Status",
   ];
@@ -77,26 +86,22 @@ describe("Admin Panel: Bulk upload tab", () => {
     expect(tab.getByText(/default password/)).toHaveTextContent(
       "kanvas-employee",
     ); // new employees start with it; it can be reset in Users
-    // what each optional column accepts, one line per column, in template order
+    // what each optional column accepts, one line per column
     const optional = within(
       tab.getByRole("list", { name: "Optional Columns" }),
     ).getAllByRole("listitem");
     expect(optional.map((li) => li.firstElementChild?.textContent)).toEqual([
-      "Location",
-      "Department",
+      "Emp Type",
       "Designation",
+      "Department",
+      "L1 / L2 Manager",
+      "DOJ",
+      "Total Experience",
+      "Client / Location",
       "Gender",
     ]);
-    expect(
-      within(optional[0]).getByText(/letters, numbers and hyphens only/),
-    ).toBeInTheDocument();
-    expect(
-      within(optional[1]).getByText(/letters, numbers and hyphens only/),
-    ).toBeInTheDocument();
-    expect(
-      within(optional[2]).getByText(/letters, numbers and hyphens only/),
-    ).toBeInTheDocument();
-    expect(within(optional[3]).getByText("Female")).toBeInTheDocument();
+    expect(within(optional[0]).getByText("Intern")).toBeInTheDocument();
+    expect(within(optional[7]).getByText("Female")).toBeInTheDocument();
     expect(tab.getAllByRole("tab").map((t) => t.textContent)).not.toContain(
       "Instructions",
     ); // only the Admin Panel's own tabs
@@ -163,7 +168,12 @@ describe("Admin Panel: Bulk upload tab", () => {
   it("opens a success popup with the counts from the response after a saved import, and stays on the tab", async () => {
     server.use(
       http.post(IMPORT, () =>
-        HttpResponse.json({ created: 3, updated: 2, skipped: 1 }),
+        HttpResponse.json({
+          created: 3,
+          updated: 2,
+          skipped: 1,
+          corrections: ["Row 2: Department 'Admin' was changed to 'Admin & Facilities'"],
+        }),
       ),
     );
     const { restore, tab } = await open();
@@ -183,6 +193,8 @@ describe("Admin Panel: Bulk upload tab", () => {
     expect(cards[0]).toHaveTextContent("Created3");
     expect(cards[1]).toHaveTextContent("Updated2");
     expect(cards[2]).toHaveTextContent("Skipped1");
+    expect(popup.getByText("1 value was corrected to match the lists")).toBeInTheDocument();
+    expect(popup.getByRole("list", { name: "Corrected Values" })).toHaveTextContent("Admin & Facilities");
     expect(
       popup.queryByText(/already up to date|Changes are live/),
     ).not.toBeInTheDocument();

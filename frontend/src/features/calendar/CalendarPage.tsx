@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Button, Segmented, Select, Switch, Tooltip } from 'antd'
+import { Button, Segmented, Switch, Tooltip } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { CalendarPlus, ChevronLeft, ChevronRight, Globe } from 'lucide-react'
 import { getCalendarEvent, listCalendarEvents } from '../../api/calendar'
 import { listCourses } from '../../api/learning'

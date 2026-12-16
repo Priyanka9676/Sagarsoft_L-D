@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Modal, Select } from 'antd'
+import { Modal } from 'antd'
+import { Select } from '../components/ui/Select'
 import { setTimeZone } from '../api/auth'
 import { useAuth } from '../auth/AuthContext'
 import { allZones, zoneLabel } from '../features/calendar/zone'

@@ -1,5 +1,6 @@
 import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
-import { Button, Select, Tooltip } from 'antd'
+import { Button, Tooltip } from 'antd'
+import { Select } from '../../../components/ui/Select'
 import { AlignLeft, Award, Ban, BookOpen, Building2, CheckCircle2, ChevronDown, ChevronRight, CircleOff, Crown, Eye, LayoutGrid, LayoutTemplate, List, ListChecks, Palette, PanelLeft, Pencil, PenLine, Plus, SearchX, Sparkles, Type } from 'lucide-react'
 import { updateCertificateTemplate } from '../../../api/admin'
 import type { CertificateLayout, TenantCertificateTemplate } from '../../../api/types'

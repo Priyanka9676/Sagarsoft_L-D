@@ -55,7 +55,7 @@ export const contentTheme = (p: Palette, mode: ColorMode = 'light'): ThemeConfig
     Modal: { headerBg: p.raised, contentBg: p.raised, titleFontSize: 16 },
     Tag: { defaultBg: p.page, defaultColor: p.primaryDark },
     Tabs: { titleFontSize: 14, horizontalItemGutter: 28 },
-    Tooltip: { colorBgSpotlight: p.side, colorTextLightSolid: p.onSide },
+    Tooltip: { colorBgSpotlight: p.surface, colorTextLightSolid: p.text900 },
     // undo the tenant app's Button overrides (the platform uses antd's defaults); primary buttons keep the accent colour
     Button: {
       fontWeight: 400,

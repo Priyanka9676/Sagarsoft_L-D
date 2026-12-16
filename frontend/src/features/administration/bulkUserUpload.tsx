@@ -85,6 +85,18 @@ export function ImportSuccessModal({
           </li>
         ))}
       </ul>
+      {!!result?.corrections?.length && (
+        <>
+          <p className="bu-fixed-title">
+            {plural(result.corrections.length, "value was", "values were")} corrected to match the lists
+          </p>
+          <ul className="bu-fixed" aria-label="Corrected Values">
+            {result.corrections.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </>
+      )}
     </BrandModal>
   );
 }

@@ -1,26 +1,19 @@
-/* Tooltips: the brand bubble, every antd Tooltip in the app. */
-
-/* Tooltips: solid brand bubble. */
-.ant-tooltip .ant-tooltip-inner {
-  background: var(--shell-side); /* the brand colour, as the sidebar */
-  border-radius: 12px;
-  padding: 8px 14px;
-  font-size: 13px;
-  font-weight: 500;
-}
-.ant-tooltip .ant-tooltip-arrow {
-  --antd-arrow-background-color: var(--shell-side);
-}
-
-/* ---- Tooltips (every antd Tooltip in the app): the platform's bubble - brand purple, 14px corners, soft shadow,
-   13px / 500 white text, Inter ---- */
+/* Tooltips: every antd Tooltip in the app wears the look of the course hover popup (.course-hover-popup in theme.scss):
+   a white card with a soft shadow and a line of the brand colour on top. Plain title="" tooltips are drawn with it too
+   (components/ui/TitleTooltips.tsx). */
+.ant-tooltip { --antd-arrow-background-color: var(--shell-surface); font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
 .ant-tooltip .ant-tooltip-inner,
 .ant-tooltip .ant-tooltip-container {
-  background: var(--shell-side); color: var(--shell-on-side);
-  border-radius: 14px; padding: 8px 14px; font-size: 13px; font-weight: 500; line-height: 1.35;
-  box-shadow: 0 12px 28px color-mix(in srgb, var(--shell-side-dark) 35%, transparent);
   min-height: 0;
+  padding: 8px 12px;
+  background: var(--shell-surface);
+  color: var(--shell-text-900);
+  border: 1px solid var(--shell-line-200);
+  border-top: 3px solid var(--shell-primary);
+  border-radius: 10px;
+  box-shadow: 0 18px 44px -12px color-mix(in srgb, var(--shell-shade) 28%, transparent), 0 2px 6px color-mix(in srgb, var(--shell-shade) 6%, transparent);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.4;
 }
-.ant-tooltip { --antd-arrow-background-color: var(--shell-side); }
-.ant-tooltip .ant-tooltip-arrow::before { background: var(--shell-side); }
-.ant-tooltip { font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.ant-tooltip .ant-tooltip-arrow::before { background: var(--shell-surface); }

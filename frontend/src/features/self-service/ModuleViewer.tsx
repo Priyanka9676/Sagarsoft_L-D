@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, type CSSProperties, type RefObject } from 'react'
-import DOMPurify from 'dompurify'
 import { isDirectVideoUrl, toEmbedUrl } from '../../components/ui/embedUrl'
+import { sanitizeContent } from '../../components/ui/sanitizeContent'
 import { env } from '../../config/env'
 import type { ModuleContent } from '../../api/types'
 import { TenantLoader } from '../../components/ui/TenantLoader'
@@ -45,7 +45,7 @@ interface Props {
 
 /** Learner view of one non-SCORM module: sanitised admin HTML plus its media. Presentational only. */
 export function ModuleViewer({ content, videoRef, onVideoReady, onVideoPause, fill = false }: Props) {
-  const html = useMemo(() => DOMPurify.sanitize(content.content ?? ''), [content.content])
+  const html = useMemo(() => sanitizeContent(content.content ?? ''), [content.content])
   const uploaded = absoluteMediaUrl(content.mediaUrl)
   // The author's External Video URL, used only when no file is uploaded: a direct file plays here like an upload, YouTube / Vimeo in their own player.
   const link = content.type === 'video' && !uploaded ? parseVideoUrl(content.content) : ''

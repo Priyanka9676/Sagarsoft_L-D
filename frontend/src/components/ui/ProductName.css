@@ -1,0 +1,47 @@
+/* NEXORA over its line, centred. The name takes the colour around it; the line is the logo's orange mixed with white,
+   for the navy bar. On the sign-in page both take the panel's text colour, which may be light or dark. */
+.product-name {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+.product-name strong {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.product-name > span {
+  margin-top: 2px;
+  color: color-mix(in srgb, #ff8a3d 55%, #fff);
+  font-size: 10px;
+  font-weight: 600;
+}
+/* sign-in page: the company picture, a thin rule, then NEXORA and its line beside it; kept small, the form leads */
+.auth-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+}
+.auth-lockup .auth-default-logo,
+.auth-lockup .bp-default-logo { height: 68px; }
+.auth-lockup .product-name {
+  padding: 4px 0 4px 14px;
+  border-left: 1px solid color-mix(in srgb, currentColor 30%, transparent);
+}
+.auth-lockup .product-name strong {
+  margin-right: -0.2em; /* the space after the last letter, so the name sits dead centre over its line */
+  font-size: 20px;
+  letter-spacing: 0.2em;
+}
+.auth-lockup .product-name > span {
+  margin-top: 3px;
+  color: inherit; /* an accent panel may be orange or light: the panel's own text colour always reads */
+  font-size: 10.5px;
+  letter-spacing: 0.03em;
+}
+/* the navy pages (classic and glass) can carry the logo's orange */
+.authc .auth-lockup .product-name > span,
+.auth-left .auth-lockup .product-name > span { color: color-mix(in srgb, #ff8a3d 55%, #fff); }

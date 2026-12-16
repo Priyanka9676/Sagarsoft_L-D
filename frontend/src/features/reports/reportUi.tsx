@@ -1,6 +1,7 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Select, Tooltip } from 'antd'
+import { Button, Tooltip } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { ChevronLeft, ChevronRight, Download, FileSpreadsheet, Funnel } from 'lucide-react'
 import type { Query } from '../../api/client'
 import { exportReport, type ReportKey } from '../../api/reports'

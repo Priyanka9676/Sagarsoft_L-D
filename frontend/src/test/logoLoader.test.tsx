@@ -6,16 +6,16 @@ import { SplashScreen } from '../components/ui/SplashScreen'
 import { LoadingBlock } from '../components/ui/State'
 
 describe('the logo loader', () => {
-  it('draws the Sagarsoft logo on the page loader and on the launch splash', () => {
+  it('draws the logo mark on the page loader and the whole logo picture on the launch splash', () => {
     const { container } = render(<><LoadingBlock /><SplashScreen /></>)
     expect(screen.getByRole('img', { name: 'Loading' })).toBeInTheDocument()
     expect(screen.getByRole('status', { name: 'Preparing your workspace…' })).toBeInTheDocument()
     const marks = container.querySelectorAll('svg.lotus')
-    expect(marks).toHaveLength(2)
-    for (const mark of marks) {
-      expect([...mark.querySelectorAll('path')].some((p) => p.getAttribute('d') === LOTUS)).toBe(true)
-      expect([...mark.querySelectorAll('path')].some((p) => p.getAttribute('d') === SWOOSH)).toBe(true)
-    }
+    expect(marks).toHaveLength(1)
+    expect([...marks[0].querySelectorAll('path')].map((p) => p.getAttribute('d'))).toEqual(expect.arrayContaining([LOTUS, SWOOSH]))
+    expect(screen.getByAltText('Sagarsoft')).toHaveAttribute('src', '/sagarsoft-logo-white.png')
+    expect(screen.getByText('NEXORA')).toBeInTheDocument()
+    expect(screen.getByText('Learn. Grow. Succeed.')).toBeInTheDocument()
   })
 
   it('gives each loader its own gradient and clip, so loaders on one page never share them', () => {
@@ -25,9 +25,7 @@ describe('the logo loader', () => {
     expect(new Set(ids).size).toBe(6)
   })
 
-  it('is drawn the same by the splash in index.html, which shows before this code has loaded', () => {
-    const html = readFileSync('index.html', 'utf8')
-    expect(html).toContain(`d="${LOTUS}"`)
-    expect(html).toContain(`d="${SWOOSH}"`)
+  it('shows the same picture on the splash in index.html, which shows before this code has loaded', () => {
+    expect(readFileSync('index.html', 'utf8')).toContain('src="/sagarsoft-logo-white.png"')
   })
 })

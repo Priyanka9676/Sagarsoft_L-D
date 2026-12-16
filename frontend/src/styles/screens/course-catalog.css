@@ -5,7 +5,7 @@
 .course-catalog .catalog-toolbar { flex-wrap: wrap; gap: 10px; padding: 12px; border-bottom: 0; }
 .course-catalog .catalog-search { flex: 1 1 280px; max-width: 460px; }
 .course-catalog .catalog-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.course-catalog .catalog-filter { min-width: 132px; max-width: 220px; }
+.course-catalog .catalog-filter { min-width: 140px; max-width: 220px; }
 .course-catalog .catalog-sortby { display: flex; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
 .course-catalog .catalog-sort { width: 170px; }
 .catalog-muted { color: var(--shell-text-500); }
@@ -30,25 +30,43 @@
 .catalog-summary strong { color: var(--shell-text-900); }
 
 /* as many cards per row as fit, so a cover stays about the size it was drawn to be read at */
-.course-grid.catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 20px; }
+.course-grid.catalog-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 
-/* the card: the whole cover; code and state; name; category; a short description; facts; tags; rating and reach */
+/* the card: the whole cover (with the state on it when it is not the usual one); category and code; name; a short
+   description; one line of facts; what can be done */
 .course-grid-card.catalog-card { position: relative; }
-.course-grid-card.catalog-card .course-grid-cover { aspect-ratio: 16 / 9; max-height: none; cursor: default; }
+/* a short cover, so two rows fit on one screen; the middle of the artwork holds its words */
+.course-grid-card.catalog-card .course-grid-cover { aspect-ratio: 12 / 5; max-height: none; cursor: default; }
 .course-grid-card.catalog-card:hover .course-grid-cover img { transform: scale(1.03); }
-.catalog-card .course-grid-body { padding: 14px 16px 16px; }
-.catalog-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.catalog-card .course-grid-body { padding: 10px 14px; }
+.catalog-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px; }
+.catalog-card-head .catalog-category { min-width: 0; }
+.catalog-code { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--shell-text-400); white-space: nowrap; }
 .catalog-status { display: inline-flex; align-items: center; gap: 6px; height: 24px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
 .catalog-status .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .catalog-status.is-enrolled { padding: 0 10px; border-radius: 999px; color: var(--tone-2563eb); background: var(--tone-eaf1fe); }
+.catalog-status.is-completed { padding: 0 10px; border-radius: 999px; color: var(--tone-15803d); background: var(--shell-surface); }
+.course-grid-cover { position: relative; }
+.catalog-card .course-grid-cover .catalog-status { position: absolute; top: 10px; right: 10px; padding: 0 10px; border-radius: 999px; box-shadow: 0 2px 8px color-mix(in srgb, var(--shell-shade) 22%, transparent); }
+.catalog-card .course-grid-cover .catalog-status.is-closed { background: var(--shell-surface); }
 .catalog-status.is-open { color: var(--tone-15803d); }
 .catalog-status.is-closed { color: var(--shell-text-500); }
-.catalog-card .course-grid-name { min-height: 0; margin-bottom: 2px; font-size: 16px; }
+.catalog-card .course-grid-name { min-height: 0; margin-bottom: 4px; font-size: 15px; line-height: 1.35; }
+/* the whole card opens the details */
+.catalog-title-btn { padding: 0; border: 0; font: inherit; color: inherit; text-align: left; background: none; cursor: pointer; }
+.catalog-title-btn::after { content: ''; position: absolute; inset: 0; }
+.catalog-title-btn:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: 2px; }
 .course-grid-card.catalog-card.is-openable:hover { border-color: var(--shell-accent); }
-.catalog-category { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 10px; font-size: 12px; color: var(--shell-text-500); }
-.catalog-level { padding-left: 8px; border-left: 1px solid var(--shell-line-200); font-weight: 600; color: var(--shell-primary); }
+.catalog-category { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: var(--shell-text-500); }
+.catalog-level { padding-left: 8px; border-left: 1px solid var(--shell-line-200); }
+/* the category wears the colour of its cover */
+.catalog-category-name { font-weight: 700; color: var(--shell-primary); }
+.catalog-card[data-category='Technical'] .catalog-category-name { color: var(--tone-0f766e); }
+.catalog-card[data-category='Support'] .catalog-category-name { color: var(--shell-accent); }
+.catalog-card[data-category='Management'] .catalog-category-name { color: var(--tone-7c3aed); }
 .catalog-desc {
-  margin: 0 0 4px;
+  margin: 0;
+  min-height: 3em;
   font-size: 12.5px;
   line-height: 1.5;
   color: var(--shell-text-500);
@@ -57,32 +75,35 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.catalog-card .catalog-facts { margin: 6px 0 8px; }
-.catalog-facts:empty { display: none; }
-.catalog-facts .catalog-instructor { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.catalog-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-bottom: 6px; }
-.catalog-tags-label { margin-right: 2px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--shell-text-400); }
-.catalog-tag { padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: var(--shell-primary); background: var(--shell-tint-100); }
-.catalog-keywords { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-bottom: 6px; font-size: 11.5px; color: var(--shell-text-400); }
+.catalog-desc.is-empty { color: var(--shell-text-400); }
+.catalog-keywords { display: flex; flex-wrap: wrap; gap: 6px; }
+.catalog-keywords button { padding: 3px 10px; border: 1px solid var(--shell-line-200); border-radius: 999px; font-size: 12px; color: var(--shell-text-600); background: var(--shell-surface); cursor: pointer; }
+.catalog-keywords button:hover { color: var(--shell-primary); border-color: var(--shell-primary); }
 .catalog-card-foot {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
+  gap: 4px 12px;
+  min-height: 20px;
   margin-top: auto;
-  padding-top: 12px;
-  border-top: 1px solid var(--shell-line-100);
+  padding-top: 8px;
   font-size: 12px;
   color: var(--shell-text-500);
 }
 .catalog-stat, .catalog-rating { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-.catalog-stat svg { color: var(--shell-primary-light); }
-.catalog-date { margin-left: auto; }
+.catalog-stat svg { color: var(--shell-text-400); }
 .catalog-rating strong { font-weight: 700; color: var(--shell-text-900); }
-.catalog-rating.is-none { color: var(--shell-text-400); }
 /* above the card-wide link, so its tooltip still opens */
-.catalog-card-foot .catalog-rating:not(.is-none) { position: relative; z-index: 1; }
-.catalog-star { color: var(--tone-f59e0b); fill: var(--tone-f59e0b); }
+.catalog-card-foot .catalog-rating { position: relative; z-index: 1; }
+.catalog-card-facts { display: inline-flex; gap: 12px; margin-left: auto; }
+/* what can be done, under a line of its own; nothing to do, no line */
+.catalog-card-actions { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--shell-line-100); }
+.catalog-card-actions:empty { display: none; }
+.catalog-card-actions > * { margin-top: 0; }
+/* grey stars, with the filled ones laid over them up to the rating */
+.catalog-stars { position: relative; display: inline-flex; color: var(--shell-line-300); }
+.catalog-stars svg { flex: none; fill: currentColor; }
+.catalog-stars-on { position: absolute; inset: 0 auto 0 0; display: inline-flex; overflow: hidden; color: var(--tone-f59e0b); }
 .catalog-open {
   display: flex;
   align-items: center;
@@ -103,4 +124,25 @@
 .catalog-open::after { content: ''; position: absolute; inset: 0; }
 .catalog-open svg { transition: transform 160ms ease; }
 .catalog-card:hover .catalog-open svg { transform: translateX(3px); }
+/* above the card-wide link of an enrolled course */
+.catalog-admin-line { position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 24px; font-size: 12px; color: var(--shell-text-500); }
+/* in the details panel it stands on its own */
+.catalog-detail .catalog-admin-line { margin-top: 12px; padding: 6px 12px; border-radius: 10px; background: var(--shell-tint-100); }
+.catalog-admin-batches, .catalog-admin-none { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
+.catalog-admin-batches { color: var(--shell-primary); }
+.catalog-admin-progress { display: flex; flex: 1; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.catalog-admin-track { flex: 1; max-width: 90px; height: 5px; overflow: hidden; border-radius: 999px; background: var(--shell-line-200); }
+.catalog-admin-track span { display: block; height: 100%; border-radius: inherit; background: var(--tone-15803d); }
+.catalog-admin-waiting { margin-left: auto; padding: 1px 9px; border-radius: 999px; font-weight: 600; white-space: nowrap; color: var(--tone-92400e); background: var(--tone-fef3c7); }
+.catalog-request { position: relative; z-index: 1; margin-top: 12px; }
+.catalog-request-note { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--shell-text-500); }
+.catalog-request-rejected { margin-bottom: 8px; font-size: 12px; color: var(--tone-dc2626); }
+/* the course details panel */
+.catalog-detail-cover { aspect-ratio: 16 / 9; margin-bottom: 14px; overflow: hidden; border-radius: 14px; }
+.catalog-detail-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.catalog-detail-name { margin: 0 0 6px; font-size: 20px; font-weight: 700; color: var(--shell-text-900); }
+.catalog-detail-desc { margin: 16px 0 0; font-size: 13.5px; line-height: 1.6; color: var(--shell-text-600); white-space: pre-line; }
+.catalog-detail-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; margin: 18px 0 16px; padding-top: 16px; border-top: 1px solid var(--shell-line-100); }
+.catalog-detail-facts dt { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--shell-text-400); }
+.catalog-detail-facts dd { margin: 2px 0 0; font-size: 13px; color: var(--shell-text-900); overflow-wrap: anywhere; }
 @media (max-width: 767.98px) { .course-catalog .catalog-sortby { margin-left: 0; } }

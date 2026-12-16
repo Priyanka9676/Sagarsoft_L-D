@@ -26,6 +26,8 @@ const MyTrainingHistoryPage = lazy(() => import('./features/reports/employee-his
 const LmsAdminPage = lazy(() => import('./features/learning-management/LmsAdminPage'))
 const LmsContentPage = lazy(() => import('./features/learning-management/LmsContentPage'))
 const AnnouncementsPage = lazy(() => import('./features/learning-management/AnnouncementsPage'))
+const ApprovalsPage = lazy(() => import('./features/approvals'))
+const EnrollmentRequestsPage = lazy(() => import('./features/enrollment-requests'))
 const MyNotificationsPage = lazy(() => import('./features/notifications/inbox/MyNotificationsPage'))
 const CalendarPage = lazy(() => import('./features/calendar/CalendarPage'))
 const MyLearningPage = lazy(() => import('./features/self-service/MyLearningPage'))
@@ -88,6 +90,9 @@ export function App() {
         <Route path="/course-admin" element={guard(P.batchManage, <LmsAdminPage />)} />
         <Route path="/course-content" element={guard(P.contentView, <LmsContentPage />)} />
         <Route path="/course-announcements" element={guard(P.announcementManage, <AnnouncementsPage />)} />
+        {/* approvers decide new courses; authors see where their own stand */}
+        <Route path="/approvals" element={<RequirePrivilege anyOf={[P.courseApprove, P.contentView]}><ApprovalsPage /></RequirePrivilege>} />
+        <Route path="/course-requests" element={<RequirePrivilege anyOf={[P.requestApprove, P.batchManage]}><EnrollmentRequestsPage /></RequirePrivilege>} />
         {/* their old addresses (LMS Admin, LMS Content) */}
         <Route path="/lms-admin" element={<Moved to="/course-admin" />} />
         <Route path="/lms-content" element={<Moved to="/course-content" />} />

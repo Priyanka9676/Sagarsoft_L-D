@@ -345,3 +345,18 @@
   border-radius: 12px;
   background: var(--shell-tint-50);
 }
+
+/* ---- the values the server corrected, in the success popup ---- */
+.bu-fixed-title {
+  margin: 16px 0 6px;
+  font-weight: 700;
+  color: var(--shell-text-900);
+}
+.bu-fixed {
+  max-height: 200px;
+  margin: 0;
+  padding-left: 18px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  font-size: 0.85rem;
+}

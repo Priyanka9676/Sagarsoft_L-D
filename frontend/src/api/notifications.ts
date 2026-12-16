@@ -1,7 +1,7 @@
 import { buildPath, del, downloadFile, get, patch, post, put, type Query } from './client'
 import type {
   InboxFilter, InboxItem, InboxPage, NotificationConfig, NotificationLogItem, NotificationLogSummary,
-  NotificationPreview, NotificationTestResult, NotificationType, NotificationTypeUpdate, Paged,
+  EmailSettings, EmailSettingsInput, NotificationPreview, NotificationTestResult, NotificationType, NotificationTypeUpdate, Paged,
 } from './types'
 
 /**
@@ -22,6 +22,8 @@ export const notificationPaths = {
   NOTIFICATION_LOGS_SUMMARY: '/lms/notifications/logs/summary',
   NOTIFICATION_LOGS_EXPORT: '/lms/notifications/logs/export',
   NOTIFICATION_LOG_RESEND: '/lms/notifications/logs/{id}/resend',
+  EMAIL_SETTINGS: '/lms/notifications/email-settings',
+  EMAIL_SETTINGS_TEST: '/lms/notifications/email-settings/test',
 } as const
 const P = notificationPaths
 
@@ -33,6 +35,12 @@ export const setNotificationRead = (id: number, isRead: boolean) =>
   patch<InboxItem>(buildPath(P.MY_NOTIFICATION, { id }), { body: { isRead } })
 export const markAllNotificationsRead = () => post<{ updated: number; unreadCount: number }>(P.MY_NOTIFICATIONS_READ_ALL)
 export const dismissNotification = (id: number) => del(buildPath(P.MY_NOTIFICATION, { id }))
+
+// ---- how e-mail is sent (settings.manage) ----
+export const getEmailSettings = (signal?: AbortSignal) => get<EmailSettings>(P.EMAIL_SETTINGS, { signal })
+export const saveEmailSettings = (body: EmailSettingsInput) => put<EmailSettings>(P.EMAIL_SETTINGS, { body })
+export const sendTestEmail = (to: string) =>
+  post<{ status: string; error: string | null }>(P.EMAIL_SETTINGS_TEST, { body: { to } })
 
 // ---- settings per notification type (notification_template.manage) ----
 export const getNotificationConfig = (signal?: AbortSignal) => get<NotificationConfig>(P.NOTIFICATION_TYPES, { signal })

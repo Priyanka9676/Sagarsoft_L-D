@@ -5,7 +5,6 @@ import StarterKit from '@tiptap/starter-kit'
 import TextAlign from '@tiptap/extension-text-align'
 import { TableKit } from '@tiptap/extension-table'
 import Placeholder from '@tiptap/extension-placeholder'
-import DOMPurify from 'dompurify'
 import { App, Button, Dropdown, Input, Modal as AntModal, Popover, Slider, Tooltip } from 'antd'
 import {
   Bold,
@@ -43,6 +42,7 @@ import {
   Pencil,
 } from 'lucide-react'
 import { toEmbedUrl } from './embedUrl'
+import { sanitizeContent } from './sanitizeContent'
 import './RichTextEditor.css'
 
 /** Width (as a percentage of the content) and alignment that images and videos remember. The styling is inline so
@@ -476,8 +476,13 @@ export function RichTextEditor({
       editor.chain().focus().extendMarkRange('link').unsetLink().run()
       return null
     }
+    if (/\s/.test(url)) return 'The link cannot contain spaces.'
     const href = /^(https?:|mailto:|\/)/i.test(url) ? url : `https://${url}`
-    editor.chain().focus().extendMarkRange('link').setLink({ href, target: '_blank', rel: 'noopener noreferrer' }).run()
+    const attrs = { href, target: '_blank', rel: 'noopener noreferrer' }
+    if (editor.state.selection.empty && !editor.isActive('link')) {
+      // nothing is selected to turn into a link, so the address itself is written as the link; typing goes on as plain text
+      editor.chain().focus().insertContent({ type: 'text', text: url, marks: [{ type: 'link', attrs }] }).unsetMark('link').run()
+    } else editor.chain().focus().extendMarkRange('link').setLink(attrs).run()
     return null
   }
 
@@ -774,9 +779,7 @@ export function RichTextEditor({
       {previewing ? (
         <div
           className="rte-content rte-preview light-scope"
-          dangerouslySetInnerHTML={{
-            __html: DOMPurify.sanitize(value, { ADD_TAGS: ['iframe'], ADD_ATTR: ['allowfullscreen', 'allow', 'target'] }),
-          }}
+          dangerouslySetInnerHTML={{ __html: sanitizeContent(value) }}
         />
       ) : (
         <EditorContent editor={editor} />

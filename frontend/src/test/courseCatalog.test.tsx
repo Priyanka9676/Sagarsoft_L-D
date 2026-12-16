@@ -41,21 +41,37 @@ describe('Course Catalog', () => {
     expect(Object.fromEntries(first)).toEqual({ sort: 'title', order: 'asc', page: '1', pageSize: '20' })
 
     const safety = card('Workplace Safety')
-    for (const text of ['Priya Sharma', 'Self-paced', 'English', 'B1', 'B2', 'G3', '#fire', '4.5', '12 learners', 'Enrolled']) {
-      expect(safety.getByText(text)).toBeInTheDocument()
-    }
+    for (const text of ['4.5', 'Enrolled']) expect(safety.getByText(text)).toBeInTheDocument()
+    expect(safety.queryByText('12 learners')).not.toBeInTheDocument() // counts are left to the details
+    expect(safety.queryByText('Self-paced')).not.toBeInTheDocument() // the usual way is left to the details
     expect(safety.getByRole('link', { name: 'Go to Course' })).toHaveAttribute('href', '/my-learning/1')
-    expect(card('POSH Awareness').getByText('Open for Enrollment')).toBeInTheDocument()
+    // open for enrollment is the usual case: only the other states are marked on a card
+    expect(card('POSH Awareness').queryByText('Open for Enrollment')).not.toBeInTheDocument()
     expect(card('Information Security').getByText('Enrollment Closed')).toBeInTheDocument()
     expect(card('POSH Awareness').getByText('No ratings yet')).toBeInTheDocument()
     expect(card('POSH Awareness').queryByRole('link', { name: 'Go to Course' })).not.toBeInTheDocument()
     restore()
   })
 
+  it('opens the details of a course from its card', async () => {
+    const { restore } = await renderApp('/course-catalog', LEARNER_PRIVILEGES)
+    await screen.findAllByTestId('catalog-card')
+    // an enrolled course opens itself instead
+    expect(card('Workplace Safety').queryByRole('button', { name: 'Workplace Safety' })).not.toBeInTheDocument()
+    await userEvent.click(card('POSH Awareness').getByRole('button', { name: 'POSH Awareness' }))
+    const panel = within(await screen.findByRole('dialog'))
+    expect(panel.getByRole('heading', { name: 'POSH Awareness' })).toBeInTheDocument()
+    for (const text of ['Open for Enrollment', 'No ratings yet', 'Learners']) expect(panel.getByText(text)).toBeInTheDocument()
+    restore()
+  })
+
   it('takes its filters from the URL, searches as you type, sorts, and clears every filter at once', async () => {
-    const { calls, restore } = await renderApp('/course-catalog?band=B10', LEARNER_PRIVILEGES)
+    const { calls, restore } = await renderApp('/course-catalog?availability=closed', LEARNER_PRIVILEGES)
     await waitFor(() => expect(cardNames()).toEqual(['Information Security']))
-    expect(searches(calls).at(-1)?.get('band')).toBe('B10')
+    expect(searches(calls).at(-1)?.get('availability')).toBe('closed')
+    // courses carry no band or grade, so there is nothing to filter them by
+    expect(screen.queryByRole('combobox', { name: 'Band' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Grade' })).not.toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'Clear All' }))
     await waitFor(() => expect(cardNames()).toHaveLength(5))
@@ -97,18 +113,15 @@ describe('Course Catalog', () => {
     restore()
   })
 
-  it('sends the difficulty, duration, delivery mode and language filters', async () => {
-    const { calls, restore } = await renderApp('/course-catalog?level=Foundation&language=English', LEARNER_PRIVILEGES)
+  it('sends the difficulty and delivery mode filters, and offers none for duration or language', async () => {
+    const { calls, restore } = await renderApp('/course-catalog?level=Foundation', LEARNER_PRIVILEGES)
     await waitFor(() => expect(searches(calls).at(-1)?.get('level')).toBe('Foundation'))
-    expect(searches(calls).at(-1)?.get('language')).toBe('English')
     expect(screen.getByRole('combobox', { name: 'Difficulty Level' })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Language' })).toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Language' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('combobox', { name: 'Duration' })).not.toBeInTheDocument()
 
     await pickOption(screen.getByRole('combobox', { name: 'Delivery Mode' }), 'Blended')
     await waitFor(() => expect(searches(calls).at(-1)?.get('deliveryMode')).toBe('Blended'))
-    await pickOption(screen.getByRole('combobox', { name: 'Duration' }), '1 to 3 hours')
-    await waitFor(() => expect(searches(calls).at(-1)?.get('minHours')).toBe('1.01'))
-    expect(searches(calls).at(-1)?.get('maxHours')).toBe('3')
     restore()
   })
 
@@ -129,6 +142,20 @@ describe('Course Catalog', () => {
 })
 
 describe('course form catalog details', () => {
+  it('takes at most five keywords, typed by hand with no suggestion list', async () => {
+    const { restore } = await renderApp('/course-content', ALL_PRIVILEGES)
+    await userEvent.click(await screen.findByRole('button', { name: 'New Course' }))
+    const dialog = within(await screen.findByRole('dialog'))
+    const box = dialog.getByRole('textbox', { name: 'Keywords' })
+    await userEvent.type(box, 'one{enter}two{enter}three{enter}four{enter}five{enter}')
+    expect(box).toBeDisabled()
+    expect(dialog.getByText('5 of 5 keywords')).toBeInTheDocument()
+    await userEvent.click(dialog.getByRole('button', { name: 'Remove keyword three' }))
+    expect(box).toBeEnabled()
+    expect(dialog.getByText('4 of 5 keywords')).toBeInTheDocument()
+    restore()
+  })
+
   it('sends the instructor, delivery mode, language, keywords and a closed enrollment on create', async () => {
     let body: Record<string, unknown> | undefined
     server.use(http.post(url('/lms/authoring/courses'), async ({ request }) => { body = (await request.clone().json()) as Record<string, unknown> }))
@@ -145,8 +172,9 @@ describe('course form catalog details', () => {
     await pickOption(dialog.getByRole('combobox', { name: 'Delivery Mode' }), 'Blended')
     await userEvent.type(dialog.getByRole('textbox', { name: /^Instructor Name/ }), '  Anu   Rao ')
     await userEvent.type(dialog.getByRole('combobox', { name: 'Language' }), 'Telugu')
-    await userEvent.type(dialog.getByRole('combobox', { name: 'Keywords' }), 'fire,drill,FIRE,')
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Keywords' }), 'fire,drill,FIRE,')
     await userEvent.click(dialog.getByRole('checkbox', { name: /Open for Enrollment/ }))
+    expect(dialog.getByRole('status')).toHaveTextContent('All required fields are filled')
 
     await userEvent.click(dialog.getByRole('button', { name: 'Create Course' }))
     await waitFor(() => expect(body).toBeTruthy())
@@ -161,7 +189,7 @@ describe('course form catalog details', () => {
     const { restore } = await renderApp('/course-content', ALL_PRIVILEGES)
     await userEvent.click(await screen.findByRole('button', { name: 'New Course' }))
     const dialog = within(await screen.findByRole('dialog'))
-    await userEvent.type(dialog.getByRole('combobox', { name: 'Keywords' }), 'B1;B2{enter}')
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Keywords' }), 'B1;B2{enter}')
     await userEvent.click(dialog.getByRole('button', { name: 'Create Course' }))
     expect(await dialog.findByText(/a keyword may only use letters, numbers, spaces/)).toBeInTheDocument()
     restore()

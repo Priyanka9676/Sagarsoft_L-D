@@ -1,0 +1,102 @@
+/* Admin Panel > Email Settings: a status strip, the provider beside the test, and the recent log below. */
+.es-page { display: flex; flex-direction: column; gap: 16px; }
+
+.es-status {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px 18px;
+  border: 1px solid var(--shell-line-100);
+  border-left: 4px solid var(--tone-d97706);
+  border-radius: 12px;
+  background: var(--shell-surface);
+}
+.es-status > div { display: flex; flex: 1 1 260px; flex-direction: column; min-width: 0; }
+.es-status strong { color: var(--shell-text-900); font-size: 14.5px; }
+.es-status > div span { color: var(--shell-text-500); font-size: 13px; }
+.es-status-icon {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--tone-fff7e6);
+  color: var(--tone-d97706);
+}
+.es-status.is-on { border-left-color: #16a34a; }
+.es-status.is-on .es-status-icon { background: rgb(22 163 74 / 0.12); color: #16a34a; }
+
+.es-card {
+  padding: 18px 20px;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 12px;
+  background: var(--shell-surface);
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+.es-card + .es-card { margin-top: 16px; }
+.es-page > .es-card { margin-top: 0; }
+.es-card h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 4px;
+  color: var(--shell-text-900);
+  font-size: 15px;
+  font-weight: 700;
+}
+.es-card h3 svg { color: var(--shell-primary); }
+.es-card p { margin: 0 0 14px; color: var(--shell-text-500); font-size: 13px; }
+.es-card .ant-form-item { margin-bottom: 14px; }
+.es-card .ant-input-prefix { margin-inline-end: 8px; color: var(--shell-text-400); }
+
+/* the two providers as cards to pick from */
+.es-providers { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; width: 100%; }
+.es-providers .ant-radio-wrapper {
+  align-items: center;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid var(--shell-line-100);
+  border-radius: 10px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.es-providers .ant-radio-wrapper:hover { border-color: var(--shell-primary); }
+.es-providers .ant-radio-wrapper-checked {
+  border-color: var(--shell-primary);
+  background: color-mix(in srgb, var(--shell-primary) 6%, var(--shell-surface));
+  box-shadow: inset 0 0 0 1px var(--shell-primary);
+}
+.es-providers .ant-radio-wrapper > span:last-child { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.es-providers svg { flex-shrink: 0; color: var(--shell-primary); }
+.es-providers b, .es-providers small { display: block; line-height: 1.35; }
+.es-providers small { color: var(--shell-text-500); font-size: 12px; }
+
+.es-presets { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.es-presets > span { color: var(--shell-text-500); font-size: 12.5px; }
+
+.es-switch { display: flex; align-items: center; gap: 12px; }
+.es-switch b, .es-switch small { display: block; line-height: 1.4; }
+.es-switch small { color: var(--shell-text-500); font-size: 12px; }
+
+.es-alert { margin-top: 12px; }
+
+.es-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--shell-line-100);
+}
+.es-actions > span { margin-right: auto; color: var(--tone-d97706); font-size: 12.5px; }
+
+.es-templates { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.es-templates p { margin: 0; }
+
+.es-log header { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+.es-log h3 { margin: 0; }
+.es-counts { display: flex; flex-wrap: wrap; gap: 4px; margin-right: auto; }
+.es-log header > h3 + button { margin-left: auto; }
+.es-log .ant-btn-link svg { margin-left: 4px; vertical-align: -2px; }

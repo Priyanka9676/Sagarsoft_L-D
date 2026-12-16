@@ -17,7 +17,12 @@ export const P = {
   reportEmployeeHistory: 'report.employee_history.view',
   reportExport: 'report.export',
   reminderSend: 'report.reminder.send',
+  /** without it every report shows only the user's direct reports */
+  organizationReports: 'report.organization.view',
+  courseApprove: 'course.approve',
   batchManage: 'batch.manage',
+  requestEnroll: 'enrollment.request',
+  requestApprove: 'enrollment.request.approve',
   batchApprove: 'batch.approve',
   enrollmentManage: 'enrollment.manage',
   contentView: 'content.view',

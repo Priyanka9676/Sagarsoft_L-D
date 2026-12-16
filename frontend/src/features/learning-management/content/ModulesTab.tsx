@@ -2,22 +2,25 @@ import { useMemo, useState } from 'react'
 import { Tooltip } from 'antd'
 import { Pencil, Eye } from 'lucide-react'
 import type { CourseDetail } from '../../../api/types'
+import { useAuth } from '../../../auth/AuthContext'
+import { P } from '../../../auth/privileges'
 import { Badge, type BadgeTone } from '../../../components/ui/Badge'
 import { IconButton } from '../../../components/ui/IconButton'
 import { ListCard } from '../../../components/ui/ListCard'
 import { PillToolbar } from '../../../components/ui/Toolbar'
 import { durationLabel } from '../../../utils/duration'
 import { ContentModulePreview } from '../ContentCoursePreview'
+import { ApprovalBar } from './ApprovalBar'
 import { ContentTable } from './ContentTable'
 import { CoursePicker } from './CoursePicker'
 import { CourseSummary } from './CourseSummary'
+import { isLocked } from './courseApproval'
 import { moduleKindLabel } from './courseCover'
 import { ModuleFormModal, type CourseModule } from './ModuleFormModal'
 import { useFitRows } from './useFitRows'
 
 const typeTone: Record<string, BadgeTone> = { hybrid: 'purple', text: 'blue', document: 'slate', image: 'green', video: 'amber', scorm: 'red' }
 const statusFilters = ['All', 'Active', 'Inactive'] as const
-export const INACTIVE_NOTICE = 'This course is inactive. Re-activate it to make changes.'
 
 /**
  * Modules of the selected course - the platform's Modules tab: course picker on the left, the course summary and a
@@ -50,7 +53,8 @@ export function ModulesTab({
     [scoped, query, filter],
   )
   const nextOrder = scoped.length > 0 ? Math.max(...scoped.map((m) => m.order)) + 1 : 1
-  const inactive = selectedCourse?.status === 'Inactive'
+  const { has } = useAuth()
+  const locked = !!selectedCourse && isLocked(selectedCourse, has(P.courseApprove))
 
   const openCreate = () => {
     setEditing(undefined)
@@ -68,7 +72,7 @@ export function ModulesTab({
       <div className="lms-split-main flex-grow-1 d-flex flex-column" style={{ minWidth: 0, overflow: 'hidden' }}>
         <CourseSummary course={selectedCourse} count={scoped.length} noun="Module" />
 
-        {inactive && <p className="small mb-2" role="note" style={{ color: 'var(--tone-b45309)' }}>{INACTIVE_NOTICE}</p>}
+        {selectedCourse && <ApprovalBar course={selectedCourse} onChanged={onChanged} />}
 
         <ListCard className="fill-height">
           <PillToolbar
@@ -82,7 +86,7 @@ export function ModulesTab({
             filterLabel="Status"
             newLabel="New Module"
             onNew={openCreate}
-            newDisabled={!selectedCourse || inactive}
+            newDisabled={!selectedCourse || locked}
           />
           <ContentTable<CourseModule>
             serial={false}
@@ -117,7 +121,7 @@ export function ModulesTab({
                 key: 'actions',
                 render: (_: unknown, m: CourseModule) => (
                   <div className="d-flex align-items-center gap-2">
-                    <IconButton icon={<Pencil size={14} />} onClick={() => openEdit(m)} title="Edit Module" ariaLabel={`Edit module ${m.title}`} tone="blue" disabled={inactive} />
+                    <IconButton icon={<Pencil size={14} />} onClick={() => openEdit(m)} title="Edit Module" ariaLabel={`Edit module ${m.title}`} tone="blue" disabled={locked} />
                     <IconButton icon={<Eye size={14} />} onClick={() => setPreviewing(m)} title={m.type === 'scorm' ? 'Preview SCORM' : 'View Module'} ariaLabel={`Preview module ${m.title}`} tone="purple" />
                   </div>
                 ),

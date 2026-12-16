@@ -5,6 +5,7 @@ import { useAuth } from '../auth/AuthContext'
 import { P } from '../auth/privileges'
 import { useWorkspaceColorMode } from '../brand/colorMode'
 import { LoadingBlock } from '../components/ui/State'
+import { TitleTooltips } from '../components/ui/TitleTooltips'
 import { NotificationBell } from '../features/notifications/inbox/NotificationBell'
 import { ProfileMenu } from './ProfileMenu'
 import { Sidebar } from './Sidebar'
@@ -21,6 +22,7 @@ export function AppLayout() {
   return (
     <SidebarCollapseProvider>
       <Shell />
+      <TitleTooltips />
     </SidebarCollapseProvider>
   )
 }

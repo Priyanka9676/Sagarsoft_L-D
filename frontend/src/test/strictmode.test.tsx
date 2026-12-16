@@ -15,7 +15,7 @@ const R = ROUTES
 /** page route -> endpoints it must call, each exactly once, under React StrictMode (double-mounted effects). */
 const PAGES: [string, Expect][] = [
   ['/', { [R.MY_LEARNING]: 2 }], // completed (feedback pending) + assigned (not started)
-  ['/admin', { [R.USERS]: 1, [R.ROLES]: 1, [R.USER_FILTER_OPTIONS]: 1 }],
+  ['/admin', { [R.USERS]: 1, [R.ROLES]: 1, [R.USER_FILTER_OPTIONS]: 1, [R.AUTH_SSO_CONFIG]: 1 }], // the last: whether to offer the Microsoft sync
   // every LMS Admin tab: the two KPI summaries (read once by the page, one request each) on top of the tab's own data
   ['/lms-admin?tab=settings', { [R.SETTINGS]: 1 }], // Settings reads only the settings
   ['/admin/roles-privileges', { [R.ROLES]: 1, [R.PRIVILEGES]: 1 }],

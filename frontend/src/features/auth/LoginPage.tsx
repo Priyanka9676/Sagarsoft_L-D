@@ -1,14 +1,17 @@
 import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
-import { Alert, Button, Form, Input } from "antd";
+import { ProductName } from '../../components/ui/ProductName'
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Alert, Button, Divider, Form, Input } from "antd";
 import { ArrowRight, Check } from "lucide-react";
+import { getSsoConfig, ssoLoginUrl } from "../../api/auth";
 import { ApiError } from "../../api/client";
 import type { BrandLoginPage } from "../../api/types";
 import { useAuth } from "../../auth/AuthContext";
 import { useBrand, useBrandIdentity, useBrandPalette } from "../../brand/BrandContext";
-import { brandImageUrl, brandText } from "../../brand/brandIdentity";
+import { brandImageUrl, brandText, isCompanyName } from "../../brand/brandIdentity";
 import { SplashScreen } from "../../components/ui/SplashScreen";
 import { SPLASH_MS } from "../../config/splash";
+import { useQuery } from "../../hooks/useQuery";
 import NotFoundPage from "../errors/NotFoundPage";
 
 interface FormValues {
@@ -17,13 +20,32 @@ interface FormValues {
 }
 
 // shown above the headline unless Branding saves its own line there
-const DEFAULT_EYEBROW = "Learning and Development (L&D)";
+const DEFAULT_EYEBROW = "Learning Management System";
 const DEFAULT_HEADLINE = "Enterprise Capability System";
 const DEFAULT_TAGLINE =
   "Access a practitioner-built capability collective and an integrated learning workspace designed to scale expertise " +
   "across your teams. Equip your people with practical frameworks, bridge critical capability gaps, and build " +
   "organizational potential that stays with the enterprise.";
 const EMAIL = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
+
+// why the server sent a Microsoft sign-in back (?sso=...)
+const SSO_PROBLEMS: Record<string, string> = {
+  not_registered: "Your Microsoft account has no user in this system yet. Contact your administrator.",
+  inactive: "This account is inactive",
+  cancelled: "Microsoft sign-in was cancelled.",
+  expired: "Microsoft sign-in took too long. Try again.",
+  failed: "Microsoft sign-in failed. Try again or use your password.",
+};
+
+/** The Microsoft four-square mark. */
+const MicrosoftMark = () => (
+  <svg width="16" height="16" viewBox="0 0 21 21" aria-hidden>
+    <path fill="#f25022" d="M1 1h9v9H1z" />
+    <path fill="#7fba00" d="M11 1h9v9h-9z" />
+    <path fill="#00a4ef" d="M1 11h9v9H1z" />
+    <path fill="#ffb900" d="M11 11h9v9h-9z" />
+  </svg>
+);
 
 interface Point { title: string | null; text: string | null }
 
@@ -46,6 +68,16 @@ function pointsOf(raw: unknown): Point[] {
       return { title: brandText(o.title ?? o.heading), text: brandText(o.text ?? o.description ?? o.body) };
     })
     .filter((p) => p.title || p.text);
+}
+
+/** The company logo picture, with NEXORA and its line under it (not for a brand saved under another name). */
+function CompanyLogo({ src, name }: { src: string; name?: string | null }) {
+  return (
+    <span className="auth-lockup">
+      <img className="auth-default-logo" src={src} alt="Sagarsoft" />
+      {isCompanyName(name) && <ProductName />}
+    </span>
+  )
 }
 
 const POSITIONS = ["left", "center", "right"] as const;
@@ -98,7 +130,9 @@ function placementOf(page: ReturnType<typeof layoutOf>, picture: string | null) 
 export default function LoginPage() {
   const { status, login } = useAuth();
   const navigate = useNavigate();
-  const [error, setError] = useState("");
+  const [query] = useSearchParams();
+  const [error, setError] = useState(() => SSO_PROBLEMS[query.get("sso") ?? ""] ?? "");
+  const sso = useQuery(getSsoConfig, "sso-config");
   const [busy, setBusy] = useState(false);
   // Set before signing in, so becoming authenticated does not redirect past the launch splash.
   const [signingIn, setSigningIn] = useState(false);
@@ -202,6 +236,14 @@ export default function LoginPage() {
           {page.bold && <ArrowRight size={18} strokeWidth={2.5} aria-hidden />}
         </Button>
       </Form>
+      {sso.data?.enabled && (
+        <>
+          <Divider plain className="my-3">or</Divider>
+          <Button block size="large" icon={<MicrosoftMark />} onClick={() => window.location.assign(ssoLoginUrl())}>
+            Sign in with Microsoft
+          </Button>
+        </>
+      )}
     </>
   );
 
@@ -230,13 +272,13 @@ export default function LoginPage() {
     identity?.logoUrl ? (
       <img className="auth-brand-logo" src={identity.logoUrl} alt={identity.name ?? "Logo"} />
     ) : (
-      <img className="auth-default-logo" src={defaultLogo} alt="Sagarsoft" />
+      <CompanyLogo src={defaultLogo} name={identity?.name} />
     );
 
   // A centred card: each layout's own centred page, the headline and the paragraph above the card.
   if (!page.centered && page.cardPosition === "center" && page.bold) {
     // The bold page: the condensed headline and the paragraph, the cut-corner card, the numbered points in a row under it.
-    const defaultLogo = picture || palette.onAccent.toLowerCase() === "#ffffff" ? "/sagarsoft-logo-white.png" : "/sagarsoft-logo.png";
+    const defaultLogo = picture || palette.onAccent.toLowerCase() === "#ffffff" ? "/sagarsoft-logo-outlined.png" : "/sagarsoft-logo.png";
     return (
       <div className={`authbc is-logo-${page.logoPosition}${picture ? " has-picture" : ""}`}>
         {splash}
@@ -319,7 +361,7 @@ export default function LoginPage() {
           {identity?.logoUrl ? (
             <img className="auth-brand-logo" src={identity.logoUrl} alt={identity.name ?? "Logo"} />
           ) : (
-            <img className="auth-default-logo" src="/sagarsoft-logo-white.png" alt="Sagarsoft" />
+            <CompanyLogo src="/sagarsoft-logo-white.png" name={identity?.name} />
           )}
         </div>
         <main className="authc-main">
@@ -358,8 +400,9 @@ export default function LoginPage() {
   }
 
   if (page.bold) {
-    // The Sagarsoft logo, its name in the colour the panel's text takes: white on a picture or a dark accent, navy on a light one.
-    const defaultLogo = picture || palette.onAccent.toLowerCase() === "#ffffff" ? "/sagarsoft-logo-white.png" : "/sagarsoft-logo.png";
+    // The Sagarsoft logo on the accent panel: white text and a white edge round the mark on a picture or a dark accent (the
+    // mark's own orange would vanish on an orange panel), navy text on a light one.
+    const defaultLogo = picture || palette.onAccent.toLowerCase() === "#ffffff" ? "/sagarsoft-logo-outlined.png" : "/sagarsoft-logo.png";
     return (
       <div className={`authb-shell ${place.className}`}>
         {splash}
@@ -370,7 +413,7 @@ export default function LoginPage() {
             {identity?.logoUrl ? (
               <img className="auth-brand-logo" src={identity.logoUrl} alt={identity.name ?? "Logo"} />
             ) : (
-              <img className="auth-default-logo" src={defaultLogo} alt="Sagarsoft" />
+              <CompanyLogo src={defaultLogo} name={identity?.name} />
             )}
           </div>
           <div className="authb-body">
@@ -418,7 +461,7 @@ export default function LoginPage() {
           {identity?.logoUrl ? (
             <img className="auth-brand-logo" src={identity.logoUrl} alt={identity.name ?? "Logo"} />
           ) : (
-            <img className="auth-default-logo" src="/sagarsoft-logo-white.png" alt="Sagarsoft" />
+            <CompanyLogo src="/sagarsoft-logo-white.png" name={identity?.name} />
           )}
         </div>
         <div className="auth-hero-wrap">

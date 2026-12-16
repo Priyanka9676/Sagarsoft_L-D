@@ -84,6 +84,8 @@ export interface Paged<T> {
   pageSize: number;
 }
 
+export type EmpType = "Permanent" | "Contract" | "Intern";
+
 export interface LmsUser {
   id: number;
   /** null for email-only users (e.g. the tenant admin) */
@@ -103,6 +105,14 @@ export interface LmsUser {
   managerUserId?: number | null;
   /** name of the person in managerUserId ("Reporting To"), for display */
   managerName?: string | null;
+  l2ManagerUserId?: number | null;
+  l2ManagerName?: string | null;
+  empType?: EmpType | null;
+  /** yyyy-mm-dd */
+  dateOfJoining?: string | null;
+  client?: string | null;
+  /** years */
+  totalExperience?: number | null;
   isActive: boolean;
   /** present when the list was requested with courseId */
   alreadyAssigned?: boolean;
@@ -120,10 +130,28 @@ export interface UserImportResult {
   updated: number;
   /** matched an existing user and nothing differed */
   skipped: number;
+  /** "Row 4: ..." for every value the server changed or ignored to match its lists */
+  corrections?: string[];
+}
+/** What an employee sync from Microsoft did, or would do (`dryRun`). */
+export interface AzureSyncResult {
+  dryRun: boolean
+  accounts: number
+  created: number
+  updated: number
+  deactivated: number
+  unchanged: number
+  ignored: number
+  skipped: string[]
+  newUsers: { name: string; email: string }[]
+  deactivatedUsers: { name: string; email: string }[]
 }
 export interface UserFilterOptions {
   locations: string[];
   departments: string[];
+  /** the bands and grades chart's names, in chart order */
+  bands?: string[];
+  grades?: string[];
 }
 export interface UserInput {
   /** optional when an email is given; the backend adds the tenant prefix */
@@ -141,6 +169,11 @@ export interface UserInput {
   gender?: "male" | "female" | "other";
   /** "Reporting to": an active admin, HR or manager of the tenant; optional, null clears it on an edit */
   managerUserId?: number | null;
+  l2ManagerUserId?: number | null;
+  empType?: EmpType | null;
+  dateOfJoining?: string | null;
+  client?: string | null;
+  totalExperience?: number | null;
 }
 /** One entry of the "Reporting to" dropdown (GET /lms/users/reporting-to). */
 export interface ReportingToOption {
@@ -242,6 +275,31 @@ export interface NotificationType {
   inappBody: string;
   placeholders: string[];
 }
+/** Admin Panel > Email Settings. The API key and password are never sent back, only whether one is stored. */
+export interface EmailSettings {
+  saved: boolean;
+  provider: "brevo" | "smtp";
+  hasBrevoApiKey: boolean;
+  senderEmail: string;
+  senderName: string;
+  smtpHost: string;
+  smtpPort: number;
+  smtpUsername: string;
+  hasSmtpPassword: boolean;
+  smtpFrom: string;
+  smtpStarttls: boolean;
+  /** false: notifications are in-app only */
+  emailOn: boolean;
+  /** the settings in effect are complete enough to send */
+  configured: boolean;
+}
+/** An empty key or password keeps the stored one. */
+export interface EmailSettingsInput extends Partial<Omit<EmailSettings, "saved" | "provider" | "hasBrevoApiKey" | "hasSmtpPassword" | "emailOn" | "configured">> {
+  provider: EmailSettings["provider"];
+  brevoApiKey?: string;
+  smtpPassword?: string;
+}
+
 export interface NotificationConfig {
   types: NotificationType[];
   recipientGroups: { code: RecipientGroup; name: string; description: string }[];
@@ -357,8 +415,49 @@ export interface CourseSearchItem extends CourseCatalogDetails {
   learnerCount: number;
   /** the signed-in user's enrolment in the course (opens it in My Learning); null when not enrolled */
   myEnrollmentId: number | null;
+  myEnrollmentStatus?: "enrolled" | "in_progress" | "completed" | null;
+  /** the user's latest request for the course (cancelled ones left out) */
+  myRequestId?: number | null;
+  myRequestStatus?: RequestStatus | null;
+  myRequestReason?: string | null;
+  /** only for someone who schedules batches (batch.manage); null or absent for everyone else */
+  batchCount?: number | null;
+  completedCount?: number | null;
+  waitingRequestCount?: number | null;
   isTenantCreation: boolean;
 }
+
+export type RequestStatus = "waiting_manager" | "waiting_batch" | "scheduled" | "rejected" | "cancelled";
+
+/** A request to be enrolled, on the Course Requests page. */
+export interface EnrollmentRequest {
+  id: number;
+  userId: number;
+  employeeName: string;
+  employeeCode?: string | null;
+  department?: string | null;
+  designation?: string | null;
+  band?: string | null;
+  grade?: string | null;
+  /** null: the course is not aimed at any band or grade */
+  matchesCourse?: boolean | null;
+  courseId: number;
+  courseCode: string;
+  courseName: string;
+  status: RequestStatus;
+  note?: string | null;
+  rejectionReason?: string | null;
+  managerName?: string | null;
+  requestedAt: string;
+  decidedAt?: string | null;
+  canApprove: boolean;
+  canReject: boolean;
+}
+
+export interface EnrollmentRequestPage extends Paged<EnrollmentRequest> {
+  counts: Record<RequestStatus, number>;
+}
+
 export interface CourseSearchOptions {
   categories: string[];
   levels: string[];
@@ -371,6 +470,9 @@ export interface CourseSearchOptions {
   maxDurationHours: number | null;
 }
 export interface CourseDetail extends Course {
+  /** LMS Content list only; only an approved course can be Active (absent: approved) */
+  approvalStatus?: CourseApprovalStatus;
+  rejectionReason?: string | null;
   /** false when the course has no final-assessment questions (then no assessment is shown) */
   hasFinalAssessment?: boolean;
   /** quiz questions of the course (LMS Content list only); 0 when it has none, so no question or pass-score tile */
@@ -441,6 +543,28 @@ export interface Batch {
   completedCount: number;
 }
 /** A row of GET /lms/batch-approvals: a batch that went through approval, with who asked for it and who decided it. */
+export type CourseApprovalStatus = "draft" | "pending" | "approved" | "rejected";
+
+/** A course that needed approval: who asked for it and who decided it. */
+export interface CourseApproval {
+  courseId: number;
+  code: string;
+  name: string;
+  category: string;
+  status: Exclude<CourseApprovalStatus, "draft">;
+  rejectionReason?: string | null;
+  moduleCount: number;
+  questionCount: number;
+  requestedAt: string;
+  requestedBy?: string | null;
+  decidedAt?: string | null;
+  decidedBy?: string | null;
+}
+
+export interface CourseApprovalPage extends Paged<CourseApproval> {
+  counts: Record<CourseApproval["status"], number>;
+}
+
 export interface BatchApproval extends Batch {
   requestedAt: string;
   requestedBy?: string | null;
@@ -488,12 +612,24 @@ export interface BatchInput {
   userIds?: number[];
   location?: string;
   department?: string;
+  org?: string;
+  band?: string;
+  grade?: string;
   excludeUserIds?: number[];
 }
 export interface BatchCreated {
   batchId: string;
   addedCount: number;
   skippedCount: number;
+}
+/** Several courses at once: one batch for each, all with the same name, dates and learners. */
+export type BatchesInput = Omit<BatchInput, "courseId"> & { courseIds: number[] };
+export interface BatchesCreated {
+  batches: (BatchCreated & { courseId: number; courseName: string })[];
+  addedCount: number;
+  skippedCount: number;
+  /** courses that got no batch: nobody was left to add */
+  skippedCourses: string[];
 }
 
 export type EnrollmentStatus = "enrolled" | "in_progress" | "completed";
@@ -522,7 +658,10 @@ export interface CompletionRow {
   email?: string | null;
   employeeCode?: string | null;
   department?: string | null;
-  location?: string | null;
+  /** from the designation's place on the bands and grades chart; null when it is not on it */
+  org?: string | null;
+  band?: string | null;
+  grade?: string | null;
   courseName: string;
   category?: string | null;
   batchName?: string | null;
@@ -570,9 +709,12 @@ export interface CompletionSummary {
   overdue: number;
 }
 export interface CompletionFilterOptions {
-  locations: string[];
+  /** the job titles on the bands and grades chart, and the bands and grades in chart order */
+  titles: { name: string; org: string; band: string; grade: string }[];
+  bands: string[];
+  grades: string[];
   departments: string[];
-  courses: { id: number; name: string; locations: string[] }[];
+  courses: { id: number; name: string }[];
   batches: { batchId: string; name: string; courseId: number }[];
 }
 export type CompletionPage = Paged<CompletionRow> & { summary: CompletionSummary };
@@ -956,6 +1098,8 @@ export interface TenantCourse extends Omit<TenantCourseInput, "quizQuestionCount
   quizQuestionsPerAttempt?: string | null;
   certificateId?: string | null;
   status: string;
+  /** "draft": saved, not yet sent for approval */
+  approvalStatus?: CourseApprovalStatus;
   isTenantCreation: boolean;
   tenantCreatorId: number;
 }

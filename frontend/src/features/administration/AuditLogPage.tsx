@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, Select } from 'antd'
+import { Button } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { Download } from 'lucide-react'
 import { exportAuditLog, listAuditLog, type AuditEntry } from '../../api/platform'
 import { DateRangeFilter } from '../../components/ui/DateRangeFilter'

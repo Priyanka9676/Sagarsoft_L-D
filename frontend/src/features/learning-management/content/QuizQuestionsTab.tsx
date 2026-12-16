@@ -4,6 +4,8 @@ import { CheckCircle2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { deleteQuizQuestion } from '../../../api/authoring'
 import { getContentQuiz } from '../../../api/learning'
 import type { ContentQuizQuestion, CourseDetail } from '../../../api/types'
+import { useAuth } from '../../../auth/AuthContext'
+import { P } from '../../../auth/privileges'
 import { Badge } from '../../../components/ui/Badge'
 import { confirmDialog } from '../../../components/ui/confirmOptions'
 import { IconButton } from '../../../components/ui/IconButton'
@@ -12,9 +14,10 @@ import { ErrorBlock, LoadingBlock } from '../../../components/ui/State'
 import { PillToolbar } from '../../../components/ui/Toolbar'
 import { useNotify } from '../../../hooks/useNotify'
 import { useQuery } from '../../../hooks/useQuery'
+import { ApprovalBar } from './ApprovalBar'
+import { isLocked } from './courseApproval'
 import { CoursePicker } from './CoursePicker'
 import { CourseSummary } from './CourseSummary'
-import { INACTIVE_NOTICE } from './ModulesTab'
 import { QuizQuestionFormModal } from './QuizQuestionFormModal'
 import { useFitRows } from './useFitRows'
 
@@ -35,7 +38,8 @@ export function QuizQuestionsTab({
   const { notification } = App.useApp()
   const notify = useNotify()
   const course = courses.find((c) => c.id === selectedCourseId)
-  const inactive = course?.status === 'Inactive'
+  const { has } = useAuth()
+  const locked = !!course && isLocked(course, has(P.courseApprove))
   // Questions can only be written once the course has at least one module (the server also answers 409).
   const needsModule = !!course && course.modules.length === 0
   const [reload, setReload] = useState(0)
@@ -98,8 +102,8 @@ export function QuizQuestionsTab({
       <div className="lms-split-main flex-grow-1 d-flex flex-column" style={{ minWidth: 0, overflow: 'hidden' }}>
         <CourseSummary course={course} count={scoped.length} noun="Question" />
 
-        {inactive && <p className="small mb-2" role="note" style={{ color: 'var(--tone-b45309)' }}>{INACTIVE_NOTICE}</p>}
-        {needsModule && !inactive && (
+        {course && <ApprovalBar course={course} onChanged={onChanged} />}
+        {needsModule && !locked && (
           <p className="small mb-2" style={{ color: 'var(--tone-b45309)' }}>This course has no modules yet. Add a module first, then you can create quiz questions.</p>
         )}
 
@@ -112,7 +116,7 @@ export function QuizQuestionsTab({
             newLabel="Create Question"
             onNew={openCreate}
             newIcon={<Plus size={14} />}
-            newDisabled={!course || inactive}
+            newDisabled={!course || locked}
           />
 
           {quiz.loading && !quiz.data && course ? (
@@ -130,8 +134,8 @@ export function QuizQuestionsTab({
                       <Badge tone="slate">{course?.name}</Badge>
                     </div>
                     <div className="d-flex flex-shrink-0 align-items-center gap-2">
-                      <IconButton icon={<Pencil size={14} />} onClick={() => openEdit(q)} title="Edit Question" ariaLabel={`Edit question ${q.id}`} tone="blue" disabled={inactive} />
-                      <IconButton icon={<Trash2 size={14} />} onClick={() => void handleDelete(q)} title="Delete Question" ariaLabel={`Delete question ${q.id}`} tone="red" disabled={inactive} />
+                      <IconButton icon={<Pencil size={14} />} onClick={() => openEdit(q)} title="Edit Question" ariaLabel={`Edit question ${q.id}`} tone="blue" disabled={locked} />
+                      <IconButton icon={<Trash2 size={14} />} onClick={() => void handleDelete(q)} title="Delete Question" ariaLabel={`Delete question ${q.id}`} tone="red" disabled={locked} />
                     </div>
                   </div>
 

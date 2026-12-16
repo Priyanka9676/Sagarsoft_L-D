@@ -12,7 +12,7 @@ vi.mock('../api/authoring', () => ({ createCourse, updateCourse, uploadCover: vi
 const course = {
   id: 7, code: 'FIRE', name: 'Fire Safety', category: 'Organization-wide', description: '', learningOutcomes: [], passScore: 0, durationHours: null,
   quizQuestionsPerAttempt: null, certValidMonths: 24, completionMessage: null, certificateId: '00000000-0000-4000-8000-000000000001', status: 'Active',
-  isTenantCreation: true, modules: [], moduleCount: 1,
+  isTenantCreation: true, modules: [], moduleCount: 1, level: 'Foundation', deliveryMode: 'Self-paced',
 } as unknown as CourseDetail
 
 const options = [{ id: 2, certificateId: '00000000-0000-4000-8000-000000000002', name: 'Gold' }, { id: 3, certificateId: '00000000-0000-4000-8000-000000000003', name: 'Azure' }]

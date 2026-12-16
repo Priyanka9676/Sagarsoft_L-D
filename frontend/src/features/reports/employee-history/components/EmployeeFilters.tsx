@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
-import { Button, Select } from 'antd'
+import { Button } from 'antd'
+import { Select } from '../../../../components/ui/Select'
 import { Funnel } from 'lucide-react'
 import type { EmployeeHistoryFilters } from '../../../../api/types'
 import { DateRangeFilter } from '../../../../components/ui/DateRangeFilter'

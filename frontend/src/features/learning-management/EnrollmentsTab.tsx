@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Select } from 'antd'
+import { Select } from '../../components/ui/Select'
 import { CheckCircle2, Clock, Users } from 'lucide-react'
 import { asItems } from '../../api/client'
 import { listCourses, listEnrollments } from '../../api/learning'
