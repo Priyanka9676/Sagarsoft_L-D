@@ -9,7 +9,7 @@ from ..core.utils import fmt_datetime, utcnow
 from ..core.enums import AuditOutcome, EnrollmentStatus, ModuleProgressStatus, OverallRating
 from ..models import CourseFeedback, LmsCertificate, QuizAttempt
 from ..repositories import learning as repo, quiz as quiz_repo
-from ..repositories.scope import find_course, can_review, is_expired, own_enrollment
+from ..repositories.scope import find_course, can_review, is_expired, own_enrollment, find_user
 from ..schemas.learning import (
     CertificateDetailOut, CourseModuleProgressOut, FeedbackCreatedOut, FeedbackIn, ModuleContentOut,
     ModuleEnrollmentOut, ModuleProgressIn, ModuleProgressOut, MyLearningItem, MyLearningOut, MyLearningStats,
@@ -317,6 +317,9 @@ def _readable_certificate(ctx: AuthContext, certificate_id: int) -> LmsCertifica
     cert = repo.active_certificate(ctx.db, certificate_id)
     owner = cert is not None and cert.user_id == ctx.user_id
     reporter = ctx.has("report.completion.view") or ctx.has("report.employee_history.view")
+    if reporter and cert is not None and not owner and ctx.team_of is not None:
+        holder = find_user(ctx.db, cert.user_id)
+        reporter = holder is not None and holder.manager_user_id == ctx.team_of  # a direct report only
     if cert is None or not (owner or reporter):
         # a missing certificate and a colleague's certificate without a report privilege look the same
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Certificate not found")

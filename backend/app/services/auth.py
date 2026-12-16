@@ -88,6 +88,16 @@ def _issue_refresh(db: Session, user: LmsUser, family_id: uuid.UUID, response: R
     set_refresh_cookie(response, plain, minutes * 60)
 
 
+def start_session(db: Session, request: Request, response: Response, user: LmsUser, role_code: str, details: dict | None = None) -> None:
+    """A successful sign-in (password or Microsoft): sets the refresh cookie on `response`, records it and commits."""
+    user.failed_attempts = 0
+    user.locked_until = None
+    user.last_login = utcnow()
+    _issue_refresh(db, user, uuid.uuid4(), response)
+    audit.record(db, request, action="login", actor_user_id=user.id, actor_role=role_code, details=details)
+    db.commit()
+
+
 def login(db: Session, request: Request, response: Response, body: LoginIn) -> LoginOut:
     require_trusted_origin(request)
     s = get_settings()
@@ -137,12 +147,7 @@ def login(db: Session, request: Request, response: Response, body: LoginIn) -> L
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This account is inactive")
     user, role = loaded
 
-    user.failed_attempts = 0
-    user.locked_until = None
-    user.last_login = now
-    _issue_refresh(db, user, uuid.uuid4(), response)
-    audit.record(db, request, action="login", actor_user_id=user.id, actor_role=role.code)
-    db.commit()
+    start_session(db, request, response, user, role.code)
 
     ctx = AuthContext(user=user, role_id=role.id, role_code=role.code, claims={}, db=db)
     token, ttl = create_access_token(user.id, role.code, user.token_epoch, ident)

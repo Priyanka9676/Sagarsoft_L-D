@@ -17,6 +17,7 @@ from ..models import (
 from ..core.utils import escape_like
 from ..core.enums import EnrollmentStatus, Gender
 from ..schemas.common import DateRange
+from .scope import in_team
 
 UNASSIGNED = "Unassigned"
 UNCATEGORISED = "Uncategorised"
@@ -63,22 +64,24 @@ def _completion_from(columns):
     )
 
 
-def _completion_filters(stmt, rng: DateRange, *, q, course_id, batch_id, department, location, status):
-    stmt = rng.apply(stmt, Enrollment.created_at)
+def _completion_filters(stmt, rng: DateRange, *, q, course_ids, batch_ids, departments, designations, status, team=None):
+    """The lists match any of their values, empty = not filtered. `designations`: the job titles (lower case) of the
+    chosen org / band / grade; None = not filtered by them, empty = nobody sits there."""
+    stmt = rng.apply(stmt, Enrollment.created_at).where(*in_team(Enrollment.user_id, team))
     if q:
         like = _like(q)
         stmt = stmt.where(
             LmsUser.name.ilike(like, escape="\\") | LmsUser.employee_code.ilike(like, escape="\\")
             | LmsCertificate.number.ilike(like, escape="\\")
         )
-    if course_id is not None:
-        stmt = stmt.where(Enrollment.course_id == course_id)
-    if batch_id is not None:
-        stmt = stmt.where(Enrollment.batch_id == batch_id)
-    if department:
-        stmt = stmt.where(LmsUser.department == department)
-    if location:
-        stmt = stmt.where(LmsUser.location == location)
+    if course_ids:
+        stmt = stmt.where(Enrollment.course_id.in_(course_ids))
+    if batch_ids:
+        stmt = stmt.where(Enrollment.batch_id.in_(batch_ids))
+    if departments:
+        stmt = stmt.where(LmsUser.department.in_(departments))
+    if designations is not None:
+        stmt = stmt.where(func.lower(func.trim(LmsUser.designation)).in_(designations))
     if status is not None:
         stmt = stmt.where(Enrollment.status == status)
     return stmt
@@ -103,7 +106,7 @@ def completion_rows(db: Session, rng: DateRange, *, offset: int | None, limit: i
     shown, attempts = final_assessment_columns()
     cols = [
         Enrollment.id.label("enrollment_id"), LmsUser.name.label("employee_name"), LmsUser.email, LmsUser.employee_code,
-        LmsUser.department, LmsUser.location, Course.name.label("course_name"), Course.category,
+        LmsUser.department, LmsUser.designation, Course.name.label("course_name"), Course.category,
         Batch.name.label("batch_name"), Enrollment.status, Enrollment.progress_pct,
         func.coalesce(shown, LmsCertificate.score).label("quiz_score"), attempts.label("attempt_count"),
         Enrollment.created_at, Enrollment.completed_at, LmsCertificate.id.label("certificate_id"),
@@ -140,29 +143,21 @@ def completion_counts(db: Session, rng: DateRange, today: date, **filters) -> di
     return dict(zip(keys, (int(v) for v in row)))
 
 
-def completion_filter_options(db: Session) -> dict[str, list]:
-    """The report's dropdowns: locations, assigned courses with the locations of their learners, and batches.
-    The page cascades them (location -> course, course -> batch)."""
-    loc = func.trim(LmsUser.location)
-    users = (LmsUser.is_active.is_(True),)
-    locations = [r[0] for r in db.execute(select(distinct(loc)).where(*users, loc != "").order_by(loc))]
+def completion_filter_options(db: Session, team: int | None = None) -> dict[str, list]:
+    """The report's dropdowns: courses and batches (the page cascades course -> batch)."""
     courses = db.execute(
         select(Course.id, Course.name).order_by(Course.name)
     ).all()
-    enrolled = db.execute(
-        select(distinct(Enrollment.course_id), loc)
-        .join(LmsUser, LmsUser.id == Enrollment.user_id)
-        .where(Enrollment.is_active.is_(True), loc != "")
-    ).all()
     batches = db.execute(
         select(Batch.batch_id, Batch.name, Batch.course_id)
+        .where(*in_team(Batch.user_id, team))
         .group_by(Batch.batch_id, Batch.name, Batch.course_id).order_by(Batch.name)
     ).all()
-    return {"locations": locations, "courses": courses, "enrolled": enrolled, "batches": batches}
+    return {"courses": courses, "batches": batches}
 
 
 # ------------------------------------------------------------------------------------- group / category
-def _participation_aggregates(db: Session, rng: DateRange, group_col):
+def _participation_aggregates(db: Session, rng: DateRange, group_col, team: int | None):
     """Active learners only (as in the source report): sessions = distinct courses, enrolled_users = distinct
     learners enrolled, participants = distinct learners with a completed enrolment, hours = course duration summed
     over completed enrolments, male / female = gender split of the participants."""
@@ -180,38 +175,39 @@ def _participation_aggregates(db: Session, rng: DateRange, group_col):
         .select_from(Enrollment)
         .join(LmsUser, LmsUser.id == Enrollment.user_id)
         .join(Course, Course.id == Enrollment.course_id)
-        .where(Enrollment.is_active.is_(True), LmsUser.is_active.is_(True))
+        .where(Enrollment.is_active.is_(True), LmsUser.is_active.is_(True), *in_team(LmsUser.id, team))
     )
     base = rng.apply(base, Enrollment.created_at)
     return db.execute(base.group_by(group_col)).all()
 
 
-def employees_by_location(db: Session) -> dict[str, int]:
+def employees_by_location(db: Session, team: int | None = None) -> dict[str, int]:
     """location (blank -> "Unassigned") -> number of active users."""
     loc = _location_expr()
     return dict(
         db.execute(
-            select(loc, func.count(LmsUser.id)).where(LmsUser.is_active.is_(True)).group_by(loc)
+            select(loc, func.count(LmsUser.id))
+            .where(LmsUser.is_active.is_(True), *in_team(LmsUser.id, team)).group_by(loc)
         ).all()
     )
 
 
-def participation_by_location(db: Session, rng: DateRange):
+def participation_by_location(db: Session, rng: DateRange, team: int | None = None):
     """Rows with grp (location), sessions, enrolled_users, participants, hours, male, female."""
-    return _participation_aggregates(db, rng, _location_expr())
+    return _participation_aggregates(db, rng, _location_expr(), team)
 
 
-def participation_by_category(db: Session, rng: DateRange):
+def participation_by_category(db: Session, rng: DateRange, team: int | None = None):
     """Rows with grp (course category, blank -> "Uncategorised") and the same aggregates."""
-    return _participation_aggregates(db, rng, _category_expr())
+    return _participation_aggregates(db, rng, _category_expr(), team)
 
 
 # ------------------------------------------------------------------------------- participation drill-down
-def _participation_scope(stmt, dim: str, key: str | None, view: str, rng: DateRange):
+def _participation_scope(stmt, dim: str, key: str | None, view: str, rng: DateRange, team: int | None):
     done = Enrollment.status == EnrollmentStatus.COMPLETED
     stmt = stmt.where(
         Enrollment.is_active.is_(True), LmsUser.is_active.is_(True),
-        done if view == "completed" else ~done,
+        done if view == "completed" else ~done, *in_team(LmsUser.id, team),
     )
     if key:
         stmt = stmt.where(DIMENSIONS[dim]() == key)
@@ -227,7 +223,7 @@ def _participation_from(stmt):
 
 
 def participation_detail(
-    db: Session, dim: str, key: str | None, view: str, rng: DateRange, *, offset: int, limit: int
+    db: Session, dim: str, key: str | None, view: str, rng: DateRange, *, offset: int, limit: int, team: int | None = None
 ) -> tuple[list, int]:
     """(rows, total) of the enrolments behind a group / category cell. Completed: latest first; pending: longest first."""
     cols = [
@@ -239,35 +235,39 @@ def participation_detail(
         [Enrollment.completed_at.desc(), LmsUser.name] if view == "completed" else [Enrollment.created_at.asc(), LmsUser.name]
     )
     rows = db.execute(
-        _participation_scope(_participation_from(select(*cols)), dim, key, view, rng)
+        _participation_scope(_participation_from(select(*cols)), dim, key, view, rng, team)
         .order_by(*order).offset(offset).limit(limit)
     ).all()
-    total = db.scalar(_participation_scope(_participation_from(select(func.count(Enrollment.id))), dim, key, view, rng))
+    total = db.scalar(
+        _participation_scope(_participation_from(select(func.count(Enrollment.id))), dim, key, view, rng, team)
+    )
     return rows, int(total or 0)
 
 
-def participation_pending_employees(db: Session, dim: str, key: str | None, rng: DateRange) -> int:
+def participation_pending_employees(
+    db: Session, dim: str, key: str | None, rng: DateRange, team: int | None = None
+) -> int:
     """Distinct learners with a pending enrolment in the scope (the "Send Reminders (N)" count)."""
     stmt = _participation_scope(
-        _participation_from(select(func.count(distinct(Enrollment.user_id)))), dim, key, "pending", rng
+        _participation_from(select(func.count(distinct(Enrollment.user_id)))), dim, key, "pending", rng, team
     )
     return int(db.scalar(stmt) or 0)
 
 
-def participation_keys(db: Session, dim: str) -> list[str]:
+def participation_keys(db: Session, dim: str, team: int | None = None) -> list[str]:
     """Distinct values of the dimension among the active learners' enrolments (the key dropdown)."""
     expr = DIMENSIONS[dim]()
     stmt = _participation_from(select(expr)).where(
-        Enrollment.is_active.is_(True), LmsUser.is_active.is_(True)
+        Enrollment.is_active.is_(True), LmsUser.is_active.is_(True), *in_team(LmsUser.id, team)
     )
     return sorted(r[0] for r in db.execute(stmt.group_by(expr)))
 
 
-def pending_in_scope(db: Session, dim: str, key: str | None, rng: DateRange):
+def pending_in_scope(db: Session, dim: str, key: str | None, rng: DateRange, team: int | None = None):
     """Rows of (enrollment id, user id, user name, course name, due date, end date) of the pending enrolments of a
     drill-down scope - the recipients of that scope's training reminder."""
     cols = [Enrollment.id, LmsUser.id, LmsUser.name, Course.name, Batch.due_date, Batch.end_date]
-    stmt = _participation_scope(_participation_from(select(*cols)), dim, key, "pending", rng).outerjoin(
+    stmt = _participation_scope(_participation_from(select(*cols)), dim, key, "pending", rng, team).outerjoin(
         Batch,
         (Batch.batch_id == Enrollment.batch_id) & (Batch.user_id == Enrollment.user_id),
     )
@@ -275,18 +275,18 @@ def pending_in_scope(db: Session, dim: str, key: str | None, rng: DateRange):
 
 
 # ----------------------------------------------------------------------------------------------- feedback
-def feedback_courses(db: Session, rng: DateRange):
+def feedback_courses(db: Session, rng: DateRange, team: int | None = None):
     """(course id, course name, responses) of every course with at least one feedback response, by name."""
     stmt = (
         select(Course.id, Course.name, func.count(CourseFeedback.id))
         .join(Course, Course.id == CourseFeedback.course_id)
-        .where(CourseFeedback.is_active.is_(True))
+        .where(CourseFeedback.is_active.is_(True), *in_team(CourseFeedback.user_id, team))
         .group_by(Course.id, Course.name).order_by(Course.name)
     )
     return db.execute(rng.apply(stmt, CourseFeedback.submitted_at)).all()
 
 
-def feedback_rows(db: Session, rng: DateRange, course_id: int):
+def feedback_rows(db: Session, rng: DateRange, course_id: int, team: int | None = None):
     """(ratings, overall rating, improvement text, submitted_at, employee name, department, location) of one course,
     newest first."""
     stmt = (
@@ -295,30 +295,33 @@ def feedback_rows(db: Session, rng: DateRange, course_id: int):
             LmsUser.name, LmsUser.department, LmsUser.location,
         )
         .join(LmsUser, (LmsUser.id == CourseFeedback.user_id))
-        .where(CourseFeedback.is_active.is_(True), CourseFeedback.course_id == course_id)
+        .where(
+            CourseFeedback.is_active.is_(True), CourseFeedback.course_id == course_id,
+            *in_team(CourseFeedback.user_id, team),
+        )
     )
     stmt = rng.apply(stmt, CourseFeedback.submitted_at)
     return db.execute(stmt.order_by(CourseFeedback.submitted_at.desc())).all()
 
 
-def completed_enrollment_count(db: Session, course_id: int) -> int:
+def completed_enrollment_count(db: Session, course_id: int, team: int | None = None) -> int:
     return db.scalar(
         select(func.count(Enrollment.id)).where(
             Enrollment.is_active.is_(True), Enrollment.status == EnrollmentStatus.COMPLETED,
-            Enrollment.course_id == course_id,
+            Enrollment.course_id == course_id, *in_team(Enrollment.user_id, team),
         )
     ) or 0
 
 
 # ------------------------------------------------------------------------------------------ score report
-def score_report_header(db: Session, enrollment_id: int):
+def score_report_header(db: Session, enrollment_id: int, team: int | None = None):
     """(learner name, learner email, course name, pass score) of an enrolment, or None."""
     return db.execute(
         select(LmsUser.name, LmsUser.email, Course.name, Course.pass_score)
         .select_from(Enrollment)
         .join(LmsUser, LmsUser.id == Enrollment.user_id)
         .join(Course, Course.id == Enrollment.course_id)
-        .where(Enrollment.id == enrollment_id, Enrollment.is_active.is_(True))
+        .where(Enrollment.id == enrollment_id, Enrollment.is_active.is_(True), *in_team(Enrollment.user_id, team))
     ).first()
 
 

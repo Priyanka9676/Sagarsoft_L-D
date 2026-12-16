@@ -14,6 +14,7 @@ from ..core.constants import LOCK_HR_POLICY
 from ..core.utils import escape_like
 from ..core.enums import HrPolicyStatus
 from ..models import HrPolicy, HrPolicyAcknowledgement, HrPolicyVersion, HrPolicyWorkflowHistory, LmsUser
+from .scope import in_team
 
 P, V, H, A = HrPolicy, HrPolicyVersion, HrPolicyWorkflowHistory, HrPolicyAcknowledgement
 
@@ -253,7 +254,7 @@ def acknowledge(
 
 
 # ------------------------------------------------------------------------------------------------ dashboard and reports
-def dashboard_counts(db: Session):
+def dashboard_counts(db: Session, team: int | None = None):
     def total(model, *where):
         return select(func.count()).select_from(model).where(*where).scalar_subquery()
 
@@ -262,7 +263,7 @@ def dashboard_counts(db: Session):
         total(P, *live).label("total_published"),
         total(P, *live, P.is_mandatory.is_(True)).label("mandatory_published"),
         total(V, V.status == HrPolicyStatus.PENDING_REVIEW).label("pending_review"),
-        total(A, A.acknowledged_at.is_not(None)).label("total_acknowledgements"),
+        total(A, A.acknowledged_at.is_not(None), *in_team(A.user_id, team)).label("total_acknowledgements"),
     )).one()
 
 
@@ -273,7 +274,7 @@ def policy_options(db: Session, *, include_unpublished: bool):
     return db.execute(stmt.where(P.is_active.is_(True)).order_by(P.policy_name, P.id)).all()
 
 
-def employee_status_select():
+def employee_status_select(team: int | None = None):
     """One row per published policy with its audience, view and acknowledgement counts (one grouped join)."""
     return (
         select(
@@ -283,7 +284,7 @@ def employee_status_select():
             func.count(A.acknowledged_at).label("acknowledged_count"),
         )
         .join(V, V.id == P.published_version_id)
-        .outerjoin(LmsUser, _active_users_in_scope())
+        .outerjoin(LmsUser, and_(_active_users_in_scope(), *in_team(LmsUser.id, team)))
         .outerjoin(A, _ack_of(V.id, LmsUser.id))
         .where(P.is_active.is_(True))
         .group_by(P.id, P.policy_name, V.id, V.version_number)
@@ -291,48 +292,48 @@ def employee_status_select():
     )
 
 
-def viewed_select(version_id: int):
+def viewed_select(version_id: int, team: int | None = None):
     return (
         select(
             LmsUser.id.label("user_id"), LmsUser.employee_code, LmsUser.name, LmsUser.location, LmsUser.department,
             A.viewed_at, A.acknowledged_at,
         )
         .join(LmsUser, LmsUser.id == A.user_id)
-        .where(A.policy_version_id == version_id, A.viewed_at.is_not(None))
+        .where(A.policy_version_id == version_id, A.viewed_at.is_not(None), *in_team(A.user_id, team))
         .order_by(A.viewed_at.desc(), A.id.desc())
     )
 
 
-def _audience(version_id: int, *columns):
+def _audience(version_id: int, *columns, team: int | None = None):
     """`columns` over every active user the version's policy applies to, with that user's acknowledgement row."""
     return (
         select(*columns).select_from(V)
         .join(P, P.id == V.policy_id)
-        .join(LmsUser, _active_users_in_scope())
+        .join(LmsUser, and_(_active_users_in_scope(), *in_team(LmsUser.id, team)))
         .outerjoin(A, _ack_of(V.id, LmsUser.id))
         .where(V.id == version_id)
     )
 
 
-def pending_select(version_id: int):
+def pending_select(version_id: int, team: int | None = None):
     return (
         _audience(
             version_id, LmsUser.id.label("user_id"), LmsUser.employee_code, LmsUser.name, LmsUser.location,
-            LmsUser.department, LmsUser.email, V.publish_date,
+            LmsUser.department, LmsUser.email, V.publish_date, team=team,
         )
         .where(A.acknowledged_at.is_(None))
         .order_by(LmsUser.name, LmsUser.id)
     )
 
 
-def department_compliance_select(version_id: int):
+def department_compliance_select(version_id: int, team: int | None = None):
     department = func.coalesce(func.nullif(func.trim(LmsUser.department), literal_column("''")), literal_column("'Unassigned'"))
     same = func.lower(department)  # "Sales" and "sales " are one department, as they are when matching a policy
     return (
         _audience(
             version_id, func.min(department).label("department"),
             func.count(LmsUser.id).label("total_employees"), func.count(A.viewed_at).label("viewed"),
-            func.count(A.acknowledged_at).label("acknowledged"),
+            func.count(A.acknowledged_at).label("acknowledged"), team=team,
         )
         .group_by(same)
         .order_by(same)

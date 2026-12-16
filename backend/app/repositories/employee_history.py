@@ -14,6 +14,7 @@ from ..core.utils import escape_like
 from ..core.enums import EnrollmentStatus
 from ..schemas.common import DateRange
 from .reports import final_assessment_columns
+from .scope import in_team
 
 
 def _like(text: str) -> str:
@@ -54,7 +55,10 @@ def _training_totals(rng: DateRange):
     return rng.apply(stmt, Enrollment.created_at).subquery("totals")
 
 
-def _employee_filters(stmt, *, q: str | None, department: str | None, location: str | None, state: str):
+def _employee_filters(
+    stmt, *, q: str | None, department: str | None, location: str | None, state: str, team: int | None = None
+):
+    stmt = stmt.where(*in_team(LmsUser.id, team))
     if q:
         like = _like(q)
         stmt = stmt.where(
@@ -109,10 +113,10 @@ def employee_totals(db: Session, rng: DateRange, **filters):
     return db.execute(_employee_filters(stmt, **filters)).one()
 
 
-def employee_locations(db: Session) -> list[str]:
+def employee_locations(db: Session, team: int | None = None) -> list[str]:
     """The locations of the employees, trimmed, blanks left out, sorted."""
     loc = func.trim(LmsUser.location)
-    return [r[0] for r in db.execute(select(loc).where(loc != "").distinct().order_by(loc))]
+    return [r[0] for r in db.execute(select(loc).where(loc != "", *in_team(LmsUser.id, team)).distinct().order_by(loc))]
 
 
 # ------------------------------------------------------------------------------------------- one employee

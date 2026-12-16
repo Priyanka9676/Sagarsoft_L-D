@@ -4,7 +4,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, field_validator, model_validator
 
-from ..core.enums import BatchStatus, EnrollmentStatus, LessonStatus, OverallRating
+from ..core.enums import BatchStatus, CourseApprovalStatus, EnrollmentStatus, LessonStatus, OverallRating, RequestStatus
 from .common import CamelModel, UtcDateTime
 
 
@@ -65,6 +65,15 @@ class CourseSearchItemOut(CamelModel):
     learner_count: int = 0  # popularity: how many of the organisation's learners are or were enrolled
     # the caller's own latest active enrolment in the course (opens it in My Learning); None: not enrolled
     my_enrollment_id: int | None = None
+    my_enrollment_status: EnrollmentStatus | None = None
+    # the caller's latest request for the course (not the cancelled ones); None: never asked
+    my_request_id: int | None = None
+    my_request_status: RequestStatus | None = None
+    my_request_reason: str | None = None  # why it was rejected
+    # only for someone who schedules batches (batch.manage): None for everyone else
+    batch_count: int | None = None
+    completed_count: int | None = None
+    waiting_request_count: int | None = None
     is_tenant_creation: bool = False
 
 
@@ -114,6 +123,8 @@ class ContentCourseOut(CourseOut):
     learning_outcomes: list[str] = []
     quiz_question_count: int = 0  # 0 when the course has no quiz questions
     status: str = "Active"  # "Inactive" appears unless the list was asked for ?status=Active
+    approval_status: str = "approved"  # draft | pending | approved | rejected; only an approved course can be Active
+    rejection_reason: str | None = None
     # Course settings, so an edit form can be prefilled (read-only everywhere else)
     quiz_questions_per_attempt: str | None = None  # the course setting: "all" / a number / blank (how many a learner draws)
     cert_valid_months: int | None = None
@@ -134,24 +145,48 @@ class ContentQuizQuestionOut(CamelModel):
     module_id: int | None = None  # null = final assessment
 
 
-class BatchCreateIn(CamelModel):
-    course_id: int
+class BatchFieldsIn(CamelModel):
     name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
     start_date: date
     end_date: date
     due_date: date | None = None
     # Either explicit learners (max 5000), or - when empty/omitted - every active user matching location/department
-    # ("ALL" or missing = no filter) minus `exclude_user_ids` minus users already assigned to the course.
+    # / org / band / grade ("ALL" or missing = no filter) minus `exclude_user_ids` minus users already assigned to the course.
     user_ids: list[int] = Field(default_factory=list, max_length=5000)
     location: str | None = Field(None, max_length=120)
-    department: str | None = Field(None, max_length=120)
+    department: str | None = Field(None, max_length=1000)  # one or several, comma-separated
+    org: str | None = Field(None, max_length=10)  # Tech or Support
+    band: str | None = Field(None, max_length=300)  # names from the bands and grades chart, comma-separated
+    grade: str | None = Field(None, max_length=300)
     exclude_user_ids: list[int] = Field(default_factory=list, max_length=50000)
+
+
+class BatchCreateIn(BatchFieldsIn):
+    course_id: int
+
+
+class BatchesCreateIn(BatchFieldsIn):
+    """Several courses at once: one batch for each, all with the same name, dates and learners."""
+
+    course_ids: list[int] = Field(min_length=1, max_length=20)
 
 
 class BatchCreatedOut(CamelModel):
     batch_id: uuid.UUID
     added_count: int
     skipped_count: int = 0
+
+
+class CourseBatchOut(BatchCreatedOut):
+    course_id: int
+    course_name: str
+
+
+class BatchesCreatedOut(CamelModel):
+    batches: list[CourseBatchOut]
+    added_count: int
+    skipped_count: int
+    skipped_courses: list[str]  # nobody left to add: everyone was already assigned, or none of them is eligible
 
 
 class BatchOut(CamelModel):
@@ -202,8 +237,59 @@ class BatchApprovalOut(BatchOut):
     approved_by: str | None = None
 
 
+class CourseApprovalOut(CamelModel):
+    """A course on the Approvals page: who asked for it and who decided it. `decided_*` and `rejection_reason` are
+    empty while it is pending."""
+    course_id: int
+    code: str
+    name: str
+    category: str
+    status: CourseApprovalStatus
+    rejection_reason: str | None = None
+    module_count: int = 0
+    question_count: int = 0
+    requested_at: UtcDateTime
+    requested_by: str | None = None
+    decided_at: UtcDateTime | None = None
+    decided_by: str | None = None
+
+
 class RejectIn(CamelModel):
     reason: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+
+
+class EnrollmentRequestIn(CamelModel):
+    course_id: int
+    note: str | None = Field(default=None, max_length=500)  # why they want the course; the manager reads it
+
+
+class EnrollmentRequestCreatedOut(CamelModel):
+    id: int
+    status: RequestStatus
+
+
+class EnrollmentRequestOut(CamelModel):
+    """A request on the Course Requests page."""
+    id: int
+    user_id: int
+    employee_name: str
+    employee_code: str | None = None
+    department: str | None = None
+    designation: str | None = None
+    band: str | None = None  # from the designation; None when it is not on the bands and grades chart
+    grade: str | None = None
+    matches_course: bool | None = None  # None: the course is not aimed at any band or grade
+    course_id: int
+    course_code: str
+    course_name: str
+    status: RequestStatus
+    note: str | None = None
+    rejection_reason: str | None = None
+    manager_name: str | None = None
+    requested_at: UtcDateTime
+    decided_at: UtcDateTime | None = None
+    can_approve: bool = False
+    can_reject: bool = False
 
 
 class EnrollmentOut(CamelModel):

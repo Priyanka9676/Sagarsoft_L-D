@@ -77,8 +77,8 @@ class NotificationTypeOut(CamelModel):
 class NotificationConfigOut(CamelModel):
     types: list[NotificationTypeOut]
     recipient_groups: list[RecipientGroupOut]
-    email_notifications: bool  # KANVAS_LMS_EMAIL_NOTIFICATIONS: False = in-app only (no e-mail channel at all)
-    email_configured: bool  # False: e-mails are recorded as skipped until KANVAS_LMS_SMTP_HOST is set
+    email_notifications: bool  # False = in-app only (no e-mail channel at all)
+    email_configured: bool  # False: e-mails are recorded as skipped until Email Settings are complete
     max_reminders: int
     max_reminder_days: int
 
@@ -127,6 +127,50 @@ class TestSendOut(CamelModel):
     email_status: str  # sent / failed / skipped_no_recipient / skipped_not_configured
     email_error: str | None = None
     to_addr: str | None = None
+
+
+# ------------------------------------------------------------------------------------------ e-mail settings
+_ADDRESS = r"^$|^[^@\s<>,;\"]+@[^@\s<>,;\"]+\.[^@\s<>,;\"]+$"
+
+
+class EmailSettingsOut(CamelModel):
+    """The saved settings (before the first save: the server's). The key and password are never sent back."""
+    saved: bool
+    provider: Literal["brevo", "smtp"]
+    has_brevo_api_key: bool
+    sender_email: str
+    sender_name: str
+    smtp_host: str
+    smtp_port: int
+    smtp_username: str
+    has_smtp_password: bool
+    smtp_from: str
+    smtp_starttls: bool
+    email_on: bool  # False: notifications are in-app only
+    configured: bool  # the settings in effect are complete enough to send
+
+
+class EmailSettingsIn(CamelModel):
+    """Saves the chosen provider's fields. An empty key or password keeps the stored one."""
+    provider: Literal["brevo", "smtp"]
+    brevo_api_key: str = Field("", max_length=300)
+    sender_email: str = Field("", max_length=254, pattern=_ADDRESS)
+    sender_name: str = Field("", max_length=120, pattern=r"^[^\r\n]*$")
+    smtp_host: str = Field("", max_length=253, pattern=r"^[A-Za-z0-9._\-]*$")
+    smtp_port: int = Field(587, ge=1, le=65535)
+    smtp_username: str = Field("", max_length=254, pattern=r"^\S*$")
+    smtp_password: str = Field("", max_length=300)
+    smtp_from: str = Field("", max_length=254, pattern=_ADDRESS)
+    smtp_starttls: bool = True
+
+
+class EmailTestIn(CamelModel):
+    to: str = Field(min_length=3, max_length=254, pattern=_ADDRESS)
+
+
+class EmailTestOut(CamelModel):
+    status: str  # sent / failed / skipped_not_configured
+    error: str | None = None
 
 
 # ----------------------------------------------------------------------------------------------- history

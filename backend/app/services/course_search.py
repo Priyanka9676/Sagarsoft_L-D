@@ -8,7 +8,6 @@ from fastapi import HTTPException
 from ..core.constants import COURSE_LEVELS, DELIVERY_MODES
 from ..repositories import course_search as repo
 from ..repositories import categories as category_repo
-from . import audience
 from ..schemas.common import PageParams, paged
 from ..core.security import AuthContext
 from .courses import catalog_fields, cover_url
@@ -58,9 +57,16 @@ def build_search(
     )
 
 
-def _hit_dict(hit: repo.CourseHit) -> dict:
+def _hit_dict(hit: repo.CourseHit, counts: tuple[dict, dict, dict] | None) -> dict:
     c = hit.course
+    request_id, request_status, reason = hit.my_request or (None, None, None)
+    admin = {} if counts is None else {
+        "batch_count": counts[0].get(c.id, 0), "completed_count": counts[1].get(c.id, 0),
+        "waiting_request_count": counts[2].get(c.id, 0),
+    }
     return {
+        "my_enrollment_status": hit.my_enrollment_status, "my_request_id": request_id,
+        "my_request_status": request_status, "my_request_reason": reason, **admin,
         "id": c.id, "code": c.code, "name": c.name, "category": c.category, "level": c.level,
         "description": c.description or "", "duration_hours": c.duration_hours, "cover_image_url": cover_url(c.cover_image),
         "module_count": hit.module_count, "is_tenant_creation": True, **catalog_fields(c),
@@ -70,8 +76,9 @@ def _hit_dict(hit: repo.CourseHit) -> dict:
 
 
 def search_courses(ctx: AuthContext, search: repo.CourseSearch, p: PageParams) -> dict:
-    hits, total = repo.search(ctx.db, ctx.user_id, search, limit=p.page_size, offset=p.offset, viewer=audience.viewer(ctx))
-    return paged([_hit_dict(h) for h in hits], total, p)
+    hits, total = repo.search(ctx.db, ctx.user_id, search, limit=p.page_size, offset=p.offset)
+    counts = repo.admin_counts(ctx.db, [h.course.id for h in hits]) if ctx.has("batch.manage") else None
+    return paged([_hit_dict(h, counts) for h in hits], total, p)
 
 
 def _natural_key(value: str):
@@ -94,7 +101,7 @@ def _fixed_then_others(fixed: list[str], present) -> list[str]:
 
 
 def search_options(ctx: AuthContext) -> dict:
-    rows = repo.facet_rows(ctx.db, audience.viewer(ctx))
+    rows = repo.facet_rows(ctx.db)
     durations = [float(r[7]) for r in rows if r[7] is not None]
     return {
         "categories": _fixed_then_others(category_repo.active_names(ctx.db), (r[0] for r in rows)),

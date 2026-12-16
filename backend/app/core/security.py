@@ -206,6 +206,11 @@ ROLE_NAMES = {
 }
 
 
+ORGANIZATION_REPORTS = "report.organization.view"  # without it every report shows only the caller's direct reports
+COURSE_APPROVE = "course.approve"  # approve or reject courses; a course made without it waits for approval
+REQUEST_CREATE = "enrollment.request"  # ask to be enrolled in a course
+REQUEST_APPROVE = "enrollment.request.approve"  # decide the requests of one's direct reports
+
 # Screens that got a privilege of their own, and the older ones that used to open each (the same pairs as
 # sql_change_scripts/10-12-2026/screen_privileges.sql). A database that has not had that script yet has no such
 # privilege, so whoever holds an older one keeps the screen. Once the privilege exists, only the database decides.
@@ -289,6 +294,11 @@ class AuthContext:
 
     def has(self, code: str) -> bool:
         return code in self.privileges
+
+    @property
+    def team_of(self) -> int | None:
+        """Whose direct reports the caller's reports are limited to; None: the whole organisation."""
+        return None if self.has(ORGANIZATION_REPORTS) else self.user_id
 
 
 def user_from_token(db: Session, token: str | None) -> tuple[dict, LmsUser, object] | None:

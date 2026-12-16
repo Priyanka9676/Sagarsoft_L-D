@@ -215,6 +215,25 @@ An older database gets the notification tables and columns from `sql_change_scri
 
 ---
 
+## Microsoft sign-in (SSO) and employee sync
+
+Email / employee ID login always works. Microsoft sign-in is added when `AZURE_TENANT_ID`, `AZURE_CLIENT_ID` and
+`AZURE_CLIENT_SECRET` are set in `.env` (restart the API after editing).
+
+**On the Azure app registration** (Entra ID > App registrations):
+
+1. Authentication > Add a platform > Web > redirect URI `http://localhost:8000/lms/auth/sso/callback`. In production add
+   the API's public address and set `AZURE_REDIRECT_URI` to the same value.
+2. For the employee sync: API permissions > Microsoft Graph > Application permissions > `User.Read.All` > Grant admin consent.
+
+**Who can sign in:** someone with an active user here whose email matches their Microsoft sign-in name or email. Signing
+in never creates a user.
+
+**Sync:** Admin Panel > Users > *Sync from Microsoft* (needs `user.manage`). It shows a preview first. The same in the API:
+`POST /lms/users/sync-azure?dryRun=true` (preview) and `?dryRun=false` (save). It creates new employees with the Employee
+role, fills only empty fields of existing users, and deactivates Employees whose Microsoft account is disabled. Synced users
+sign in with Microsoft; for password login an admin uses *Reset Password* on them.
+
 ## 8. Deploying to Railway
 
 The repo includes a `Dockerfile` and `railway.json`, so Railway builds and runs it with no extra setup.

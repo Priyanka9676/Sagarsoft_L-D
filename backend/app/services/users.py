@@ -20,20 +20,24 @@ from .emails import normalize_email
 from .auth import revoke_user_tokens
 
 
-def _out(u: LmsUser, role: Role, manager_name: str | None = None) -> dict:
+def _out(u: LmsUser, role: Role, names: dict[int, str] | None = None) -> dict:
+    """`names`: {user id: name} of the managers, from _manager_names."""
+    names = names or {}
     return {
         "id": u.id, "employee_code": u.employee_code, "name": u.name, "first_name": u.first_name,
         "middle_name": u.middle_name, "last_name": u.last_name,
         "email": u.email,
         "role_code": role.code, "role_id": role.id, "department": u.department, "location": u.location,
-        "designation": u.designation, "gender": u.gender, "manager_user_id": u.manager_user_id, "manager_name": manager_name,
+        "designation": u.designation, "gender": u.gender, "manager_user_id": u.manager_user_id, "manager_name": names.get(u.manager_user_id),
+        "l2_manager_user_id": u.l2_manager_user_id, "l2_manager_name": names.get(u.l2_manager_user_id),
+        "emp_type": u.emp_type, "date_of_joining": u.date_of_joining, "client": u.client, "total_experience": u.total_experience,
         "is_active": u.is_active, "last_login": u.last_login, "created_at": u.created_at,
     }
 
 
 def _manager_names(ctx: AuthContext, users) -> dict[int, str]:
-    """Name of whoever each of `users` reports to, in one query for all of them (none when nobody reports to anyone)."""
-    return repo.names_by_ids(ctx.db, {u.manager_user_id for u in users if u.manager_user_id})
+    """Names of the L1 and L2 managers of `users`, in one query for all of them (none when nobody has a manager)."""
+    return repo.names_by_ids(ctx.db, {i for u in users for i in (u.manager_user_id, u.l2_manager_user_id) if i})
 
 
 def _role_by_code(ctx: AuthContext, code: str) -> Role:
@@ -55,22 +59,28 @@ def _check_manager(ctx: AuthContext, manager_id: int | None, self_id: int | None
 
 
 def filter_options(ctx: AuthContext) -> UserFilterOptionsOut:
-    return UserFilterOptionsOut(locations=repo.distinct_locations(ctx.db), departments=departments.list_names(ctx))
+    bands, grades = audience.band_and_grade_names(ctx.db)
+    return UserFilterOptionsOut(
+        locations=repo.distinct_locations(ctx.db), departments=departments.list_names(ctx), bands=bands, grades=grades,
+    )
 
 
-def list_users(ctx: AuthContext, *, q, role_code, is_active, department, location, p: PageParams, course_id: int | None = None) -> dict:
+def list_users(
+    ctx: AuthContext, *, q, role_code, is_active, department, location, p: PageParams, course_id: int | None = None,
+    band: str | None = None, grade: str | None = None, org: str | None = None,
+) -> dict:
     department, location = filter_value(department), filter_value(location)
     if course_id is not None and find_course(ctx.db, course_id, active_only=False) is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
-    designations = None  # for a course: only the employees it is meant for
-    if course_id is not None:
-        designations = audience.allowed_designations(ctx.db, find_course(ctx.db, course_id, active_only=False))
+    # for a course: only the employees it is meant for; organisation / band / grade narrow by the job title's place on the chart
+    course = None if course_id is None else find_course(ctx.db, course_id, active_only=False)
+    designations = audience.designations_for(ctx.db, course, band, grade, filter_value(org))
     rows, total = repo.list_with_roles(
         ctx.db, q=q, role_code=role_code, is_active=is_active, department=department,
         location=location, limit=p.page_size, offset=p.offset, designations=designations,
     )
     managers = _manager_names(ctx, [u for u, _ in rows])
-    items = [UserOut(**_out(u, r, managers.get(u.manager_user_id))).model_dump(by_alias=True, mode="json") for u, r in rows]
+    items = [UserOut(**_out(u, r, managers)).model_dump(by_alias=True, mode="json") for u, r in rows]
     page = paged(items, total, p)
     if course_id is None:
         return page
@@ -97,6 +107,7 @@ def create_user(ctx: AuthContext, request: Request, body: UserCreateIn) -> Respo
     if employee_code and repo.employee_code_exists(db, employee_code):
         raise HTTPException(status.HTTP_409_CONFLICT, "Employee code already exists")
     _check_manager(ctx, body.manager_user_id)
+    _check_manager(ctx, body.l2_manager_user_id)
     department = departments.checked(db, body.department)
     designation = audience.checked_designation(db, body.designation)
 
@@ -114,6 +125,8 @@ def create_user(ctx: AuthContext, request: Request, body: UserCreateIn) -> Respo
         email=email,
         password_hash=hash_password(temp), role_id=role.id, department=department, location=body.location,
         designation=designation, gender=body.gender, manager_user_id=body.manager_user_id,
+        l2_manager_user_id=body.l2_manager_user_id, emp_type=body.emp_type, date_of_joining=body.date_of_joining,
+        client=body.client, total_experience=body.total_experience,
         created_by=ctx.user_id, modified_by=ctx.user_id,
     )
     try:
@@ -127,7 +140,7 @@ def create_user(ctx: AuthContext, request: Request, body: UserCreateIn) -> Respo
         entity_type="user", entity_id=user.id, details={"role": role.code},
     )
     db.commit()
-    out = UserCreatedOut(**_out(user, role, _manager_names(ctx, [user]).get(user.manager_user_id)), temporary_password=temp)
+    out = UserCreatedOut(**_out(user, role, _manager_names(ctx, [user])), temporary_password=temp)
     return Response(
         content=out.model_dump_json(by_alias=True), media_type="application/json", status_code=201, headers=NO_STORE
     )
@@ -180,12 +193,16 @@ def patch_user(ctx: AuthContext, request: Request, user_id: int, body: UserPatch
         u.department = departments.checked(db, body.department, u.department)
     if "designation" in sent:
         u.designation = audience.checked_designation(db, body.designation, u.designation)
-    for field in ("location", "gender"):
+    for field in ("location", "gender", "emp_type", "date_of_joining", "client", "total_experience"):
         if field in sent:
             setattr(u, field, getattr(body, field))
     if "manager_user_id" in sent:
         _check_manager(ctx, body.manager_user_id, u.id)
         u.manager_user_id = body.manager_user_id
+    # checked only when it changes: the form sends it on every save, and an L2 manager who has since left must not block one
+    if "l2_manager_user_id" in sent and body.l2_manager_user_id != u.l2_manager_user_id:
+        _check_manager(ctx, body.l2_manager_user_id, u.id)
+        u.l2_manager_user_id = body.l2_manager_user_id
     u.role_id = new_role.id
     deactivated = u.is_active and not new_active
     u.is_active = new_active
@@ -203,7 +220,7 @@ def patch_user(ctx: AuthContext, request: Request, user_id: int, body: UserPatch
         entity_type="user", entity_id=u.id, details={"fields": sorted(sent), "role": new_role.code, "isActive": new_active},
     )
     db.commit()
-    return _out(u, new_role, _manager_names(ctx, [u]).get(u.manager_user_id))
+    return _out(u, new_role, _manager_names(ctx, [u]))
 
 
 def reporting_to_options(ctx: AuthContext) -> list[ReportingToOut]:

@@ -1,12 +1,12 @@
-"""POST /lms/auth/login | refresh | logout, GET /lms/auth/me, PUT /lms/auth/me/time-zone, POST /lms/auth/change-password."""
-from fastapi import APIRouter, Depends, Header, Request, Response, status
+"""GET /lms/auth/sso/config | login | callback (Microsoft sign-in), POST /lms/auth/login | refresh | logout, GET /lms/auth/me, PUT /lms/auth/me/time-zone, POST /lms/auth/change-password."""
+from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlalchemy.orm import Session
 
 from ..core.database import get_db
 from ..schemas.auth import ChangePasswordIn, LoginIn, LoginOut, MeOut, TokenOut
 from ..schemas.calendar import TimeZoneIn
 from ..core.security import AuthContext, current_user
-from ..services import auth as service
+from ..services import auth as service, azure, sso
 
 router = APIRouter(prefix="/auth", tags=["LMS Auth"])
 
@@ -14,6 +14,25 @@ router = APIRouter(prefix="/auth", tags=["LMS Auth"])
 @router.post("/login", response_model=LoginOut, response_model_by_alias=True)
 def login(body: LoginIn, request: Request, response: Response, db: Session = Depends(get_db)):
     return service.login(db, request, response, body)
+
+
+@router.get("/sso/config")
+def sso_config():
+    """Whether the sign-in page offers "Sign in with Microsoft"."""
+    return {"enabled": azure.is_configured()}
+
+
+@router.get("/sso/login")
+def sso_login(return_to: str | None = Query(None, alias="returnTo", max_length=300)):
+    return sso.start(return_to)
+
+
+@router.get("/sso/callback")
+def sso_callback(
+    request: Request, code: str | None = None, state: str | None = None, error: str | None = None,
+    db: Session = Depends(get_db),
+):
+    return sso.callback(db, request, code, state, error)
 
 
 @router.post("/refresh", response_model=TokenOut)

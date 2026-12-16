@@ -21,7 +21,7 @@ VIEW = "report.employee_history.view"
 @pytest.fixture()
 def history(admin_client):
     """A client holding the history privilege (and any others given)."""
-    return lambda *extra: admin_client(VIEW, *extra)
+    return lambda *extra: admin_client(VIEW, "report.organization.view", *extra)
 
 
 @pytest.fixture()
@@ -140,7 +140,7 @@ def test_the_history_privilege_opens_the_score_report_and_the_certificate(histor
     # Ann may open her colleague Bob's certificate with the history privilege alone (the drawing itself needs a template
     # this test does not seed, so the access rule is checked directly)
     ctx = learner(world.learner_a)
-    ctx._privileges = {VIEW}
+    ctx._privileges = {VIEW, "report.organization.view"}
     assert _readable_certificate(ctx, 700).number == "KAN-ACME-1-202611-700"
 
 

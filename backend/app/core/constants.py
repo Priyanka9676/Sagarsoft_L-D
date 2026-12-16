@@ -46,6 +46,10 @@ DEFAULT_JOB_TITLES = (
     ("Trainee", "Support", "Trainee", "G1"),
 )
 
+# Choices of the bulk upload's "Emp Type" and "Group" columns (Group: the two organisations of the bands and grades chart)
+EMP_TYPES = ("Permanent", "Contract", "Intern")
+GROUPS = ("Tech", "Support")
+
 # The time zone dates are shown in (exports, reports, notifications); set once at startup in main.py.
 DISPLAY_TIMEZONE = "Asia/Kolkata"
 

@@ -1,33 +1,10 @@
-"""job_titles queries, and the SQL condition for the courses one employee may see."""
+"""job_titles queries."""
 from __future__ import annotations
 
-import json
-from dataclasses import dataclass
-
-from sqlalchemy import Text, and_, cast, func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import Band, Course, Enrollment, Grade, JobTitle
-
-
-@dataclass(frozen=True)
-class Viewer:
-    """An employee looking at courses: their organisation and chart box, both None without a listed job title."""
-    user_id: int
-    org: str | None = None
-    cell: str | None = None
-
-
-def visible_to(viewer: Viewer):
-    """The courses meant for the viewer, plus those they are already enrolled in."""
-    cells = cast(Course.audience_cells, Text)
-    org_ok = Course.audience_org.is_(None)
-    cell_ok = cells == "[]"
-    if viewer.org is not None:
-        org_ok = or_(org_ok, Course.audience_org == viewer.org)
-        cell_ok = or_(cell_ok, cells.contains(json.dumps(viewer.cell), autoescape=True))
-    enrolled = select(Enrollment.course_id).where(Enrollment.user_id == viewer.user_id, Enrollment.is_active.is_(True))
-    return or_(and_(org_ok, cell_ok), Course.id.in_(enrolled))
+from ..models import Band, Grade, JobTitle
 
 
 def titles(db: Session) -> list[JobTitle]:

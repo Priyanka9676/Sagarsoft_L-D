@@ -15,7 +15,7 @@ from .hr_policy import _paged
 
 
 def dashboard(ctx: AuthContext) -> DashboardOut:
-    return DashboardOut.model_validate(repo.dashboard_counts(ctx.db))
+    return DashboardOut.model_validate(repo.dashboard_counts(ctx.db, ctx.team_of))
 
 
 def policy_options(ctx: AuthContext, *, include_unpublished: bool) -> list[PolicyOptionOut]:
@@ -33,7 +33,7 @@ def employee_status(ctx: AuthContext, p: PageParams) -> dict:
             pct_completed=round(done / total * 100, 1) if total else 0,
         )
 
-    return _paged(ctx.db, repo.employee_status_select(), p, build)
+    return _paged(ctx.db, repo.employee_status_select(ctx.team_of), p, build)
 
 
 def _version_report(ctx: AuthContext, version_id: int, stmt, p: PageParams, build) -> dict:
@@ -47,7 +47,7 @@ def _version_report(ctx: AuthContext, version_id: int, stmt, p: PageParams, buil
 
 def viewed(ctx: AuthContext, version_id: int, p: PageParams) -> dict:
     return _version_report(
-        ctx, version_id, repo.viewed_select(version_id), p, ViewedEmployeeRow.model_validate
+        ctx, version_id, repo.viewed_select(version_id, ctx.team_of), p, ViewedEmployeeRow.model_validate
     )
 
 
@@ -61,7 +61,7 @@ def pending(ctx: AuthContext, version_id: int, p: PageParams) -> dict:
             days_pending=(today - r.publish_date.date()).days if r.publish_date else None,
         )
 
-    return _version_report(ctx, version_id, repo.pending_select(version_id), p, build)
+    return _version_report(ctx, version_id, repo.pending_select(version_id, ctx.team_of), p, build)
 
 
 def department_compliance(ctx: AuthContext, version_id: int, p: PageParams) -> dict:
@@ -72,7 +72,7 @@ def department_compliance(ctx: AuthContext, version_id: int, p: PageParams) -> d
         )
 
     return _version_report(
-        ctx, version_id, repo.department_compliance_select(version_id), p, build
+        ctx, version_id, repo.department_compliance_select(version_id, ctx.team_of), p, build
     )
 
 

@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     maintenance_interval_seconds: int = 300  # 0 disables the background loop
     bcrypt_rounds: int = 12
 
+    # ---- Microsoft sign-in (Entra ID / Azure AD) and employee sync -----------------------------------------
+    # Read under the names Azure shows (no KANVAS_ prefix). All three empty: the sign-in page has email login only.
+    azure_directory_id: str = Field("", validation_alias="AZURE_TENANT_ID")
+    azure_client_id: str = Field("", validation_alias="AZURE_CLIENT_ID")
+    azure_client_secret: str = Field("", validation_alias="AZURE_CLIENT_SECRET")
+    # this API's callback address; it must be registered, exactly, as a "Web" redirect URI on the Azure app
+    azure_redirect_uri: str = Field("http://localhost:8000/lms/auth/sso/callback", validation_alias="AZURE_REDIRECT_URI")
+
     # ---- LMS ----------------------------------------------------------------------------------------------
     # Every LMS field is read from `KANVAS_LMS_<NAME>`.
     # Secrets are only enforced by validate_lms(), which the LMS router calls at import so the app refuses to

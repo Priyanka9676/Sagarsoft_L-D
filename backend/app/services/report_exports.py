@@ -13,12 +13,12 @@ from ..repositories import reminders as reminder_repo, reports as report_repo
 from ..schemas.common import DateRange, PageParams, paged
 from ..schemas.reports import ReminderIn, ReminderOut
 from ..core.security import AuthContext
-from . import audit, reports as rs
+from . import audience, audit, reports as rs
 from .batch_filter import batch_filter_id
 from ..notifications.services import events as notification_events
 
 COMPLETION_COLUMNS = [
-    ("Employee", "employeeName"), ("Email", "email"), ("Location", "location"), ("Department", "department"),
+    ("Employee", "employeeName"), ("Email", "email"), ("Org", "org"), ("Band", "band"), ("Grade", "grade"), ("Department", "department"),
     ("Course", "courseName"), ("Category", "category"), ("Status", "statusLabel"), ("Progress %", "progressPct"),
     ("Quiz Score %", "score"), ("Enrolled At", "enrolledAt"), ("Completed At", "completedAt"),
     ("Certificate Number", "certificateNumber"),
@@ -179,38 +179,60 @@ def _safe_name(text: str) -> str:
 
 
 # ------------------------------------------------------------------------------------------- completion
-def _completion_filters(filters: dict) -> dict:
-    """The router passes `batch_id` as typed; it is validated here, in the service layer."""
-    return {**filters, "batch_id": batch_filter_id(filters.get("batch_id"))}
+def _values(raw: str | None) -> list[str]:
+    """A comma-separated filter as a list; blank parts and repeats dropped."""
+    return list(dict.fromkeys(v.strip() for v in (raw or "").split(",") if v.strip()))
+
+
+def _course_ids(raw: str | None) -> list[int]:
+    values = _values(raw)
+    if not all(v.isascii() and v.isdigit() and len(v) <= 9 for v in values):
+        raise HTTPException(422, "courseId must be a number")
+    return [int(v) for v in values]
+
+
+def _completion_filters(ctx: AuthContext, filters: dict) -> dict:
+    """The router passes the lists as typed; they are split and validated here, in the service layer. Org, band and
+    grade become the job titles that sit there."""
+    return {
+        "q": filters.get("q"), "status": filters.get("status"),
+        "course_ids": _course_ids(filters.get("course_id")),
+        "batch_ids": [batch_filter_id(v) for v in _values(filters.get("batch_id"))],
+        "departments": _values(filters.get("department")),
+        "designations": audience.designations_for(
+            ctx.db, None, filters.get("band"), filters.get("grade"), filters.get("org"),
+        ),
+        "team": ctx.team_of,
+    }
 
 
 def completion(ctx: AuthContext, rng: DateRange, filters: dict, p: PageParams) -> dict:
     items, total, summary = rs.completion_report(
         ctx.db, rng, offset=p.offset, limit=p.page_size,
-        **_completion_filters(filters),
+        **_completion_filters(ctx, filters),
     )
     return {**paged(items, total, p), "summary": summary}
 
 
 def completion_filters(ctx: AuthContext) -> dict:
-    return rs.completion_filter_options(ctx.db)
+    return rs.completion_filter_options(ctx.db, ctx.team_of)
 
 
 def completion_export(ctx: AuthContext, request: Request, fmt: str, rng: DateRange, filters: dict) -> Response:
     items, _, _ = rs.completion_report(
         ctx.db, rng, offset=None, limit=rs.EXPORT_ROW_CAP,
-        **_completion_filters(filters),
+        **_completion_filters(ctx, filters),
     )
     audit_export(ctx, request, "completion", len(items))
     report = "Learning Progress Report"
     titles = export_titles(ctx, report, period_line(rng))
     return report_table(
-        fmt, export_filename(report, rng), COMPLETION_COLUMNS, items, titles=titles, widths=[26, 30, 18, 18, 30, 16, 18, 12, 14, 22, 22, 24],
+        fmt, export_filename(report, rng), COMPLETION_COLUMNS, items, titles=titles, widths=[26, 30, 10, 10, 10, 18, 30, 16, 18, 12, 14, 22, 22, 24],
     )
 
 
 def score_report(ctx: AuthContext, enrollment_id: int) -> dict:
-    out = rs.score_report(ctx.db, enrollment_id)
+    out = rs.score_report(ctx.db, enrollment_id, ctx.team_of)
     if out is None:
         raise HTTPException(404, "Enrollment not found")
     return out
@@ -223,11 +245,11 @@ def _unpaged(rows: list[dict], totals: dict) -> dict:
 
 
 def group_training(ctx: AuthContext, rng: DateRange) -> dict:
-    return _unpaged(*rs.group_training_report(ctx.db, rng))
+    return _unpaged(*rs.group_training_report(ctx.db, rng, ctx.team_of))
 
 
 def group_training_export(ctx: AuthContext, request: Request, fmt: str, rng: DateRange) -> Response:
-    rows, totals = rs.group_training_report(ctx.db, rng)
+    rows, totals = rs.group_training_report(ctx.db, rng, ctx.team_of)
     audit_export(ctx, request, "group-training", len(rows))
     report = "Location-Wise Training"
     titles = export_titles(ctx, report, period_line(rng))
@@ -239,11 +261,11 @@ def group_training_export(ctx: AuthContext, request: Request, fmt: str, rng: Dat
 
 # ------------------------------------------------------------------------------------------- category
 def category_participation(ctx: AuthContext, rng: DateRange) -> dict:
-    return _unpaged(*rs.category_report(ctx.db, rng))
+    return _unpaged(*rs.category_report(ctx.db, rng, ctx.team_of))
 
 
 def category_export(ctx: AuthContext, request: Request, fmt: str, rng: DateRange) -> Response:
-    rows, totals = rs.category_report(ctx.db, rng)
+    rows, totals = rs.category_report(ctx.db, rng, ctx.team_of)
     audit_export(ctx, request, "category-participation", len(rows))
     report = "Category-Wise Participation"
     titles = export_titles(ctx, report, period_line(rng))
@@ -256,18 +278,18 @@ def category_export(ctx: AuthContext, request: Request, fmt: str, rng: DateRange
 # ------------------------------------------------------------------------------- participation drill-down
 def participation(ctx: AuthContext, dim: str, key: str | None, view: str, rng: DateRange, p: PageParams) -> dict:
     return {
-        **rs.participation_report(ctx.db, dim, key, view, rng, offset=p.offset, limit=p.page_size),
+        **rs.participation_report(ctx.db, dim, key, view, rng, offset=p.offset, limit=p.page_size, team=ctx.team_of),
         "page": p.page, "pageSize": p.page_size,
     }
 
 
 # -------------------------------------------------------------------------------------------- feedback
 def feedback(ctx: AuthContext, rng: DateRange, course_id: int | None) -> dict:
-    return rs.feedback_report(ctx.db, rng, course_id)
+    return rs.feedback_report(ctx.db, rng, course_id, ctx.team_of)
 
 
 def feedback_export(ctx: AuthContext, request: Request, fmt: str, rng: DateRange, course_id: int | None) -> Response:
-    rep = rs.feedback_report(ctx.db, rng, course_id)
+    rep = rs.feedback_report(ctx.db, rng, course_id, ctx.team_of)
     blank = lambda v: "" if v is None else v  # noqa: E731
     scale = [s["label"] for s in rep["scale"]]
     report = "Training Feedback"
@@ -309,10 +331,10 @@ def send_reminders(ctx: AuthContext, request: Request, background: BackgroundTas
     db = ctx.db
     today = utcnow().date()
     if body.dim is not None:
-        pending = report_repo.pending_in_scope(db, body.dim, body.key, DateRange(body.date_from, body.date_to))
+        pending = report_repo.pending_in_scope(db, body.dim, body.key, DateRange(body.date_from, body.date_to), ctx.team_of)
     else:
         pending = reminder_repo.pending_enrollments(
-            db, course_id=body.course_id, batch_id=batch_filter_id(body.batch_id)
+            db, course_id=body.course_id, batch_id=batch_filter_id(body.batch_id), team=ctx.team_of
         )
     # expired enrolments are not reminded
     due_now = [(eid, uid, cname, due, end) for eid, uid, _uname, cname, due, end in pending if end is None or end >= today]

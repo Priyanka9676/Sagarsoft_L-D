@@ -30,3 +30,5 @@ def is_person_name(value: str) -> bool:
     """True for a name that follows NAME_RULE (already trimmed, not empty)."""
     return len(value) <= NAME_MAX and _NAME.fullmatch(value) is not None
 
+DOJ_MIN_YEAR = 1950  # date of joining: from here up to next year
+EXPERIENCE_MAX = 60  # total experience, in years

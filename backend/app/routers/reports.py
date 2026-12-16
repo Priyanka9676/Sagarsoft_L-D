@@ -14,18 +14,25 @@ from ..services import report_exports as service
 router = APIRouter(prefix="/reports", tags=["LMS Reports"])
 
 
+_SEVERAL = "Comma-separated; any of them matches"
+
+
 class CompletionFilters:
     def __init__(
         self,
         q: str | None = Query(None, max_length=100),
-        course_id: int | None = Query(None, alias="courseId"),
-        batch_id: str | None = Query(None, alias="batchId"),
-        department: str | None = Query(None, max_length=120),
-        location: str | None = Query(None, max_length=120),
+        course_id: str | None = Query(None, alias="courseId", max_length=2000, description=_SEVERAL),
+        batch_id: str | None = Query(None, alias="batchId", max_length=4000, description=_SEVERAL),
+        department: str | None = Query(None, max_length=2000, description=_SEVERAL),
+        org: str | None = Query(None, max_length=100, description=_SEVERAL),
+        band: str | None = Query(None, max_length=300, description=_SEVERAL),
+        grade: str | None = Query(None, max_length=300, description=_SEVERAL),
         status: EnrollmentStatus | None = None,
     ):
-        # batch_id is validated by the service (batch_filter.batch_filter_id), not parsed here
-        self.kwargs = dict(q=q, course_id=course_id, batch_id=batch_id, department=department, location=location, status=status)
+        # the comma-separated values are split and validated by the service
+        self.kwargs = dict(
+            q=q, course_id=course_id, batch_id=batch_id, department=department, org=org, band=band, grade=grade, status=status,
+        )
 
 
 @router.get("/completion")
@@ -47,7 +54,7 @@ def completion_export(
 
 @router.get("/completion/filters")
 def completion_filters(ctx: AuthContext = Depends(require_privilege("report.completion.view"))):
-    """The completion report's dropdown options (locations, departments, courses with their locations, batches)."""
+    """The completion report's dropdown options (org / band / grade chart, departments, courses, batches)."""
     return service.completion_filters(ctx)
 
 

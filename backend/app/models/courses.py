@@ -6,6 +6,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     DateTime,
     ForeignKey,
@@ -19,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..core.constants import DEFAULT_CERT_VALID_MONTHS, DEFAULT_COMPLETION_MESSAGE
 from ..core.database import ActiveLabel, AuditedBase
+from ..core.enums import CourseApprovalStatus, enum_column
 from .certificates import CertificateTemplate
 
 
@@ -132,6 +134,16 @@ class Course(ActiveLabel, AuditedBase):
     # When the course was first made Active (published). NULL for courses published before this column existed and
     # never approved through the old approval flow; the catalog lists those after the dated ones when sorting by date.
     published_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    # Approval (services/course_approvals.py). A course that is not approved is never Active, so learners never see it.
+    # `approval_requested_at` stays NULL for courses that needed no approval. The requester is `created_by`.
+    approval_status: Mapped[CourseApprovalStatus] = mapped_column(
+        enum_column(CourseApprovalStatus, 10), default=CourseApprovalStatus.APPROVED, server_default="approved"
+    )
+    approval_requested_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    approved_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # who decided: approved or rejected
+    approved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     scorm: Mapped[ScormPackage | None] = relationship(lazy="joined")
     # The CURRENT version of the course's certificate. Joined, like `scorm`: course lists show the template's name, and this

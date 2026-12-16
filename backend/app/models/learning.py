@@ -48,6 +48,31 @@ class Batch(AuditedBase):
     rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
+class EnrollmentRequest(AuditedBase):
+    """An employee asking to be enrolled in a course (services/enrollment_requests.py). `created_at` is when they asked."""
+    __tablename__ = "enrollment_requests"
+    __table_args__ = (
+        # one open request per employee and course
+        Index(
+            "uq_enrollment_requests_open", "user_id", "course_id", unique=True,
+            postgresql_where=text("status IN ('waiting_manager', 'waiting_batch')"),
+            sqlite_where=text("status IN ('waiting_manager', 'waiting_batch')"),
+        ),
+        Index("ix_enrollment_requests_course", "course_id"),
+        Index("ix_enrollment_requests_status", "status"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    course_id: Mapped[int] = mapped_column(ForeignKey("courses.id"))
+    status: Mapped[enums.RequestStatus] = mapped_column(enums.enum_column(enums.RequestStatus, 20))
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    decided_by: Mapped[int | None] = mapped_column(BigInteger, nullable=True)  # who approved or rejected it last
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    batch_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)  # set when scheduled
+
+
 class Enrollment(AuditedBase):
     __tablename__ = "enrollments"
     __table_args__ = (

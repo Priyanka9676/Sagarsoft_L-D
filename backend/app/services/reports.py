@@ -12,9 +12,9 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from ..core.utils import utcnow
-from ..repositories import reports as repo
+from ..repositories import audience as audience_repo, reports as repo
 from ..schemas.common import DateRange
-from . import departments
+from . import audience, departments
 from .quiz import DEFAULT_PASS_SCORE
 
 EXPORT_ROW_CAP = 50_000
@@ -66,15 +66,18 @@ def completion_report(
     db: Session, rng: DateRange, *, offset: int | None, limit: int | None, **filters
 ) -> tuple[list[dict], int, dict]:
     rows = repo.completion_rows(db, rng, offset=offset, limit=limit, **filters)
+    # org / band / grade come from the designation's place on the bands and grades chart
+    placed = {name.lower(): (org, band, grade) for name, org, band, grade in audience_repo.title_rows(db)}
     items = []
     for r in rows:
+        org, band, grade = placed.get((r.designation or "").strip().lower(), (None, None, None))
         status = r.status.value
         # Reports still show how many attempts the learner made (`attemptCount`, the status label and the score report).
         attempts = int(r.attempt_count or 0)
         items.append(
             {
                 "enrollmentId": r.enrollment_id, "employeeName": r.employee_name, "email": r.email,
-                "employeeCode": r.employee_code, "department": r.department, "location": r.location,
+                "employeeCode": r.employee_code, "department": r.department, "org": org, "band": band, "grade": grade,
                 "courseName": r.course_name, "category": r.category, "batchName": r.batch_name, "status": status,
                 "statusLabel": status_label(status, attempts),
                 "attemptCount": attempts,
@@ -95,25 +98,27 @@ def completion_report(
     return items, c["total"], summary
 
 
-def completion_filter_options(db: Session) -> dict:
-    o = repo.completion_filter_options(db)
-    course_locations: dict[int, set[str]] = {}
-    for course_id, location in o["enrolled"]:
-        course_locations.setdefault(course_id, set()).add(location)
+def completion_filter_options(db: Session, team: int | None = None) -> dict:
+    o = repo.completion_filter_options(db, team)
+    bands, grades = audience.band_and_grade_names(db)
     return {
-        "locations": o["locations"],
+        # the Org / Band / Grade drop-downs offer what has a job title on the chart (sent here: report viewers may
+        # not have the privilege of /job-titles)
+        "titles": [{"name": n, "org": org, "band": b, "grade": g} for n, org, b, g in audience_repo.title_rows(db)],
+        "bands": bands,
+        "grades": grades,
         "departments": list(departments.by_lower_name(db).values()),
-        "courses": [{"id": cid, "name": name, "locations": sorted(course_locations.get(cid, ()))} for cid, name in o["courses"]],
+        "courses": [{"id": cid, "name": name} for cid, name in o["courses"]],
         "batches": [{"batchId": str(bid), "name": name, "courseId": cid} for bid, name, cid in o["batches"]],
     }
 
 
 # ------------------------------------------------------------------------------------- group / category
-def group_training_report(db: Session, rng: DateRange) -> tuple[list[dict], dict]:
+def group_training_report(db: Session, rng: DateRange, team: int | None = None) -> tuple[list[dict], dict]:
     """One row per location (every location with active employees, plus any with enrolments) and a TOTAL row that is
     the column sums."""
-    employees = repo.employees_by_location(db)
-    agg = {r.grp: r for r in repo.participation_by_location(db, rng)}
+    employees = repo.employees_by_location(db, team)
+    agg = {r.grp: r for r in repo.participation_by_location(db, rng, team)}
     rows = []
     for name in sorted(set(employees) | set(agg)):
         a = agg.get(name)
@@ -134,9 +139,9 @@ def group_training_report(db: Session, rng: DateRange) -> tuple[list[dict], dict
     return rows, totals
 
 
-def category_report(db: Session, rng: DateRange) -> tuple[list[dict], dict]:
+def category_report(db: Session, rng: DateRange, team: int | None = None) -> tuple[list[dict], dict]:
     rows = []
-    for a in sorted(repo.participation_by_category(db, rng), key=lambda r: r.grp):
+    for a in sorted(repo.participation_by_category(db, rng, team), key=lambda r: r.grp):
         hours = round(float(a.hours), 1)
         rows.append(
             {
@@ -157,9 +162,9 @@ def category_report(db: Session, rng: DateRange) -> tuple[list[dict], dict]:
 
 # ------------------------------------------------------------------------------- participation drill-down
 def participation_report(
-    db: Session, dim: str, key: str | None, view: str, rng: DateRange, *, offset: int, limit: int
+    db: Session, dim: str, key: str | None, view: str, rng: DateRange, *, offset: int, limit: int, team: int | None = None
 ) -> dict:
-    rows, total = repo.participation_detail(db, dim, key, view, rng, offset=offset, limit=limit)
+    rows, total = repo.participation_detail(db, dim, key, view, rng, offset=offset, limit=limit, team=team)
     today = utcnow().date()
     items = [
         {
@@ -171,8 +176,8 @@ def participation_report(
         for r in rows
     ]
     return {
-        "items": items, "total": total, "keys": repo.participation_keys(db, dim),
-        "pendingEmployees": repo.participation_pending_employees(db, dim, key, rng),
+        "items": items, "total": total, "keys": repo.participation_keys(db, dim, team),
+        "pendingEmployees": repo.participation_pending_employees(db, dim, key, rng, team),
     }
 
 
@@ -187,17 +192,17 @@ def _empty_feedback(courses: list[dict]) -> dict:
     }
 
 
-def feedback_report(db: Session, rng: DateRange, course_id: int | None) -> dict:
+def feedback_report(db: Session, rng: DateRange, course_id: int | None, team: int | None = None) -> dict:
     """Ratings of ONE course (the first course with feedback when `course_id` is not given), as the source report."""
-    courses = [{"id": cid, "name": name, "responses": n} for cid, name, n in repo.feedback_courses(db, rng)]
+    courses = [{"id": cid, "name": name, "responses": n} for cid, name, n in repo.feedback_courses(db, rng, team)]
     if not courses:
         return _empty_feedback(courses)
     chosen = next((c for c in courses if c["id"] == course_id), None) if course_id is not None else None
     if chosen is None and course_id is not None:
         chosen = {"id": course_id, "name": "", "responses": 0}  # a course without feedback: an empty report for it
     chosen = chosen or courses[0]
-    rows = repo.feedback_rows(db, rng, chosen["id"])
-    completed = repo.completed_enrollment_count(db, chosen["id"])
+    rows = repo.feedback_rows(db, rng, chosen["id"], team)
+    completed = repo.completed_enrollment_count(db, chosen["id"], team)
 
     def rating(ratings: dict | None, key: str) -> int | None:
         v = (ratings or {}).get(key)
@@ -237,9 +242,9 @@ def feedback_report(db: Session, rng: DateRange, course_id: int | None) -> dict:
 
 
 # ------------------------------------------------------------------------------------------ score report
-def score_report(db: Session, enrollment_id: int) -> dict | None:
+def score_report(db: Session, enrollment_id: int, team: int | None = None) -> dict | None:
     """The final-assessment attempts of an enrolment with every question reviewed (None: no such enrolment)."""
-    head = repo.score_report_header(db, enrollment_id)
+    head = repo.score_report_header(db, enrollment_id, team)
     if head is None:
         return None
     attempts = repo.final_attempts(db, enrollment_id)

@@ -1,5 +1,6 @@
 """Who a course is for: the bands and grades chart. An employee's designation places them in one organisation, band and
-grade; a course lists the organisation and the chart boxes it is for (none = everyone)."""
+grade; a course lists the organisation and the chart boxes it is for (none = everyone). Everyone sees every published
+course; the chart only picks who a batch takes."""
 from __future__ import annotations
 
 from fastapi import HTTPException, status
@@ -75,16 +76,6 @@ def resolve(db: Session, org: str | None, cells: list[str], current: list[str] |
     }
 
 
-def viewer(ctx: AuthContext) -> repo.Viewer | None:
-    """None for whoever manages courses or batches: they see every course."""
-    if ctx.has("content.view") or ctx.has("batch.manage"):
-        return None
-    title = repo.title_named(ctx.db, ctx.user.designation) if ctx.user.designation else None
-    if title is None:
-        return repo.Viewer(ctx.user_id)
-    return repo.Viewer(ctx.user_id, title.org, _cell(title.band_id, title.grade_id))
-
-
 def allowed_designations(db: Session, course: Course) -> list[str] | None:
     """The designations (lower case) that may be assigned the course; None when it is open to everyone."""
     cells = set(course.audience_cells or [])
@@ -94,6 +85,36 @@ def allowed_designations(db: Session, course: Course) -> list[str] | None:
         t.name.lower() for t in repo.titles(db)
         if course.audience_org in (None, t.org) and (not cells or _cell(t.band_id, t.grade_id) in cells)
     ]
+
+
+def band_and_grade_names(db: Session) -> tuple[list[str], list[str]]:
+    """The active bands and grades, in chart order: the choices of the Band and Grade drop-downs."""
+    bands, grades = (
+        [row.name for row in repo.chart_rows(db, model) if row.is_active] for model in (Band, Grade)
+    )
+    return bands, grades
+
+
+def _several(value: str | None) -> list[str]:
+    """A comma-separated choice as a list; blank or "ALL" = no choice."""
+    return [v for v in (part.strip() for part in (value or "").split(",")) if v and v.upper() != "ALL"]
+
+
+def designations_for(
+    db: Session, course: Course | None, band: str | None, grade: str | None, org: str | None = None,
+) -> list[str] | None:
+    """The designations (lower case) of the employees to offer: those the course is open to, narrowed to
+    organisations, bands and grades (each comma-separated, any of them) when chosen. None: no narrowing at all; an
+    empty list: nobody."""
+    allowed = None if course is None else allowed_designations(db, course)
+    orgs, bands, grades = _several(org), _several(band), _several(grade)
+    if not orgs and not bands and not grades:
+        return allowed
+    placed = [
+        name.lower() for name, org_name, band_name, grade_name in repo.title_rows(db)
+        if (not orgs or org_name in orgs) and (not bands or band_name in bands) and (not grades or grade_name in grades)
+    ]
+    return placed if allowed is None else [name for name in placed if name in allowed]
 
 
 def require_in_audience(db: Session, course: Course, users: list[LmsUser]) -> None:

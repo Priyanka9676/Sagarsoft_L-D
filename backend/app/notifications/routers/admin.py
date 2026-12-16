@@ -13,14 +13,33 @@ from ...schemas.common import PageParams
 from ..schemas import (
     LogSummaryOut, NotificationConfigOut, NotificationLogOut, NotificationPreviewIn, NotificationPreviewOut,
     NotificationTypeIn, NotificationTypeOut, TestSendOut,
+    EmailSettingsIn, EmailSettingsOut, EmailTestIn, EmailTestOut,
 )
 from ...core.security import AuthContext, require_privilege
-from ..services import admin, history
+from ..services import admin, email_settings, history
 
 MANAGE = "notification_template.manage"
 VIEW_LOG = "notification_log.view"
+SETTINGS = "settings.manage"
 router = APIRouter(prefix="/notifications", tags=["LMS Notifications"])
 
+
+
+# ------------------------------------------------------------------------------------- e-mail settings
+@router.get("/email-settings", response_model=EmailSettingsOut)
+def get_email_settings(ctx: AuthContext = Depends(require_privilege(SETTINGS))):
+    return email_settings.get_out(ctx)
+
+
+@router.put("/email-settings", response_model=EmailSettingsOut)
+def put_email_settings(body: EmailSettingsIn, request: Request, ctx: AuthContext = Depends(require_privilege(SETTINGS))):
+    return email_settings.update(ctx, request, body)
+
+
+@router.post("/email-settings/test", response_model=EmailTestOut)
+def test_email_settings(body: EmailTestIn, request: Request, ctx: AuthContext = Depends(require_privilege(SETTINGS))):
+    """Sends a test e-mail to the address given, with the saved settings (waits for the mail server)."""
+    return email_settings.test_send(ctx, request, body)
 
 
 # ------------------------------------------------------------------------------------- configuration

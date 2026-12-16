@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from ...core.utils import escape_like
 from ...core.enums import NotificationChannel, NotificationStatus
-from ...models import LmsUser, NotificationLog, NotificationTemplate, UserNotification
+from ...models import EmailSettings, LmsUser, NotificationLog, NotificationTemplate, UserNotification
 from ..schemas import LogFilter
 
 
@@ -43,6 +43,15 @@ def add_template(db: Session, template: NotificationTemplate) -> None:
 
 def delete_template(db: Session, template: NotificationTemplate) -> None:
     db.delete(template)
+
+
+# ------------------------------------------------------------------------------------------------ e-mail settings
+def email_settings(db: Session, settings_id: int) -> EmailSettings | None:
+    return db.get(EmailSettings, settings_id)
+
+
+def add_email_settings(db: Session, row: EmailSettings) -> None:
+    db.add(row)
 
 
 # ------------------------------------------------------------------------------------------------ history

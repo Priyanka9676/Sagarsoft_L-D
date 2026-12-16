@@ -108,3 +108,21 @@ class UserNotification(AuditedBase):
     entity_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
     is_read: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     read_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class EmailSettings(AuditedBase):
+    """Admin Panel > Email Settings: how every notification e-mail is sent. One row (id 1); without it the
+    KANVAS_LMS_SMTP_* server settings apply. The API key and the password are stored encrypted (core/crypto.py)."""
+    __tablename__ = "email_settings"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    provider: Mapped[str] = mapped_column(String(10))  # "brevo" or "smtp"
+    brevo_api_key: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sender_email: Mapped[str | None] = mapped_column(String(254), nullable=True)  # Brevo
+    sender_name: Mapped[str | None] = mapped_column(String(120), nullable=True)  # Brevo
+    smtp_host: Mapped[str | None] = mapped_column(String(253), nullable=True)
+    smtp_port: Mapped[int] = mapped_column(Integer, default=587, server_default=text("587"))
+    smtp_username: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    smtp_password: Mapped[str | None] = mapped_column(Text, nullable=True)
+    smtp_from: Mapped[str | None] = mapped_column(String(254), nullable=True)
+    smtp_starttls: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"))

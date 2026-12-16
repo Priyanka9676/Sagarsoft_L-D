@@ -4,10 +4,19 @@ from __future__ import annotations
 from datetime import date
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
 from ..models import Course, Batch, Enrollment, LmsUser
 from ..core.enums import EnrollmentStatus
+
+
+def in_team(user_id_column, manager_id: int | None) -> list:
+    """WHERE conditions that keep only the direct reports of `manager_id`; none for None (the whole organisation).
+    Use as `.where(*in_team(Enrollment.user_id, team))`."""
+    if manager_id is None:
+        return []
+    member = aliased(LmsUser)  # aliased: the surrounding query usually selects from users too
+    return [user_id_column.in_(select(member.id).where(member.manager_user_id == manager_id))]
 
 
 def find_course(db: Session, course_id: int, *, active_only: bool = True) -> Course | None:

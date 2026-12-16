@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any
 
-from sqlalchemy import BigInteger, Boolean, CHAR, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import BigInteger, Boolean, CHAR, Date, DateTime, ForeignKey, Index, Integer, Numeric, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -75,7 +75,13 @@ class LmsUser(AuditedBase):
     location: Mapped[str | None] = mapped_column(String(120), nullable=True)
     designation: Mapped[str | None] = mapped_column(String(120), nullable=True)
     gender: Mapped[enums.Gender | None] = mapped_column(enums.enum_column(enums.Gender, 10), nullable=True)
-    manager_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    manager_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)  # the L1 manager
+    l2_manager_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    # filled by the bulk upload; Band, Grade and Group are not stored, they follow from the designation (job_titles)
+    emp_type: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    date_of_joining: Mapped[date | None] = mapped_column(Date, nullable=True)
+    client: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    total_experience: Mapped[float | None] = mapped_column(Numeric(4, 1, asdecimal=False), nullable=True)  # years
     # IANA name (e.g. "Asia/Kolkata") the user sees times in; NULL = the organisation's (constants.DISPLAY_TIMEZONE)
     time_zone: Mapped[str | None] = mapped_column(String(64), nullable=True)
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0, server_default=text("0"))

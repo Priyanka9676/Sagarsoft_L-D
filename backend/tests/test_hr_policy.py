@@ -20,6 +20,7 @@ DEFAULTS = {
     "policy.admin": {"admin", "hr"},
     "policy.approve": {"admin", "manager"},
     "report.export": {"admin", "hr"},  # held outside the policies module in the real seed; the policy reports' files need it
+    "report.organization.view": {"admin", "hr"},  # without it (a manager) the reports cover direct reports only
 }
 ADMIN, HR, MANAGER, EMPLOYEE, OTHER_PLACE, INACTIVE = 3001, 3002, 3003, 3004, 3005, 3006
 BASE = "/lms/hr-policies"
@@ -463,14 +464,23 @@ class TestReports:
         return vid
 
     def test_dashboard_and_status(self, call, sales):
-        assert call(MANAGER, "GET", "/dashboard").json() == {
+        assert call(HR, "GET", "/dashboard").json() == {
             "totalPublished": 1, "mandatoryPublished": 1, "pendingReview": 1, "totalAcknowledgements": 1,
         }
-        [row] = call(MANAGER, "GET", "/reports/employee-status").json()["items"]
+        [row] = call(HR, "GET", "/reports/employee-status").json()["items"]
         assert (row["totalEmployees"], row["viewedCount"], row["acknowledgedCount"], row["pendingCount"]) == (3, 2, 1, 2)
         assert row["pctCompleted"] == 33.3
         assert len(call(HR, "GET", "/dashboard/policies").json()) == 1
         assert len(call(HR, "GET", "/dashboard/policies?includeUnpublished=true").json()) == 2
+
+    def test_a_manager_sees_their_direct_reports_only(self, call, db, sales):
+        db.get(lm.LmsUser, EMPLOYEE).manager_user_id = MANAGER
+        db.commit()
+        assert [r["userId"] for r in call(MANAGER, "GET", f"/reports/viewed?versionId={sales}").json()["items"]] == [EMPLOYEE]
+        assert call(MANAGER, "GET", f"/reports/pending?versionId={sales}").json()["items"] == []  # OTHER_PLACE is not theirs
+        [row] = call(MANAGER, "GET", "/reports/employee-status").json()["items"]
+        assert (row["totalEmployees"], row["acknowledgedCount"]) == (1, 1)
+        assert call(MANAGER, "GET", "/dashboard").json()["totalAcknowledgements"] == 1
 
     def test_per_version_reports(self, call, sales):
         viewed = call(HR, "GET", f"/reports/viewed?versionId={sales}").json()["items"]

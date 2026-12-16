@@ -19,6 +19,17 @@ SEARCH = "/lms/courses/search"
 
 
 @pytest.fixture()
+def learner(learner):
+    """The courses here are made and edited by someone who may approve them, so they are published at once."""
+    def make(user_id: int):
+        ctx = learner(user_id)
+        ctx._privileges = {"course.approve"}
+        return ctx
+
+    return make
+
+
+@pytest.fixture()
 def catalog(db, world):
     w = world
     db.get(m.Course, w.spare).is_active = False  # the catalog tests list only the courses they add and the live ones
@@ -174,7 +185,7 @@ def test_a_new_course_is_saved_with_its_catalog_details_and_publication_date(lea
     ctx = learner(world.learner_a)
     course = authoring.create_course(ctx, None, CourseIn(
         name="Data Privacy", category="Technical", instructor_name="  Anu   Rao ", keywords=["GDPR", "gdpr", " "],
-        delivery_mode="Blended", language="English", enrollment_open=False,
+        level="Foundation", delivery_mode="Blended", language="English", enrollment_open=False,
     ))
     assert course.instructor_name == "Anu Rao"
     assert course.keywords == ["GDPR"]  # blanks and repeats (ignoring case) dropped
@@ -185,7 +196,7 @@ def test_a_new_course_is_saved_with_its_catalog_details_and_publication_date(lea
 def test_an_update_can_clear_the_details(learner, world):
     ctx = learner(world.learner_a)
     course = authoring.create_course(ctx, None, CourseIn(
-        name="Data Privacy", category="Technical", instructor_name="Anu", language="English",
+        name="Data Privacy", category="Technical", level="Foundation", delivery_mode="Self-paced", instructor_name="Anu", language="English",
     ))
     authoring.update_course(ctx, None, course.id, CourseUpdate(instructor_name=None, language="", enrollment_open=False))
     assert (course.instructor_name, course.language, course.enrollment_open) == (None, None, False)
@@ -194,14 +205,14 @@ def test_an_update_can_clear_the_details(learner, world):
 @pytest.mark.parametrize("field, value", [
     ("audience_org", "Sales"),
     ("audience_cells", ["1-1"]),
-    ("keywords", [f"k{i}" for i in range(21)]),
+    ("keywords", [f"k{i}" for i in range(6)]),
     ("instructor_name", "<script>"),
     ("language", "-"),
     ("delivery_mode", "Carrier pigeon"),
 ])
 def test_bad_details_are_refused(field, value):
     with pytest.raises(ValueError):
-        CourseIn(name="Data Privacy", category="Technical", **{field: value})
+        CourseIn(**{"name": "Data Privacy", "category": "Technical", "level": "Foundation", "delivery_mode": "Self-paced", field: value})
 
 
 def test_no_batch_can_be_scheduled_for_a_course_closed_for_enrollment(admin_client, catalog):

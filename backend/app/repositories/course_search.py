@@ -12,9 +12,8 @@ from dataclasses import dataclass, field
 from sqlalchemy import Text, case, cast, distinct, func, or_, select
 from sqlalchemy.orm import Session, lazyload
 
-from ..models import Course, CourseModule, CourseFeedback, Enrollment
-from ..core.enums import OverallRating
-from .audience import Viewer, visible_to
+from ..models import Batch, Course, CourseModule, CourseFeedback, Enrollment, EnrollmentRequest
+from ..core.enums import BatchStatus, EnrollmentStatus, OverallRating, RequestStatus
 
 # An overall rating as a number, for the average: excellent 5 ... very poor 1.
 RATING_SCORES = {
@@ -48,12 +47,45 @@ class CourseHit:
     rating_count: int
     learner_count: int
     my_enrollment_id: int | None
+    my_enrollment_status: EnrollmentStatus | None = None
+    my_request: tuple[int, RequestStatus, str | None] | None = None  # (id, status, rejection reason)
 
 
-def _published(viewer: Viewer | None = None):
-    """Every published course, or for an employee the ones meant for them."""
-    stmt = select(Course).where(Course.is_active.is_(True))
-    return stmt if viewer is None else stmt.where(visible_to(viewer))
+def _published():
+    """Every published course: everyone sees them all."""
+    return select(Course).where(Course.is_active.is_(True))
+
+
+def my_requests(db: Session, user_id: int, course_ids: list[int]) -> dict[int, tuple[int, RequestStatus, str | None]]:
+    """The caller's latest request per course, cancelled ones left out."""
+    stmt = (
+        select(EnrollmentRequest.course_id, EnrollmentRequest.id, EnrollmentRequest.status, EnrollmentRequest.rejection_reason)
+        .where(
+            EnrollmentRequest.user_id == user_id, EnrollmentRequest.course_id.in_(course_ids),
+            EnrollmentRequest.status != RequestStatus.CANCELLED,
+        )
+        .order_by(EnrollmentRequest.id)
+    )
+    return {course_id: (rid, st, reason) for course_id, rid, st, reason in db.execute(stmt).all()}
+
+
+def admin_counts(db: Session, course_ids: list[int]) -> tuple[dict[int, int], dict[int, int], dict[int, int]]:
+    """Per course: batches (rejected ones left out), learners who completed it, requests still open."""
+    def grouped(column, counted, *where) -> dict[int, int]:
+        stmt = select(column, counted).where(column.in_(course_ids), *where).group_by(column)
+        return {k: int(n) for k, n in db.execute(stmt).all()}
+
+    return (
+        grouped(Batch.course_id, func.count(distinct(Batch.batch_id)), Batch.is_active.is_(True), Batch.status != BatchStatus.REJECTED),
+        grouped(
+            Enrollment.course_id, func.count(distinct(Enrollment.user_id)), Enrollment.is_active.is_(True),
+            Enrollment.status == EnrollmentStatus.COMPLETED,
+        ),
+        grouped(
+            EnrollmentRequest.course_id, func.count(EnrollmentRequest.id),
+            EnrollmentRequest.status.in_((RequestStatus.WAITING_MANAGER, RequestStatus.WAITING_BATCH)),
+        ),
+    )
 
 
 def _json_text(column):
@@ -108,11 +140,9 @@ def _last_if_null(column):
     return case((column.is_(None), 1), else_=0)
 
 
-def search(
-    db: Session, user_id: int, s: CourseSearch, *, limit: int, offset: int, viewer: Viewer | None = None
-) -> tuple[list[CourseHit], int]:
+def search(db: Session, user_id: int, s: CourseSearch, *, limit: int, offset: int) -> tuple[list[CourseHit], int]:
     """One page of the matching courses, and how many match in all."""
-    base = _filtered(_published(viewer), s)
+    base = _filtered(_published(), s)
     total = db.scalar(select(func.count()).select_from(base.with_only_columns(Course.id).subquery())) or 0
 
     score = case(*((CourseFeedback.overall_rating == r, n) for r, n in RATING_SCORES.items()), else_=None)
@@ -164,20 +194,24 @@ def search(
     else:
         order = [direction(title), Course.id]
     rows = db.execute(stmt.order_by(*order, Course.id).limit(limit).offset(offset)).all()
+    mine_ids = [r[5] for r in rows if r[5] is not None]
+    statuses = dict(db.execute(select(Enrollment.id, Enrollment.status).where(Enrollment.id.in_(mine_ids))).all())
+    requests = my_requests(db, user_id, [r[0].id for r in rows])
     hits = [
         CourseHit(
             course=c, module_count=int(mc or 0), rating=float(avg) if avg is not None else None, rating_count=int(n or 0),
             learner_count=int(lc or 0), my_enrollment_id=int(eid) if eid is not None else None,
+            my_enrollment_status=statuses.get(eid), my_request=requests.get(c.id),
         )
         for c, mc, avg, n, lc, eid in rows
     ]
     return hits, int(total)
 
 
-def facet_rows(db: Session, viewer: Viewer | None = None) -> list[tuple]:
+def facet_rows(db: Session) -> list[tuple]:
     """(category, level, delivery mode, language, bands, grades, keywords, duration hours) of every published course:
     what the filter choices are built from."""
-    stmt = _published(viewer).with_only_columns(
+    stmt = _published().with_only_columns(
         Course.category, Course.level, Course.delivery_mode, Course.language, Course.bands, Course.grades,
         Course.keywords, Course.duration_hours,
     )

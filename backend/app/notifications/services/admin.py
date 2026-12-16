@@ -8,7 +8,6 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Request, status
 
-from ...core.config import get_settings
 from ...core.enums import NotificationChannel, NotificationEvent, NotificationStatus
 from ...models import NotificationLog, NotificationTemplate, UserNotification
 from ..repositories import store as repo
@@ -18,7 +17,7 @@ from ..schemas import (
 )
 from ...core.security import AuthContext
 from ...services import audit
-from . import catalog, config, layout, mailer, render
+from . import catalog, config, layout, mail_config, mailer, render
 from .config import TypeConfig
 from .delivery import branded_mail, email_body, type_name
 from .dispatcher import email_of
@@ -51,10 +50,11 @@ def type_out(cfg: TypeConfig) -> NotificationTypeOut:
 
 # --------------------------------------------------------------------------------------------- types
 def get_config(ctx: AuthContext) -> NotificationConfigOut:
+    mail_cfg = mail_config.current(ctx.db)
     return NotificationConfigOut(
         types=[type_out(c) for c in config.resolve_all(ctx.db).values()],
         recipient_groups=[RecipientGroupOut(code=g.group, name=g.name, description=g.description) for g in catalog.GROUPS.values()],
-        email_notifications=get_settings().lms_email_notifications, email_configured=mailer.configured(), max_reminders=catalog.MAX_REMINDERS, max_reminder_days=catalog.MAX_REMINDER_DAYS,
+        email_notifications=mail_cfg.enabled, email_configured=mail_cfg.configured, max_reminders=catalog.MAX_REMINDERS, max_reminder_days=catalog.MAX_REMINDER_DAYS,
     )
 
 
@@ -191,7 +191,8 @@ def test_send(ctx: AuthContext, request: Request, event: NotificationEvent) -> T
         actor_role=ctx.role_code, entity_type="notification_template", details={"type": event.value},
     )
     db.commit()  # before talking to the mail server, which can take a while
-    if not get_settings().lms_email_notifications:  # notifications are in-app only
+    mail_cfg = mail_config.current(db)
+    if not mail_cfg.enabled:  # notifications are in-app only
         return TestSendOut(in_app=True, email_status="disabled", email_error=None, to_addr=None)
 
     to_addr, subject = email_of(ctx.user), f"[Test] {out.subject}"[:300]
@@ -203,10 +204,10 @@ def test_send(ctx: AuthContext, request: Request, event: NotificationEvent) -> T
             0, to_addr, subject, out.html, layout.brand_for(db), title=out.subject,
             label=type_name(event.value),
         )
-        email_status, error = mailer.send_all([mail])[0]
+        email_status, error = mailer.send_all([mail], mail_cfg)[0]
     repo.add(db, NotificationLog(
         **base, channel=NotificationChannel.EMAIL, to_addrs=to_addr, subject=subject,
-        provider="smtp" if email_status in (NotificationStatus.SENT, NotificationStatus.FAILED) else None,
+        provider=mail_cfg.provider if email_status in (NotificationStatus.SENT, NotificationStatus.FAILED) else None,
         status=email_status, error_message=error, attempts=1 if to_addr else 0, context=values,
     ))
     db.commit()

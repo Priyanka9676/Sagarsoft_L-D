@@ -10,6 +10,24 @@ class BatchStatus(StrEnum):
     REJECTED = "rejected"
 
 
+class CourseApprovalStatus(StrEnum):
+    """Whether a course may be published. A course made by someone without `course.approve` starts as `draft` and is
+    `pending` once its author sends it for approval."""
+    DRAFT = "draft"
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class RequestStatus(StrEnum):
+    """An employee's request to be enrolled. The first two are open: the employee cannot ask for the course again."""
+    WAITING_MANAGER = "waiting_manager"
+    WAITING_BATCH = "waiting_batch"  # approved, waiting for an admin to put the employee in a batch
+    SCHEDULED = "scheduled"  # in a batch
+    REJECTED = "rejected"
+    CANCELLED = "cancelled"
+
+
 class EnrollmentStatus(StrEnum):
     ENROLLED = "enrolled"
     IN_PROGRESS = "in_progress"

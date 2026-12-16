@@ -80,7 +80,7 @@ def _clean_outcomes(items: list[str] | None) -> list[str] | None:
 # ---- course catalog fields (instructor, language, keywords, bands, grades); courseValidation.ts mirrors these
 INSTRUCTOR_MAX = 150
 LANGUAGE_MAX = 40
-KEYWORD_MAX, KEYWORDS_MAX = 40, 20
+KEYWORD_MAX, KEYWORDS_MAX = 40, 5
 TAG_MAX, TAGS_MAX = 30, 20  # one band / grade, and how many a course may list
 # Letters, numbers, spaces and a little punctuation. No comma: the catalog's filters send several values comma-separated.
 _TAG_RE = re.compile(r"^[\w .&'’()/+#-]+$", re.UNICODE)
@@ -195,7 +195,7 @@ class _CourseRules:
 class CourseIn(_CourseRules, CamelModel):
     name: str = Field(min_length=1, max_length=150)
     category: CategoryRef
-    level: CourseLevel | None = None
+    level: CourseLevel
     description: str = ""
     price: int = Field(default=0, ge=0)
     type: Literal["Free", "Paid"] = "Free"
@@ -217,7 +217,7 @@ class CourseIn(_CourseRules, CamelModel):
     keywords: list[str] = Field(default_factory=list, max_length=100)
     audience_org: Org | None = None  # None: both organisations
     audience_cells: list[ChartCell] = Field(default_factory=list, max_length=200)  # empty: every band and grade
-    delivery_mode: DeliveryMode | None = None
+    delivery_mode: DeliveryMode
     language: str | None = None
     enrollment_open: bool = True
 
@@ -243,7 +243,7 @@ class CourseUpdate(_CourseRules, CamelModel):
     certificate_id: UUID | None = None
     completion_message: str | None = None
     learning_outcomes: list[str] | None = Field(default=None, max_length=20)
-    # null (or a blank text) clears instructor, delivery mode and language; [] clears a list
+    # null (or a blank text) clears instructor and language; [] clears a list
     instructor_name: str | None = None
     keywords: list[str] | None = Field(default=None, max_length=100)
     audience_org: Org | None = None

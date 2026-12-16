@@ -7,7 +7,6 @@ from datetime import date
 
 from fastapi import BackgroundTasks, HTTPException, Request, Response, status
 
-from ...core.config import get_settings
 from ...core.utils import fmt_datetime, to_local, utcnow
 from ...core.enums import NotificationChannel, NotificationStatus
 from ...models import NotificationLog
@@ -19,7 +18,7 @@ from ..schemas import LogCountOut, LogSummaryOut, NotificationLogOut
 from ...core.security import AuthContext
 from ...services import audit
 from ...services.report_exports import render_grid
-from . import catalog, mailer
+from . import catalog, mail_config
 from .delivery import deliver_emails
 from .dispatcher import email_of
 
@@ -45,30 +44,33 @@ def make_filter(
 
 
 def _event_name(event_type: str | None) -> str | None:
+    if event_type == "email_test":
+        return "Test e-mail"
     spec = catalog.spec(event_type) if event_type else None
     return spec.name if spec else event_type
 
 
-def _can_resend(r: NotificationLog) -> bool:
+def _can_resend(r: NotificationLog, email_on: bool) -> bool:
     return (
-        get_settings().lms_email_notifications and r.channel == NotificationChannel.EMAIL and r.status in _RESENDABLE
+        email_on and r.channel == NotificationChannel.EMAIL and r.status in _RESENDABLE
         and r.context is not None
     )
 
 
-def log_out(r: NotificationLog, recipient_name: str | None, read_at) -> NotificationLogOut:
+def log_out(r: NotificationLog, recipient_name: str | None, read_at, email_on: bool) -> NotificationLogOut:
     return NotificationLogOut(
         id=r.id, event_type=r.event_type, event_name=_event_name(r.event_type), template_key=r.template_key,
         channel=r.channel, entity_type=r.entity_type, entity_id=r.entity_id, recipient_user_id=r.recipient_user_id,
         recipient_name=recipient_name, recipient=r.to_addrs or recipient_name, to_addrs=r.to_addrs, cc_addrs=r.cc_addrs,
         subject=r.subject, provider=r.provider, status=r.status.value, error_message=r.error_message, attempts=r.attempts or 0,
-        read_at=read_at, can_resend=_can_resend(r), sent_at=r.sent_at, created_at=r.sent_at,
+        read_at=read_at, can_resend=_can_resend(r, email_on), sent_at=r.sent_at, created_at=r.sent_at,
     )
 
 
 def list_logs(ctx: AuthContext, f: LogFilter, p: PageParams) -> dict:
     rows, total = repo.search_logs(ctx.db, f, limit=p.page_size, offset=p.offset)
-    return paged([log_out(*row).model_dump(by_alias=True, mode="json") for row in rows], total, p)
+    email_on = mail_config.current(ctx.db).enabled
+    return paged([log_out(*row, email_on).model_dump(by_alias=True, mode="json") for row in rows], total, p)
 
 
 def summary(ctx: AuthContext, f: LogFilter) -> LogSummaryOut:
@@ -118,10 +120,11 @@ def resend(ctx: AuthContext, request: Request, background: BackgroundTasks, log_
         raise HTTPException(status.HTTP_409_CONFLICT, "Only an e-mail that failed or was skipped can be resent")
     if row.context is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This e-mail was recorded before resending was possible")
-    if not get_settings().lms_email_notifications:
+    mail_cfg = mail_config.current(db)
+    if not mail_cfg.enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Notifications are in-app only: e-mails are switched off")
-    if not mailer.configured():
-        raise HTTPException(status.HTTP_409_CONFLICT, "E-mail is not set up on the server (KANVAS_LMS_SMTP_HOST)")
+    if not mail_cfg.configured:
+        raise HTTPException(status.HTTP_409_CONFLICT, "E-mail is not set up (Admin Panel > Email Settings)")
     user = find_user(db, row.recipient_user_id) if row.recipient_user_id else None
     to_addr = (email_of(user) if user is not None else None) or row.to_addrs
     if not to_addr:
@@ -133,4 +136,4 @@ def resend(ctx: AuthContext, request: Request, background: BackgroundTasks, log_
     )
     db.commit()
     background.add_task(deliver_emails, [row.id])
-    return log_out(row, user.name if user is not None else None, None)
+    return log_out(row, user.name if user is not None else None, None, True)

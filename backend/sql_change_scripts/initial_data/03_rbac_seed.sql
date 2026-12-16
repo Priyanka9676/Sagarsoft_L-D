@@ -31,10 +31,14 @@ INSERT INTO kan.privileges (code, name, module, description, created_at, modifie
   ('report.category.view',         'View Category-wise Participation', 'reports',        'Category-wise participation report',                                  now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('report.feedback.view',         'View Training Feedback Report',    'reports',        'Training feedback report',                                            now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('report.employee_history.view', 'View Employee Training History',   'reports',        'Every employee''s training record over their tenure: view, track and export it', now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('report.organization.view',     'Organisation-wide Reports',        'reports',        'Reports cover every employee, not only direct reports',               now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('report.export',                'Export Reports',                   'reports',        'Export reports as CSV or XLSX',                                       now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('report.reminder.send',         'Send Training Reminders',          'reports',        'Send reminders for pending trainings',                                now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('batch.manage',                 'Manage Batches',                   'learning_mgmt',  'Create and view batches',                                             now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('batch.approve',                'Approve or Reject Batches',        'learning_mgmt',  'Approve or reject pending batches',                                   now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('course.approve',               'Approve or Reject Courses',        'learning_mgmt',  'Approve or reject courses before they are published',                 now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('enrollment.request',           'Request to Enroll',                'self_service',   'Ask to be enrolled in a course',                                       now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
+  ('enrollment.request.approve',   'Approve Team Requests',            'learning_mgmt',  'Approve or reject the course requests of direct reports',              now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('enrollment.manage',            'Manage Enrollments',               'learning_mgmt',  'View and manage enrolments',                                          now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('content.view',                 'View LMS Content',                 'learning_mgmt',  'Browse courses and modules',                                          now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
   ('announcement.manage',          'Post Course Announcements',        'learning_mgmt',  'Post announcements to the learners of a course',                      now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'),
@@ -57,14 +61,16 @@ ON CONFLICT (code) DO NOTHING;
 
 -- 3) default privileges of each role (is_default = true) -------------------------------------------------------------------------------
 -- Super Admin: everything in the catalog.
--- Admin and HR: everything except the policy module, which has its own mapping below (HR must not approve policies).
--- L&D: runs the training (courses, batches and their approval, enrolments, announcements, calendar, every report) but not users, roles or settings.
--- Manager and Employee: Dashboard and the Self-Service screens.
+-- Admin and HR: everything except the policy module, which has its own mapping below (HR must not approve policies),
+-- and HR does not approve courses.
+-- L&D: creates courses (published only after approval) and has the Self-Service screens, nothing else.
+-- Manager: Self-Service, plus the training records and progress of their direct reports (no report.organization.view).
+-- Employee: Dashboard and the Self-Service screens.
 INSERT INTO kan.role_privileges (role_id, privilege_id, is_default, is_active, created_at, modified_at)
 SELECT r.id, p.id, true, true, now() AT TIME ZONE 'utc', now() AT TIME ZONE 'utc'
 FROM kan.roles r CROSS JOIN kan.privileges p
 WHERE r.code = 'super_admin'
-   OR (r.code IN ('admin', 'hr') AND p.module <> 'policies')
+   OR (r.code IN ('admin', 'hr') AND p.module <> 'policies' AND NOT (r.code = 'hr' AND p.code = 'course.approve'))
 ON CONFLICT (role_id, privilege_id, is_default) DO NOTHING;
 
 INSERT INTO kan.role_privileges (role_id, privilege_id, is_default, is_active, created_at, modified_at)
@@ -74,18 +80,17 @@ FROM (VALUES
   ('l_and_d', 'learning.view'), ('l_and_d', 'learning.launch'), ('l_and_d', 'progress.write_own'),
   ('l_and_d', 'certificate.view_own'), ('l_and_d', 'feedback.submit'),
   ('l_and_d', 'training_history.view'), ('l_and_d', 'calendar.view'), ('l_and_d', 'course_catalog.view'),
-  ('l_and_d', 'content.view'),
-  ('l_and_d', 'batch.manage'), ('l_and_d', 'batch.approve'), ('l_and_d', 'enrollment.manage'), ('l_and_d', 'announcement.manage'), ('l_and_d', 'calendar.manage'),
-  ('l_and_d', 'report.completion.view'), ('l_and_d', 'report.group_training.view'), ('l_and_d', 'report.category.view'),
-  ('l_and_d', 'report.feedback.view'), ('l_and_d', 'report.export'), ('l_and_d', 'report.reminder.send'),
-  ('l_and_d', 'report.employee_history.view'),
+  ('l_and_d', 'content.view'), ('l_and_d', 'enrollment.request'),
   ('l_and_d', 'policy.acknowledge'),
   ('manager',  'dashboard.view'), ('manager',  'learning.view'), ('manager',  'learning.launch'), ('manager',  'progress.write_own'),
   ('manager',  'certificate.view_own'), ('manager',  'feedback.submit'),
   ('manager',  'training_history.view'), ('manager',  'calendar.view'), ('manager',  'course_catalog.view'),
+  ('manager',  'report.employee_history.view'), ('manager',  'report.completion.view'), ('manager',  'report.export'),
+  ('manager',  'enrollment.request'), ('manager',  'enrollment.request.approve'),
   ('employee', 'dashboard.view'), ('employee', 'learning.view'), ('employee', 'learning.launch'), ('employee', 'progress.write_own'),
   ('employee', 'certificate.view_own'), ('employee', 'feedback.submit'),
   ('employee', 'training_history.view'), ('employee', 'calendar.view'), ('employee', 'course_catalog.view'),
+  ('employee', 'enrollment.request'),
   -- the policy module
   ('super_admin', 'policy.acknowledge'),
   ('admin',    'policy.acknowledge'), ('admin',   'policy.dashboard.view'), ('admin', 'policy.admin'), ('admin', 'policy.approve'),

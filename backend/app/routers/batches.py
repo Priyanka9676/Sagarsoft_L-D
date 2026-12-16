@@ -3,7 +3,9 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, status
 
 from ..core.enums import BatchStatus
 from ..schemas.common import PageParams
-from ..schemas.learning import BatchCreatedOut, BatchCreateIn, BatchDetailOut, BatchSummaryOut, RejectIn
+from ..schemas.learning import (
+    BatchCreatedOut, BatchCreateIn, BatchDetailOut, BatchesCreatedOut, BatchesCreateIn, BatchSummaryOut, RejectIn,
+)
 from ..core.security import AuthContext, require_privilege
 from ..services import batches as service
 
@@ -15,6 +17,14 @@ def create_batch(
     body: BatchCreateIn, request: Request, background: BackgroundTasks, ctx: AuthContext = Depends(require_privilege("batch.manage"))
 ):
     return service.create_batch(ctx, request, background, body)
+
+
+@router.post("/multiple", status_code=status.HTTP_201_CREATED, response_model=BatchesCreatedOut)
+def create_batches(
+    body: BatchesCreateIn, request: Request, background: BackgroundTasks,
+    ctx: AuthContext = Depends(require_privilege("batch.manage")),
+):
+    return service.create_batches(ctx, request, background, body)
 
 
 @router.get("")

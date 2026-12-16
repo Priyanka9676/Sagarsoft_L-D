@@ -5,6 +5,7 @@ from sqlalchemy import exists, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.orm import Session
 
+from ..core.enums import CourseApprovalStatus
 from ..models import Course, CourseModule, ScormPackage, Enrollment, LmsScormProgress, LmsUser
 
 
@@ -41,7 +42,7 @@ def grant_row(db: Session, *, course_id: int, user_id: int, epoch: int, enrollme
 
 def preview_grant_row(db: Session, *, course_id: int, user_id: int, epoch: int, package_id: str):
     """(LmsUser, Course, ScormPackage) when a preview grant still holds: user active with the same token epoch, course
-    Active, package belongs to the course. No enrolment is involved."""
+    Active (or not yet approved), package belongs to the course. No enrolment is involved."""
     module_of_package = exists().where(
         CourseModule.course_id == Course.id, CourseModule.is_active.is_(True), CourseModule.scorm_package_id == ScormPackage.id
     )
@@ -53,7 +54,8 @@ def preview_grant_row(db: Session, *, course_id: int, user_id: int, epoch: int, 
         .where(
             LmsUser.id == user_id, LmsUser.is_active.is_(True),
             LmsUser.token_epoch == epoch,
-            Course.is_active.is_(True), or_(Course.scorm_package_id == ScormPackage.id, module_of_package),
+            or_(Course.is_active.is_(True), Course.approval_status != CourseApprovalStatus.APPROVED),
+            or_(Course.scorm_package_id == ScormPackage.id, module_of_package),
         )
     ).first()
 

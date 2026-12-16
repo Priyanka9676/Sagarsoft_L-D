@@ -19,6 +19,17 @@ CID = {i: uuid.UUID(int=i) for i in range(1, 5)}  # each template's certificate_
 
 
 @pytest.fixture()
+def learner(learner):
+    """The courses here are made and edited by someone who may approve them, so they are published at once."""
+    def make(user_id: int):
+        ctx = learner(user_id)
+        ctx._privileges = {"course.approve"}
+        return ctx
+
+    return make
+
+
+@pytest.fixture()
 def templates(db, world):
     """Four templates, all active."""
     db.add_all([

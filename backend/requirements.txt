@@ -6,6 +6,7 @@ pydantic-settings>=2.5
 pyjwt>=2.9
 bcrypt>=4.2
 python-multipart>=0.0.9
+cryptography>=42  # encrypts the mail password / API key saved in Admin Panel > Email Settings
 tzdata>=2024.1
 defusedxml>=0.7
 psycopg2-binary>=2.9  # PostgreSQL driver (KANVAS_DATABASE_URL)

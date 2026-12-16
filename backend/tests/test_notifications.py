@@ -29,7 +29,7 @@ ROLE_ADMIN, ROLE_HR = 21, 22
 ADMIN, HR, MANAGER, LINA, LIAM = 4001, 4002, 4003, 4011, 4012
 ADMIN_PRIVILEGES = (
     "batch.manage", "notification_template.manage", "notification_log.view", "announcement.manage", "content.view",
-    "report.reminder.send", "dashboard.view",
+    "report.reminder.send", "dashboard.view", "report.organization.view",
 )
 TODAY = date.today()
 Q1, Q2 = 960, 961
@@ -360,6 +360,7 @@ def test_completing_a_course_announces_the_certificate(db, learner, quiz, people
 def test_a_course_update_reaches_its_learners_at_most_once_a_day(db, client, learner):
     create_batch(client, [LINA, LIAM], course=W.tenant_made)
     ctx = learner(ADMIN)
+    ctx._privileges = {"course.approve"}
     authoring.create_module(ctx, None, W.tenant_made, TenantModuleIn(title="Fire Safety"))
     authoring.create_module(ctx, None, W.tenant_made, TenantModuleIn(title="First Aid"))
     for uid in (LINA, LIAM):
@@ -371,6 +372,7 @@ def test_a_course_update_reaches_its_learners_at_most_once_a_day(db, client, lea
 def test_only_changes_learners_see_count_as_a_course_update(db, client, learner):
     create_batch(client, [LINA], course=W.tenant_made)
     ctx = learner(ADMIN)
+    ctx._privileges = {"course.approve"}
     authoring.update_course(ctx, None, W.tenant_made, CourseUpdate(cert_valid_months=12))
     assert inbox(db, LINA, "course_updated") == []
     authoring.update_course(ctx, None, W.tenant_made, CourseUpdate(description="Now with a practical exam"))

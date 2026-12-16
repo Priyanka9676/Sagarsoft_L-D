@@ -1,11 +1,15 @@
+from datetime import date
 from typing import Literal
 
 from pydantic import EmailStr, Field, field_validator, model_validator
 
 from ..core.enums import Gender, RoleCode
-from ..services.names import CODE_MAX, NAME_MAX, PLACE_MAX
-from .validators import ListedText, CodeText, FullName, PlaceText
+from ..services.names import CODE_MAX, EXPERIENCE_MAX, NAME_MAX, PLACE_MAX
+from .validators import CodeText, FullName, JoiningDate, ListedText, PlaceText, TrimmedText
 from .common import CamelModel, UtcDateTime
+
+
+EmpType = Literal["Permanent", "Contract", "Intern"]  # core.constants.EMP_TYPES
 
 
 class UserOut(CamelModel):
@@ -24,6 +28,12 @@ class UserOut(CamelModel):
     gender: Gender | None = None
     manager_user_id: int | None = None
     manager_name: str | None = None  # name of the person in manager_user_id ("Reporting to"), for display
+    l2_manager_user_id: int | None = None
+    l2_manager_name: str | None = None
+    emp_type: str | None = None
+    date_of_joining: date | None = None
+    client: str | None = None
+    total_experience: float | None = None  # years
     is_active: bool
     last_login: UtcDateTime | None = None
     created_at: UtcDateTime | None = None
@@ -40,6 +50,8 @@ class ReportingToOut(CamelModel):
 class UserFilterOptionsOut(CamelModel):
     locations: list[str]
     departments: list[str]
+    bands: list[str] = []  # the bands and grades chart, in chart order
+    grades: list[str] = []
 
 
 class UserCreatedOut(UserOut):
@@ -54,6 +66,26 @@ class UserImportOut(CamelModel):
     created: int
     updated: int
     skipped: int  # matched an existing user and nothing differed, so the row was left as it is
+    corrections: list[str] = []  # "Row 4: ..." for every value that was changed or ignored to match the lists
+
+
+class AzureSyncUserOut(CamelModel):
+    name: str
+    email: str
+
+
+class AzureSyncOut(CamelModel):
+    """What an employee sync from the Azure directory did, or would do when `dry_run`."""
+    dry_run: bool
+    accounts: int  # read from Microsoft
+    created: int
+    updated: int
+    deactivated: int
+    unchanged: int
+    ignored: int  # guests, accounts without an email, and disabled accounts that have no user here
+    skipped: list[str] = []  # "Name (email): why" for every account that needs a person to look at it
+    new_users: list[AzureSyncUserOut] = []
+    deactivated_users: list[AzureSyncUserOut] = []
 
 
 class UserCreateIn(CamelModel):
@@ -69,6 +101,11 @@ class UserCreateIn(CamelModel):
     designation: ListedText = Field(None, max_length=PLACE_MAX)
     gender: Gender | None = None
     manager_user_id: int | None = None
+    l2_manager_user_id: int | None = None
+    emp_type: EmpType | None = None
+    date_of_joining: JoiningDate = None
+    client: TrimmedText = Field(None, max_length=PLACE_MAX)
+    total_experience: float | None = Field(None, ge=0, le=EXPERIENCE_MAX)
 
     @field_validator("first_name", "last_name", "middle_name")
     @classmethod
@@ -104,6 +141,11 @@ class UserPatchIn(CamelModel):
     designation: ListedText = Field(None, max_length=PLACE_MAX)
     gender: Gender | None = None
     manager_user_id: int | None = None
+    l2_manager_user_id: int | None = None
+    emp_type: EmpType | None = None
+    date_of_joining: JoiningDate = None
+    client: TrimmedText = Field(None, max_length=PLACE_MAX)
+    total_experience: float | None = Field(None, ge=0, le=EXPERIENCE_MAX)
     is_active: bool | None = None
 
     @field_validator("email", mode="before")

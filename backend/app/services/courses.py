@@ -42,11 +42,11 @@ def catalog_fields(c: Course) -> dict:
 
 
 def list_courses(ctx: AuthContext) -> list[dict]:
-    return [_course_dict(c, mc, hs) for c, mc, hs in repo.list_courses(ctx.db, viewer=audience.viewer(ctx))]
+    return [_course_dict(c, mc, hs) for c, mc, hs in repo.list_courses(ctx.db)]
 
 
 def get_course(ctx: AuthContext, course_id: int) -> dict:
-    row = repo.get_course(ctx.db, course_id, viewer=audience.viewer(ctx))
+    row = repo.get_course(ctx.db, course_id)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     c, mc, hs = row
@@ -98,6 +98,8 @@ def content_courses(ctx: AuthContext, created_only: bool = False, status_filter:
                 ) if pkg else None,
                 "learning_outcomes": list(c.learning_outcomes or []),
                 "status": c.status,
+                "approval_status": c.approval_status.value,
+                "rejection_reason": c.rejection_reason,
                 "quiz_questions_per_attempt": c.quiz_question_count,
                 "cert_valid_months": c.cert_valid_months,
                 "completion_message": c.completion_message,
@@ -126,7 +128,7 @@ def content_quiz(ctx: AuthContext, course_id: int) -> list[ContentQuizQuestionOu
 
 def _sample_certificate(ctx: AuthContext, course_id: int) -> LmsCertificate:
     """A certificate of the course for a sample learner, as it would be issued today. Nothing is issued or stored."""
-    row = repo.get_course(ctx.db, course_id)
+    row = repo.get_course(ctx.db, course_id, include_inactive=True)  # also reviewed before the course is approved
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     course = row[0]

@@ -1,4 +1,8 @@
-"""Course authoring: create and edit (and deactivate) a course, its modules and quiz questions. No approval flow."""
+"""Course authoring: create and edit (and deactivate) a course, its modules and quiz questions.
+
+A course made by someone without `course.approve` is a draft (services/course_approvals.py): it stays Inactive until
+approved. Its author adds modules and questions, then sends it for approval. While it waits, and once it is approved,
+only an approver may change it."""
 from __future__ import annotations
 
 import uuid
@@ -11,9 +15,10 @@ from ..models import Course, CourseModule, QuizQuestion
 from ..schemas.courses import CourseIn, CourseModuleUpdate, CourseUpdate, QuizQuestionUpdate
 from . import audience, certificate_template_ref, course_covers, module_media, scorm as scorm_service, audit, course_search
 from ..core.utils import utcnow
+from ..core.enums import CourseApprovalStatus
 from ..repositories import authoring as repo, categories as category_repo, certificate_templates as template_repo
 from ..schemas.authoring import TenantCourseOut, TenantModuleIn, TenantQuizQuestionIn
-from ..core.security import AuthContext
+from ..core.security import COURSE_APPROVE, AuthContext
 from ..notifications.services import events as notification_events
 
 DEFAULT_CERTIFICATE_TEMPLATE = "Default (no template)"  # a course without a template of its own
@@ -114,8 +119,9 @@ def _require_free_name(ctx: AuthContext, name: str, exclude_course_id: int | Non
 
 
 def create_course(ctx: AuthContext, request: Request, body: CourseIn) -> Course:
-    """Creates the course. No approval flow: it is Active at once. The fields in _SERVER_OWNED_COURSE_FIELDS are ignored and
-    set here instead (`code` is the exception: the body's code is used, and a blank one is generated)."""
+    """Creates the course: Active at once for an approver, else an Inactive draft. The fields in
+    _SERVER_OWNED_COURSE_FIELDS are ignored and set here instead (`code` is the exception: the body's code is used, and a
+    blank one is generated)."""
     if body.cover_image and course_covers.cover_path(body.cover_image) is None:
         raise HTTPException(422, "Unknown cover image - upload it first")
     db = ctx.db
@@ -126,17 +132,20 @@ def create_course(ctx: AuthContext, request: Request, body: CourseIn) -> Course:
         raise HTTPException(409, f"Course code '{manual_code}' is already in use")
     category = _category(ctx, body.category)
     chosen = audience.resolve(db, body.audience_org, body.audience_cells)
+    needs_approval = not ctx.has(COURSE_APPROVE)
     course = Course(
         **body.model_dump(exclude=_SERVER_OWNED_COURSE_FIELDS | {"category", "audience_org", "audience_cells"}),
         category=category, **chosen,
         # the code (when not given) is unique: a placeholder first, the real value once the id is known.
         code=manual_code or f"pending-{uuid.uuid4().hex[:8]}",
-        is_active=True,
+        is_active=not needs_approval,
+        created_by=ctx.user_id, modified_by=ctx.user_id,  # created_by is who asks for the approval
+        approval_status=CourseApprovalStatus.DRAFT if needs_approval else CourseApprovalStatus.APPROVED,
         certificate_id=(
             _certificate_template(ctx, body.certificate_id)
             or certificate_template_ref.default_certificate_id(db)
         ),
-        published_at=utcnow(),  # Active at once, so published now
+        published_at=None if needs_approval else utcnow(),  # published when it first becomes Active
     )
     try:
         repo.add_course(db, course)
@@ -161,6 +170,18 @@ def _owned_course(ctx: AuthContext, course_id: int) -> Course:
     course = repo.get_owned_course(ctx.db, course_id)
     if course is None:
         raise HTTPException(404, "Course not found")
+    return course
+
+
+def _editable_course(ctx: AuthContext, course_id: int) -> Course:
+    """The course, when the caller may change it: a pending or approved one only with `course.approve`, so what an
+    approver is reviewing, or has published, cannot change without one."""
+    course = _owned_course(ctx, course_id)
+    if not ctx.has(COURSE_APPROVE):
+        if course.approval_status == CourseApprovalStatus.APPROVED:
+            raise HTTPException(403, "This course is approved. Only an approver can change it.")
+        if course.approval_status == CourseApprovalStatus.PENDING:
+            raise HTTPException(403, "This course is waiting for approval. Withdraw it to change it.")
     return course
 
 
@@ -212,7 +233,7 @@ def create_module(
 ) -> dict:
     """Same as Kanvas' module create: media / SCORM are referenced by the name or id the upload calls returned."""
     db = ctx.db
-    course = _owned_course(ctx, course_id)
+    course = _editable_course(ctx, course_id)
     if body.media and module_media.media_path(body.media) is None:
         raise HTTPException(422, "Unknown media file - upload it first")
     module = CourseModule(course_id=course.id, is_active=True, **body.model_dump(exclude={"scorm_package"}))
@@ -234,7 +255,7 @@ def create_module(
 def create_quiz_question(ctx: AuthContext, request: Request, course_id: int, body: TenantQuizQuestionIn) -> dict:
     """Same rules as Kanvas: the course needs a module first; a module-scoped question must belong to this course."""
     db = ctx.db
-    course = _owned_course(ctx, course_id)
+    course = _editable_course(ctx, course_id)
     module = None
     if body.module_id is not None:
         module = repo.get_module(db, body.module_id)
@@ -257,8 +278,8 @@ def create_quiz_question(ctx: AuthContext, request: Request, course_id: int, bod
 # Edits are partial: only the fields present in the body change (a field sent as null is left as it is, except where
 # noted).
 _COURSE_UPDATE_IGNORED = {"price", "type", "lms_course_id", "scorm_package", "remove_scorm", "reason"}
-# null clears these (no duration / never expires / no level, instructor, delivery mode or language)
-_COURSE_CLEARABLE = {"duration_hours", "cert_valid_months", "level", "instructor_name", "delivery_mode", "language", "audience_org"}
+# null clears these (no duration / never expires / no instructor or language)
+_COURSE_CLEARABLE = {"duration_hours", "cert_valid_months", "instructor_name", "language", "audience_org"}
 _MODULE_NOT_NULL = {"order", "title", "type", "content", "status"}  # null cannot clear these
 _QUESTION_NOT_NULL = {"type", "category", "text", "options", "correct_index", "marks", "explanation"}
 # what learners see of a course: changing one of these sends them a Course Update notification
@@ -273,7 +294,9 @@ def update_course(
     """Edit a course. `status` ("Active"/"Inactive") is the deactivate / reactivate switch: like
     before, deactivating needs a reason (3+ characters, kept in the audit log). The code cannot be changed."""
     db = ctx.db
-    course = _owned_course(ctx, course_id)
+    course = _editable_course(ctx, course_id)
+    if course.approval_status != CourseApprovalStatus.APPROVED and body.status == "Active":
+        raise HTTPException(409, "This course is not approved yet. It is published from the Approvals page.")
     deactivating = body.status == "Inactive" and course.status == "Active"
     reactivating = body.status == "Active" and course.status == "Inactive"
     reason = (body.reason or "").strip()
@@ -331,7 +354,7 @@ def update_module(
     """Edit a module. It cannot be moved to another course. `status` ("Active"/"Inactive") hides or
     shows the module for learners; a changed media file / SCORM package removes the replaced one after the commit."""
     db = ctx.db
-    course = _owned_course(ctx, course_id)
+    course = _editable_course(ctx, course_id)
     module = _module_of(ctx, course, module_id)
     data = body.model_dump(exclude_unset=True, exclude={"scorm_package", "remove_scorm", "course_id"})
     data = {k: v for k, v in data.items() if v is not None or k not in _MODULE_NOT_NULL}
@@ -375,7 +398,7 @@ def update_quiz_question(ctx: AuthContext, request: Request, course_id: int, que
     """Edit a question. It stays in its course; `moduleId` may move it to
     another module of the course, or to the final assessment with null."""
     db = ctx.db
-    course = _owned_course(ctx, course_id)
+    course = _editable_course(ctx, course_id)
     question = repo.get_question(db, question_id)
     if question is None or question.course_id != course.id:
         raise HTTPException(404, "Question not found")
@@ -418,7 +441,7 @@ def delete_quiz_question(ctx: AuthContext, request: Request, course_id: int, que
     """Delete a question. Attempts keep the question ids they were
     given as plain JSON, so nothing else in the database points at it."""
     db = ctx.db
-    course = _owned_course(ctx, course_id)
+    course = _editable_course(ctx, course_id)
     question = repo.get_question(db, question_id)
     if question is None or question.course_id != course.id:
         raise HTTPException(404, "Question not found")

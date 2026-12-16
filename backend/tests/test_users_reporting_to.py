@@ -3,9 +3,11 @@ when given, is an active admin, HR or manager."""
 from __future__ import annotations
 
 import json
+from datetime import date
 
 import pytest
 from fastapi import HTTPException
+from pydantic import ValidationError
 from starlette.requests import Request
 
 from app.core.config import get_settings
@@ -151,3 +153,37 @@ class TestManagerNameInTheList:
         ctx = learner(W.learner_a)
         assert service.patch_user(ctx, _request(), EVE, UserPatchIn(manager_user_id=HAL))["manager_name"] == "hal hr"
         assert _create(learner, manager_user_id=AL)["managerName"] == "Al Admin"
+
+
+class TestEmployeeDetails:
+    DETAILS = {"empType": "Contract", "dateOfJoining": "2024-03-05", "l2ManagerUserId": MIA, "client": " Acme Corp ",
+               "totalExperience": 4.5}
+
+    def test_they_are_saved_on_create_and_returned(self, people, learner, db):
+        out = _create(learner, **self.DETAILS)
+        assert (out["empType"], out["dateOfJoining"], out["l2ManagerUserId"], out["l2ManagerName"], out["client"],
+                out["totalExperience"]) == ("Contract", "2024-03-05", MIA, "Mia Manager", "Acme Corp", 4.5)
+        assert db.get(lm.LmsUser, out["id"]).date_of_joining == date(2024, 3, 5)
+
+    def test_they_can_be_changed_and_cleared(self, people, learner):
+        ctx = learner(W.learner_a)
+        out = service.patch_user(ctx, _request(), EVE, UserPatchIn(**self.DETAILS))
+        assert (out["client"], out["l2_manager_name"]) == ("Acme Corp", "Mia Manager")
+        out = service.patch_user(ctx, _request(), EVE, UserPatchIn(**{name: None for name in self.DETAILS}))
+        assert [out[k] for k in ("emp_type", "date_of_joining", "l2_manager_user_id", "client", "total_experience")] == [None] * 5
+
+    def test_an_l2_manager_who_has_since_left_does_not_block_a_save(self, people, learner, db):
+        db.get(lm.LmsUser, EVE).l2_manager_user_id = INA
+        db.commit()
+        out = service.patch_user(learner(W.learner_a), _request(), EVE, UserPatchIn(l2_manager_user_id=INA, client="Acme"))
+        assert (out["client"], out["l2_manager_user_id"]) == ("Acme", INA)
+
+    def test_an_employee_cannot_be_the_l2_manager(self, people, learner):
+        assert _status(lambda: _create(learner, l2_manager_user_id=EVE)) == 422
+
+    @pytest.mark.parametrize("bad", [
+        {"emp_type": "Robot"}, {"total_experience": 61}, {"total_experience": -1}, {"date_of_joining": "1900-01-01"},
+    ])
+    def test_impossible_values_are_refused(self, bad):
+        with pytest.raises(ValidationError):
+            UserPatchIn(**bad)

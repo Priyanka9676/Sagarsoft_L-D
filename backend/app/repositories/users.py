@@ -79,6 +79,7 @@ def _filtered(
     department: str | None, location: str | None, designations: list[str] | None = None,
 ):
     """The shared user filter (list, counters, batch resolution). Location / department match case-insensitively.
+    `department` may name several, comma-separated (any of them matches).
     `designations` (lower case) keeps only those; None = no such filter."""
     if q:
         like = f"%{escape_like(q.strip())}%"
@@ -88,7 +89,7 @@ def _filtered(
     if is_active is not None:
         stmt = stmt.where(LmsUser.is_active.is_(is_active))
     if department:
-        stmt = stmt.where(func.lower(LmsUser.department) == department.strip().lower())
+        stmt = stmt.where(func.lower(LmsUser.department).in_([d.strip().lower() for d in department.split(",")]))
     if location:
         stmt = stmt.where(func.lower(LmsUser.location) == location.strip().lower())
     if designations is not None:
@@ -180,7 +181,8 @@ def add_many(db: Session, rows: list[dict]) -> None:
 def update_many(db: Session, rows: list[dict]) -> None:
     """One executemany UPDATE of the fields an Excel upload may change. Each row has `b_id` plus the new `b_name`,
     `b_designation`, `b_location`, `b_department`, `b_gender`, `b_is_active`, `b_employee_code`,
-    `b_email` (the current value unless one is being added), `b_modified_by` and `b_modified_at`.
+    `b_email` (the current value unless one is being added), `b_emp_type`, `b_date_of_joining`, `b_manager_user_id`,
+    `b_l2_manager_user_id`, `b_client`, `b_total_experience`, `b_modified_by` and `b_modified_at`.
     Role and password are not touched."""
     if not rows:
         return
@@ -191,6 +193,9 @@ def update_many(db: Session, rows: list[dict]) -> None:
             location=bindparam("b_location"),
             department=bindparam("b_department"), gender=bindparam("b_gender"), is_active=bindparam("b_is_active"),
             employee_code=bindparam("b_employee_code"), email=bindparam("b_email"),
+            emp_type=bindparam("b_emp_type"), date_of_joining=bindparam("b_date_of_joining"),
+            manager_user_id=bindparam("b_manager_user_id"), l2_manager_user_id=bindparam("b_l2_manager_user_id"),
+            client=bindparam("b_client"), total_experience=bindparam("b_total_experience"),
             modified_by=bindparam("b_modified_by"), modified_at=bindparam("b_modified_at"),
         ),
         rows,
@@ -245,5 +250,11 @@ def resolve_batch_candidates(
 
 def distinct_locations(db: Session) -> list[str]:
     column = LmsUser.location
+    stmt = select(column).where(LmsUser.is_active.is_(True), column.is_not(None), func.trim(column) != "")
+    return sorted({v.strip() for v in db.scalars(stmt.distinct())}, key=lambda v: (v.lower(), v))
+
+
+def distinct_clients(db: Session) -> list[str]:
+    column = LmsUser.client
     stmt = select(column).where(LmsUser.is_active.is_(True), column.is_not(None), func.trim(column) != "")
     return sorted({v.strip() for v in db.scalars(stmt.distinct())}, key=lambda v: (v.lower(), v))

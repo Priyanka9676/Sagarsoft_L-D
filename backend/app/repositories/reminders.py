@@ -8,11 +8,12 @@ from sqlalchemy.orm import Session
 
 from ..models import Course, Batch, Enrollment, LmsUser
 from ..core.enums import EnrollmentStatus
+from .scope import in_team
 
 REMINDER_ROW_CAP = 5000
 
 
-def pending_enrollments(db: Session, *, course_id: int | None, batch_id: uuid.UUID | None):
+def pending_enrollments(db: Session, *, course_id: int | None, batch_id: uuid.UUID | None, team: int | None = None):
     """Rows of (enrollment id, user id, user name, course name, batch due date, batch end date)."""
     stmt = (
         select(Enrollment.id, LmsUser.id, LmsUser.name, Course.name, Batch.due_date, Batch.end_date)
@@ -26,6 +27,7 @@ def pending_enrollments(db: Session, *, course_id: int | None, batch_id: uuid.UU
             Enrollment.is_active.is_(True), LmsUser.is_active.is_(True),
             Enrollment.status != EnrollmentStatus.COMPLETED,
             Course.is_active.is_(True),  # no "finish your course" reminder for a course learners can't open
+            *in_team(Enrollment.user_id, team),
         )
         .limit(REMINDER_ROW_CAP)
     )

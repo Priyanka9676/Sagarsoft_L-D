@@ -22,7 +22,7 @@ from . import (  # PACKAGE_ID_RE + registers the extra mime types
 )
 from .scorm_player import inject_api_bridge, player_template
 from ..core.utils import utcnow
-from ..core.enums import BatchStatus, EnrollmentStatus
+from ..core.enums import BatchStatus, EnrollmentStatus, CourseApprovalStatus
 from ..repositories import content as repo, learning as learning_repo
 from ..repositories.scope import find_course, can_review, enrollment_batch, is_expired, own_enrollment
 from ..schemas.learning import LaunchIn, LaunchOut, PreviewIn, ProgressIn
@@ -99,8 +99,9 @@ def preview(ctx: AuthContext, request: Request, response: Response, course_id: i
     """Authoring preview (LMS Content, `content.view`): plays a package of an assigned course WITHOUT an enrolment and
     without recording anything - the grant carries no enrolment and the player's saving is switched off."""
     db = ctx.db
-    course = find_course(db, course_id)
-    if course is None:
+    course = find_course(db, course_id, active_only=False)
+    # Active, or still waiting for its decision (an approver has to be able to play what they approve)
+    if course is None or not (course.is_active or course.approval_status != CourseApprovalStatus.APPROVED):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Course not found")
     pkg = resolve_package(db, course, body.module_id)
     ttl = _open_player(ctx, response, f"{_PREVIEW}:{pkg.id}")

@@ -17,6 +17,17 @@ DEFAULT = "Default (no template)"
 
 
 @pytest.fixture()
+def learner(learner):
+    """The courses here are made and edited by someone who may approve them, so they are published at once."""
+    def make(user_id: int):
+        ctx = learner(user_id)
+        ctx._privileges = {"course.approve"}
+        return ctx
+
+    return make
+
+
+@pytest.fixture()
 def templates(db, world):
     """Gold, Azure and Classic (active), Retired (inactive) and the default."""
     colors = ["#5c2d91", "#f5b800", "#ffffff"]
@@ -39,7 +50,7 @@ def tid(db, name: str) -> int:
 
 
 def new_course(**extra) -> CourseIn:
-    return CourseIn(name="Fire Safety", category="Technical", **extra)
+    return CourseIn(name="Fire Safety", category="Technical", level="Foundation", delivery_mode="Self-paced", **extra)
 
 
 def test_the_course_form_lists_the_active_templates(learner, world, templates):
@@ -69,7 +80,7 @@ def test_a_new_course_keeps_the_template_it_picked(learner, world, templates):
 
 def test_a_template_name_in_the_request_is_not_used(learner, world, templates):
     ctx = learner(world.learner_a)
-    course = service.create_course(ctx, None, CourseIn.model_validate({"name": "Fire Safety", "category": "Technical", "certificateTemplate": "Gold"}))
+    course = service.create_course(ctx, None, CourseIn.model_validate({"name": "Fire Safety", "category": "Technical", "level": "Foundation", "deliveryMode": "Self-paced", "certificateTemplate": "Gold"}))
     assert course.certificate_id == cid(ctx.db, DEFAULT)
 
 

@@ -18,13 +18,12 @@ from dataclasses import dataclass, field
 from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
-from ...core.config import get_settings
 from ...core.enums import NotificationChannel, NotificationEvent, NotificationStatus, RecipientGroup
 from ...models import LmsUser, NotificationLog, UserNotification
 from ...repositories import users as user_repo
 from ..repositories import audience as audience_repo, store as repo
 from ...services.branding import organization_name
-from . import catalog, config, render
+from . import catalog, config, mail_config, render
 from .catalog import EventSpec
 from .delivery import deliver_emails
 
@@ -102,8 +101,9 @@ def _queue(db: Session, notice: Notice) -> Outcome:
     keys = [_dedupe_key(notice, cfg.spec, d) for d in deliveries]
     already = repo.existing_dedupe(db, {k for k in keys if k})
     company_name = str(notice.values.get("company_name") or organization_name(db))
-    smtp_ready = bool(get_settings().lms_smtp_host)
-    email_on = get_settings().lms_email_notifications  # off: in-app only, no e-mail is even recorded
+    mail_cfg = mail_config.current(db)
+    smtp_ready = mail_cfg.configured
+    email_on = mail_cfg.enabled  # off: in-app only, no e-mail is even recorded
     entity_id = None if notice.entity_id is None else str(notice.entity_id)
     log_entity_id = notice.entity_id if isinstance(notice.entity_id, int) else None
     base = dict(

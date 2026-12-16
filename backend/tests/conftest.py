@@ -146,7 +146,9 @@ def admin_client(Session, world, public_client):
             sessions.append(s)
             user = s.get(lm.LmsUser, user_id)
             ctx = AuthContext(user=user, role_id=1, role_code=role or "admin", claims={}, db=s)
-            ctx._privileges = set(privileges or ("settings.manage", "content.view", "course_category.manage", "audit_log.view"))
+            ctx._privileges = set(privileges or (
+                "settings.manage", "content.view", "course_category.manage", "audit_log.view", "course.approve",
+            ))
             return ctx
 
         app.dependency_overrides[current_user] = _ctx

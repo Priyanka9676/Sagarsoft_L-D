@@ -1,12 +1,15 @@
 """Bulk user upload (user.manage): validates the rows of the filled Excel template, matches them to the existing users and
-creates or updates them. The file is all or nothing: every row problem is collected as a message, and if there is even one
+creates or updates them. A value that is close to a listed one (designation, department, manager, ...) is mapped to it,
+and Band, Grade and Group follow from the designation; every such change is reported back. The file is all or nothing: every row problem is collected as a message, and if there is even one
 the whole file is rejected (ExcelValidationException listing every problem) and nothing is saved.
 
 No query runs inside a loop: the rows are checked in memory against a few lookups made up front, and the changes are
 written with one insert, one update, one token-epoch update and one token revoke for the whole file."""
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
+from datetime import date, datetime, timedelta
 from pathlib import PurePath
 from typing import Any
 
@@ -16,24 +19,36 @@ from sqlalchemy.exc import IntegrityError
 
 from ..core.config import get_settings
 from ..core.utils import utcnow
-from ..core.constants import ADMIN, SUPER_ADMIN
+from ..core.constants import ADMIN, EMP_TYPES, GROUPS, SUPER_ADMIN
 from ..core.enums import Gender, RoleCode
 from ..core.exceptions import ExcelValidationException
-from ..repositories import auth_tokens, users as repo
+from ..models import Band, Grade
+from ..repositories import audience as audience_repo, auth_tokens, users as repo
 from ..schemas.admin import UserImportOut
 from ..core.security import AuthContext, hash_password
-from . import audience, audit, departments, user_excel
+from . import audience, audit, departments, user_excel, user_match
 from .account_rank import outranks
 from .emails import normalize_email
-from .names import CODE_RULE, EMAIL_MAX, NAME_RULE, PLACE_RULE, is_employee_code, is_person_name, is_place
+from .names import (
+    CODE_RULE, DOJ_MIN_YEAR, EMAIL_MAX, EXPERIENCE_MAX, NAME_RULE, PLACE_MAX, PLACE_RULE, is_employee_code, is_person_name,
+    is_place,
+)
 
-# Letters, digits and hyphens, as the create-user API allows. No "@": an identifier with one is taken for an email at login.
 _EMAIL = TypeAdapter(EmailStr)
 _GENDERS = {g.value: g for g in Gender}
+_GENDER_ALIASES = {"m": "male", "f": "female"}
 _STATUSES = {"active": True, "inactive": False}
-H_NAME, H_CODE, H_EMAIL, H_LOCATION, H_DEPARTMENT, H_DESIGNATION, H_GENDER, H_STATUS = user_excel.HEADERS
+_EMP_TYPE_ALIASES = {"internship": "Intern", "contractor": "Contract", "contractual": "Contract"}
+_GROUP_ALIASES = {"technical": "Tech", "technology": "Tech"}
+_DATE_FORMATS = ("%d-%m-%Y", "%d/%m/%Y", "%d.%m.%Y", "%Y-%m-%d", "%Y-%m-%d %H:%M:%S", "%d-%b-%Y", "%d %b %Y")
+_YEARS = re.compile(r"(\d+(?:\.\d+)?)\s*(?:years?|yrs?)?", re.IGNORECASE)
+_EXCEL_EPOCH = date(1899, 12, 30)  # day 0 of Excel's date numbers
 
-MISMATCH = "Employee Code and email do not match the existing employee; they cannot be changed from Excel"
+(H_EMP_TYPE, H_GROUP, H_CODE, H_NAME, H_DOJ, H_BAND, H_GRADE, H_DESIGNATION, H_L1, H_L2, H_CLIENT, H_EXPERIENCE, H_EMAIL,
+ H_DEPARTMENT, H_LOCATION, H_GENDER, H_STATUS) = user_excel.HEADERS
+
+MISMATCH = f"{H_CODE} and {H_EMAIL} do not match the existing employee; they cannot be changed from Excel"
+MANAGER_RULE = "is not an active Admin, HR or Manager in the system"
 
 Problems = list[tuple[int, str]]  # (Excel row number, message)
 
@@ -42,14 +57,27 @@ Problems = list[tuple[int, str]]  # (Excel row number, message)
 class _Row:
     number: int
     name: str | None
-    code: str | None  # exactly as typed
-    email: str | None  # normalised
+    group: str  # as typed, like band and grade: only compared with what the designation gives
+    band: str
+    grade: str
     designation: str | None
+    l1: str  # as typed
+    l2: str
+    client: str | None
     department: str | None
     location: str | None
-    gender: Gender | None
-    active: bool | None
+    code: str | None = None  # exactly as typed
+    email: str | None = None  # normalised
+    emp_type: str | None = None
+    doj: date | None = None
+    experience: float | None = None
+    gender: Gender | None = None
+    active: bool | None = None
+    manager_id: int | None = None  # who l1 / l2 name, filled in once the managers are loaded
+    l2_manager_id: int | None = None
+    notes: list[str] = field(default_factory=list)  # values changed or ignored, told to the uploader
     valid: bool = True  # False when the row has a format problem or repeats a value: only its code / email are still checked
+
 
 def _bad(problems: Problems, number: int, message: str) -> None:
     problems.append((number, f"Row {number}: {message}"))
@@ -64,44 +92,103 @@ def _text(value, *, trim: bool = True) -> str:
     return str(value).strip() if trim else str(value)
 
 
+def _noted(r: _Row, message: str) -> None:
+    r.notes.append(f"Row {r.number}: {message}")
+
+
+def _changed(r: _Row, header: str, typed: str, used: str) -> None:
+    """A note, unless only case, spaces or punctuation differ."""
+    if user_match.key(typed) != user_match.key(used):
+        _noted(r, f"{header} '{typed}' was changed to '{used}'")
+
+
+def _date(value) -> date | None:
+    """A date cell, a date number or a day-first date typed as text; None when it is none of these."""
+    found = None
+    if isinstance(value, datetime):
+        found = value.date()
+    elif isinstance(value, date):
+        found = value
+    elif isinstance(value, (int, float)):
+        found = _EXCEL_EPOCH + timedelta(days=int(value)) if 0 < value < 100_000 else None
+    else:
+        for pattern in _DATE_FORMATS:
+            try:
+                found = datetime.strptime(str(value).strip(), pattern).date()
+                break
+            except ValueError:
+                continue
+    return found if found and DOJ_MIN_YEAR <= found.year <= utcnow().year + 1 else None
+
+
+def _years(value: str) -> float | None:
+    match = _YEARS.fullmatch(value)
+    years = round(float(match.group(1)), 1) if match else None
+    return years if years is not None and years <= EXPERIENCE_MAX else None
+
+
 def _parse(number: int, cells: tuple, problems: Problems) -> _Row:
-    """The row's values in their final form, with every format problem recorded in `problems` (and `valid` False). Only
-    formats are checked here; which fields are required depends on whether the employee is new, so that is decided after
-    matching. A code or email with a bad format is dropped from the row, so it is never looked up."""
-    name, code, email, location, department, designation, gender, state = (_text(c) for c in cells)
+    """The row's values, with every format problem recorded in `problems` (and `valid` False). Only what needs no
+    database is checked here; the names are mapped to the lists later. A code or email with a bad format is dropped from
+    the row, so it is never looked up."""
+    cell = dict(zip(user_excel.HEADERS, cells))
+    text = {header: _text(value) for header, value in cell.items()}
+    name, code, email, state = text[H_NAME], text[H_CODE], text[H_EMAIL], text[H_STATUS]
+    r = _Row(
+        number=number, name=name or None, group=text[H_GROUP], band=text[H_BAND], grade=text[H_GRADE],
+        designation=text[H_DESIGNATION] or None, l1=text[H_L1], l2=text[H_L2], client=text[H_CLIENT] or None,
+        department=text[H_DEPARTMENT] or None, location=text[H_LOCATION] or None,
+    )
     before = len(problems)
-    code_ok = bool(code) and is_employee_code(code)
 
     if not name:
         _bad(problems, number, f"{H_NAME} is required")
     elif not is_person_name(name):
         _bad(problems, number, f"{H_NAME} {NAME_RULE}")
-    if code and not code_ok:
-        _bad(problems, number, f"{H_CODE} {CODE_RULE}")
-    normalised = None
+    if code:
+        if is_employee_code(code):
+            r.code = code
+        else:
+            _bad(problems, number, f"{H_CODE} {CODE_RULE}")
     if email:
         try:
             if len(email) > EMAIL_MAX:
                 raise ValueError
-            normalised = normalize_email(str(_EMAIL.validate_python(email)))
+            r.email = normalize_email(str(_EMAIL.validate_python(email)))
         except ValueError:
             _bad(problems, number, f"{H_EMAIL} is not a valid email address")
     if not (code or email):
-        _bad(problems, number, f"Enter an {H_CODE} or an {H_EMAIL}")
-    for value, header in ((location, H_LOCATION),):
-        if value and not is_place(value):
-            _bad(problems, number, f"{header} {PLACE_RULE}")
-    gender_value = _GENDERS.get(gender.lower()) if gender else None
-    if gender and gender_value is None:
-        _bad(problems, number, f"{H_GENDER} must be one of: {', '.join(_GENDERS)}")
-    active = _STATUSES.get(state.lower()) if state else None
+        _bad(problems, number, f"Enter an {H_CODE} or a {H_EMAIL}")
+
+    if text[H_EMP_TYPE]:
+        r.emp_type = user_match.closest(text[H_EMP_TYPE], EMP_TYPES, aliases=_EMP_TYPE_ALIASES)
+        if r.emp_type is None:
+            _bad(problems, number, f"{H_EMP_TYPE} must be one of: {', '.join(EMP_TYPES)}")
+        else:
+            _changed(r, H_EMP_TYPE, text[H_EMP_TYPE], r.emp_type)
+    if text[H_GENDER]:
+        gender = user_match.closest(text[H_GENDER], list(_GENDERS), aliases=_GENDER_ALIASES)
+        if gender is None:
+            _bad(problems, number, f"{H_GENDER} must be one of: {', '.join(_GENDERS)}")
+        else:
+            r.gender = _GENDERS[gender]
+            _changed(r, H_GENDER, text[H_GENDER], gender)
+    if text[H_DOJ]:
+        r.doj = _date(cell[H_DOJ])
+        if r.doj is None:
+            _bad(problems, number, f"{H_DOJ} must be a date (dd-mm-yyyy)")
+    if text[H_EXPERIENCE]:
+        r.experience = _years(text[H_EXPERIENCE])
+        if r.experience is None:
+            _bad(problems, number, f"{H_EXPERIENCE} must be a number of years from 0 to {EXPERIENCE_MAX}")
+    r.active = _STATUSES.get(state.lower())
     if not state:
         _bad(problems, number, f"{H_STATUS} is required")
-    elif active is None:
+    elif r.active is None:
         _bad(problems, number, f"{H_STATUS} must be Active or Inactive")
 
-    return _Row(number, name or None, code if code_ok else None, normalised, designation or None,
-                department or None, location or None, gender_value, active, valid=len(problems) == before)
+    r.valid = len(problems) == before
+    return r
 
 
 def _repeats(parsed: list[_Row]) -> Problems:
@@ -140,8 +227,11 @@ class _Lookups:
     ranked: dict  # role id -> code, of the roles only some may manage (account_rank)
     by_code: dict  # codes and emails are unique
     by_email: dict
-    departments: dict  # lower-case name -> name, of the active departments
-    designations: dict  # the same for the job titles
+    departments: list[str]  # the active ones
+    titles: dict  # job title -> (group, band, grade), the last two None when the chart has no such box
+    locations: list[str]  # what users already have; a new one is allowed
+    clients: list[str]
+    managers: list  # the users an employee may report to
 
 
 @dataclass
@@ -149,12 +239,19 @@ class _Plan:
     """What the file will do, built row by row in memory. Nothing is written until every row has been accepted."""
     active_admins: int
     problems: Problems
+    corrections: list[str] = field(default_factory=list)
     new_users: list[dict] = field(default_factory=list)
     updates: list[dict] = field(default_factory=list)
     deactivated: list[int] = field(default_factory=list)
     unchanged: int = 0
     handled: dict[int, int] = field(default_factory=dict)  # existing user id -> the row that already covered them
     default_hash: str | None = None
+
+
+def _titles(db) -> dict[str, tuple[str, str | None, str | None]]:
+    bands = {row.id: row.name for row in audience_repo.chart_rows(db, Band)}
+    grades = {row.id: row.name for row in audience_repo.chart_rows(db, Grade)}
+    return {t.name: (t.org, bands.get(t.band_id), grades.get(t.grade_id)) for t in audience_repo.titles(db)}
 
 
 def _load(ctx: AuthContext, rows: list[_Row], problems: Problems) -> tuple[_Lookups, _Plan]:
@@ -170,8 +267,11 @@ def _load(ctx: AuthContext, rows: list[_Row], problems: Problems) -> tuple[_Look
         employee, admin, {r.id: code for code, r in roles.items() if code in (ADMIN, SUPER_ADMIN)},
         by_code={u.employee_code: u for u in repo.users_by_employee_codes(db, {r.code for r in rows if r.code})},
         by_email={u.email: u for u in repo.users_by_emails(db, emails)},
-        departments=departments.by_lower_name(db),
-        designations=audience.designations_by_lower_name(db),
+        departments=list(departments.by_lower_name(db).values()),
+        titles=_titles(db),
+        locations=repo.distinct_locations(db),
+        clients=repo.distinct_clients(db),
+        managers=[u for u, _ in repo.reporting_candidates(db)],
     )
     plan = _Plan(
         active_admins=repo.count_active_with_role(db, admin.id) if admin else 0,
@@ -191,38 +291,162 @@ def _match(r: _Row, look: _Lookups, problems: Problems) -> tuple[bool, Any]:
     return True, by_c or by_e
 
 
-def _check_listed(r: _Row, field_name: str, header: str, rule: str, known: dict, user, problems: Problems) -> bool:
-    """The row's department / designation becomes the listed spelling. False, with the problem recorded, when it is not
-    in the list; the value an existing user already has is kept."""
-    value = getattr(r, field_name)
-    if not value:
+def _check_location(r: _Row, user, look: _Lookups, problems: Problems) -> None:
+    """A location close to one already in use becomes it; a new one must follow the place rule."""
+    if not r.location:
+        return
+    if user and user.location and r.location.lower() == user.location.strip().lower():
+        r.location = user.location
+        return
+    known = user_match.closest(r.location, look.locations, cutoff=0.9)
+    if known:
+        _changed(r, H_LOCATION, r.location, known)
+        r.location = known
+    elif not is_place(r.location):
+        _bad(problems, r.number, f"{H_LOCATION} {PLACE_RULE}")
+        r.valid = False
+
+
+def _check_department(r: _Row, user, look: _Lookups, problems: Problems) -> bool:
+    """The row's department becomes the listed spelling. False, with the problem recorded, when none is meant; the value
+    an existing user already has is kept."""
+    if not r.department:
         return True
-    current = getattr(user, field_name) if user else None
-    if current and value.lower() == current.strip().lower():
-        setattr(r, field_name, current)
+    current = user.department if user else None
+    if current and r.department.lower() == current.strip().lower():
+        r.department = current
         return True
-    name = known.get(value.lower())
+    name = user_match.closest(r.department, look.departments, short=True)
     if name is None:
-        _bad(problems, r.number, f"{header} {rule}")
+        _bad(problems, r.number, f"{H_DEPARTMENT} {departments.DEPARTMENT_RULE}")
         return False
-    setattr(r, field_name, name)
+    _changed(r, H_DEPARTMENT, r.department, name)
+    r.department = name
     return True
 
 
+def _without_group(value: str, look: _Lookups, group: str | None) -> list[str]:
+    """The titles `value` names once their "(Tech)" / "(Support)" is left out, narrowed by the row's Group."""
+    return [
+        name for name, (org, _, _) in look.titles.items()
+        if name.endswith(")") and user_match.key(name.rsplit("(", 1)[0]) == user_match.key(value) and group in (None, org)
+    ]
+
+
+def _check_designation(r: _Row, user, look: _Lookups, problems: Problems) -> bool:
+    """The row's designation becomes the listed title, as _check_department does for the department."""
+    if not r.designation:
+        return True
+    typed = r.designation
+    current = user.designation if user else None
+    if current and typed.lower() == current.strip().lower():
+        r.designation = current
+        return True
+    name = user_match.closest(typed, look.titles, cutoff=None)
+    if name is None:
+        group = user_match.closest(r.group, GROUPS, short=True, aliases=_GROUP_ALIASES) if r.group else None
+        found = _without_group(typed, look, group)
+        if len(found) > 1:
+            _bad(problems, r.number, f"{H_DESIGNATION} '{typed}' is in both groups; fill {H_GROUP} or pick from the drop-down")
+            return False
+        name = found[0] if found else user_match.closest(typed, look.titles)
+    if name is None:
+        _bad(problems, r.number, f"{H_DESIGNATION} {audience.DESIGNATION_RULE}")
+        return False
+    _changed(r, H_DESIGNATION, typed, name)
+    r.designation = name
+    return True
+
+
+def _find_manager(r: _Row, header: str, typed: str, look: _Lookups, problems: Problems) -> Any:
+    """Who `typed` means: "Name (Emp ID)" as the drop-down lists it, an Emp ID, an email or a name (a small spelling
+    mistake is mapped). None, with the problem recorded, when nobody or more than one person fits."""
+    bracket = re.fullmatch(r"(.*)\(([^()]+)\)", typed)
+    for wanted in ([bracket.group(2)] if bracket else []) + [typed]:
+        wanted = wanted.strip().lower()
+        found = [u for u in look.managers if wanted in ((u.employee_code or "").lower(), (u.email or "").lower())]
+        if len(found) == 1:
+            return found[0]
+    name = bracket.group(1).strip() if bracket else typed
+    same = [u for u in look.managers if user_match.key(u.name) == user_match.key(name)]
+    if not same:
+        close = user_match.closest(name, {u.name for u in look.managers}, cutoff=0.9)
+        same = [u for u in look.managers if u.name == close]
+        if len(same) == 1:
+            _changed(r, header, typed, close)
+    if len(same) == 1:
+        return same[0]
+    if same:
+        _bad(problems, r.number, f"{header} '{typed}' matches several people; pick one from the drop-down")
+    else:
+        _bad(problems, r.number, f"{header} '{typed}' {MANAGER_RULE}")
+    return None
+
+
+def _check_managers(r: _Row, user, look: _Lookups, problems: Problems) -> bool:
+    ok = True
+    for header, typed, attribute in ((H_L1, r.l1, "manager_id"), (H_L2, r.l2, "l2_manager_id")):
+        if not typed:
+            continue
+        manager = _find_manager(r, header, typed, look, problems)
+        if manager is not None and user is not None and manager.id == user.id:
+            _bad(problems, r.number, f"{header} cannot be the employee themselves")
+            manager = None
+        if manager is None:
+            ok = False
+        else:
+            setattr(r, attribute, manager.id)
+    return ok
+
+
+def _check_client(r: _Row, look: _Lookups, problems: Problems) -> bool:
+    """A client typed with another case or punctuation takes the spelling in use; any other is a new client."""
+    if not r.client:
+        return True
+    r.client = user_match.closest(r.client, look.clients, cutoff=None) or r.client
+    if len(r.client) > PLACE_MAX:
+        _bad(problems, r.number, f"{H_CLIENT} can have at most {PLACE_MAX} characters")
+        return False
+    return True
+
+
+def _check_chart(r: _Row, user, look: _Lookups) -> None:
+    """Group, Band and Grade are not stored: they follow from the designation, so a different one is only reported."""
+    designation = r.designation or (user.designation if user else None)
+    placed = look.titles.get(designation)
+    for index, (header, typed) in enumerate(((H_GROUP, r.group), (H_BAND, r.band), (H_GRADE, r.grade))):
+        if not typed:
+            continue
+        real = placed[index] if placed else None
+        if real is None:
+            _noted(r, f"{header} '{typed}' was ignored: it comes from a listed {H_DESIGNATION}")
+        elif user_match.key(typed) != user_match.key(real):
+            _noted(r, f"{header} '{typed}' was changed to '{real}' (from the {H_DESIGNATION} '{designation}')")
+
+
 def _check_lists(r: _Row, user, look: _Lookups, problems: Problems) -> bool:
-    """Both listed columns are checked, so one upload reports every problem."""
-    ok = _check_listed(r, "department", H_DEPARTMENT, departments.DEPARTMENT_RULE, look.departments, user, problems)
-    return _check_listed(r, "designation", H_DESIGNATION, audience.DESIGNATION_RULE, look.designations, user, problems) and ok
+    """Every listed column is checked, so one upload reports every problem."""
+    results = [
+        _check_department(r, user, look, problems), _check_designation(r, user, look, problems),
+        _check_managers(r, user, look, problems), _check_client(r, look, problems),
+    ]
+    if not all(results):
+        return False
+    _check_chart(r, user, look)
+    return True
 
 
 def _add_new(r: _Row, ctx: AuthContext, look: _Lookups, plan: _Plan) -> None:
-    """A new employee (location, department, designation and gender may stay empty)."""
+    """A new employee (everything but the name, status and an identifier may stay empty)."""
     plan.default_hash = plan.default_hash or hash_password(get_settings().lms_bulk_import_default_password)  # once per upload
     plan.new_users.append({
         "employee_code": r.code, "name": r.name, "email": r.email, "password_hash": plan.default_hash, "role_id": look.employee.id,
         "designation": r.designation, "location": r.location, "department": r.department, "gender": r.gender,
+        "emp_type": r.emp_type, "date_of_joining": r.doj, "manager_user_id": r.manager_id,
+        "l2_manager_user_id": r.l2_manager_id, "client": r.client, "total_experience": r.experience,
         "is_active": r.active, "created_by": ctx.user_id, "modified_by": ctx.user_id,
     })
+    plan.corrections += r.notes
 
 
 def _change_status(r: _Row, user, look: _Lookups, plan: _Plan) -> bool:
@@ -242,8 +466,8 @@ def _change_status(r: _Row, user, look: _Lookups, plan: _Plan) -> bool:
 
 
 def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Plan, now) -> None:
-    """An existing employee: name, designation, location, department, gender and status change, and a
-    missing Employee Code or email can be added; one that is already set can never be changed."""
+    """An existing employee: everything but the role and password can change, and a missing Emp ID or email can be added;
+    one that is already set can never be changed."""
     if (r.code and user.employee_code and user.employee_code != r.code) or (r.email and user.email and user.email != r.email):
         _bad(plan.problems, r.number, MISMATCH)
         return
@@ -256,6 +480,10 @@ def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Pla
         "designation": r.designation or user.designation, "location": r.location or user.location,
         "department": r.department or user.department, "gender": r.gender or user.gender, "is_active": r.active,
         "employee_code": user.employee_code or r.code, "email": user.email or r.email,
+        "emp_type": r.emp_type or user.emp_type, "date_of_joining": r.doj or user.date_of_joining,
+        "manager_user_id": r.manager_id or user.manager_user_id,
+        "l2_manager_user_id": r.l2_manager_id or user.l2_manager_user_id, "client": r.client or user.client,
+        "total_experience": user.total_experience if r.experience is None else r.experience,
     }
     changes = any(getattr(user, field_name) != value for field_name, value in values.items())
     refused = outranks(look.ranked.get(user.role_id, ""), ctx.role_code) if changes else None
@@ -265,6 +493,7 @@ def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Pla
     if not _change_status(r, user, look, plan):
         return
     plan.handled[user.id] = r.number
+    plan.corrections += r.notes
     if not changes:
         plan.unchanged += 1
         return
@@ -277,6 +506,7 @@ def _update_existing(r: _Row, user, ctx: AuthContext, look: _Lookups, plan: _Pla
 def _decide(r: _Row, ctx: AuthContext, look: _Lookups, plan: _Plan, now) -> None:
     """What one row does: create a new employee, update an existing one, or add problems to the plan."""
     ok, user = _match(r, look, plan.problems)
+    _check_location(r, user, look, plan.problems)
     if ok and not _check_lists(r, user, look, plan.problems):
         return
     if not ok or not r.valid:  # a row that is not valid has its own problems listed; the match checks were the only ones left
@@ -327,5 +557,5 @@ def import_users(ctx: AuthContext, request: Request, upload: UploadFile) -> User
     _save(ctx, request, plan, now)
     return UserImportOut(
         file_name=PurePath((upload.filename or "").replace("\\", "/")).name, rows_processed=len(raw),
-        created=len(plan.new_users), updated=len(plan.updates), skipped=plan.unchanged,
+        created=len(plan.new_users), updated=len(plan.updates), skipped=plan.unchanged, corrections=plan.corrections,
     )

@@ -20,7 +20,7 @@ from ...core.utils import utcnow
 from ...core.enums import NotificationEvent, NotificationStatus
 from ...models import NotificationLog
 from ..repositories import store as repo
-from . import catalog, config, layout, mailer, render
+from . import catalog, config, layout, mail_config, mailer, render
 
 log = logging.getLogger("kanvas.lms.notifications")
 CHUNK = 50
@@ -43,9 +43,10 @@ def _deliver_chunk(ids: list[int]) -> dict[int, NotificationStatus]:
     with SessionLocal() as db:
         rows = repo.claim_pending_emails(db, ids, utcnow())
         mails, results = _render(db, rows)
+        mail_cfg = mail_config.current(db)
         db.commit()
     if mails:
-        results.update(mailer.send_all(mails))
+        results.update(mailer.send_all(mails, mail_cfg))
     if results:
         with SessionLocal() as db:
             repo.set_email_results(db, results, utcnow())

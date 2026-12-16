@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import io
 import json
+from datetime import date
 
 import pytest
 from openpyxl import Workbook
@@ -20,7 +21,7 @@ from app.core.enums import Gender
 from app.core.exceptions import ExcelValidationException
 from app.routers.users import router
 from app.core.security import verify_password
-from app.services import user_excel, user_import
+from app.services import user_excel, user_import, user_match
 from app.main import excel_file_rejected
 
 from .conftest import World as W
@@ -61,15 +62,21 @@ def people(db, world):
     db.commit()
 
 
-def R(name, code, email, designation="Tester", department="QA", location="Pune", gender="male", status="Active"):
-    """One template row: Employee Name, Employee Code, EmailID, Location, Department, Designation, Gender, Status."""
-    return (name, code, email, location, department, designation, gender, status)
+def R(name, code, email, designation="Tester", department="QA", location="Pune", gender="male", status="Active", **more):
+    """One template row, by the headers. `more`: the other columns (emp_type, group, doj, band, grade, l1, l2, client,
+    experience)."""
+    values = {"Emp Name": name, "Emp ID": code, "Corporate Mail ID": email, "Designation": designation,
+              "Department": department, "Location": location, "Gender": gender, "Status": status}
+    extra = {"emp_type": "Emp Type", "group": "Group", "doj": "DOJ", "band": "Band", "grade": "Grade", "l1": "L1 Manager",
+             "l2": "L2 Manager", "client": "Client", "experience": "Total Experience"}
+    values.update({extra[k]: v for k, v in more.items()})
+    return tuple(values.get(h) for h in user_excel.HEADERS)
 
 
 def B(code=None, email=None, status="Active"):
     """A row that only identifies an employee and sets the status; the name is the employee's own, since the name and the
     status are always required, and every other cell is blank."""
-    return (OWN_NAMES.get(code, ""), code, email, "", "", "", "", status)
+    return R(OWN_NAMES.get(code, ""), code, email, "", "", "", "", status)
 
 
 def _xlsx(rows, headers=user_excel.HEADERS) -> bytes:
@@ -133,7 +140,7 @@ class TestCreate:
         assert out.rows_processed == out.created + out.updated + out.skipped
 
     def test_empty_rows_are_not_counted_as_processed(self, people, learner):
-        out = _import(learner, [R("Nina Newhire", "N1", "nina@acme.io"), (None,) * 9])
+        out = _import(learner, [R("Nina Newhire", "N1", "nina@acme.io"), (None,) * 17])
         assert (out.rows_processed, out.created) == (1, 1)
 
     def test_new_employees_get_the_employee_role_and_the_default_password(self, people, learner, db):
@@ -169,13 +176,13 @@ class TestCreate:
     @pytest.mark.parametrize("bad", ["A B", "a@b", "x_y", "a.b", "é1", "1" * 61, "emp/1"])
     def test_a_code_may_only_hold_letters_digits_and_hyphens(self, people, learner, db, bad):
         e = _rejected(learner, [R("Bad Code", bad, "bc@acme.io")], db)
-        assert e.errors == ["Row 2: Employee Code can contain letters, numbers and hyphens only (at most 60 characters)"]
+        assert e.errors == ["Row 2: Emp ID can contain letters, numbers and hyphens only (at most 60 characters)"]
 
     def test_each_row_needs_a_code_or_an_email_and_both_are_allowed(self, people, learner, db):
         out = _import(learner, [R("Code Only", "C1", None), R("Email Only", None, "e@acme.io"), R("Both Given", "C2", "c2@acme.io")])
         assert out.created == 3
         e = _rejected(learner, [R("Code Only", "C5", None), R("Neither One", None, None)], db)
-        assert e.errors == ["Row 3: Enter an Employee Code or an EmailID"]
+        assert e.errors == ["Row 3: Enter an Emp ID or a Corporate Mail ID"]
         assert _user(db, code="C5") is None
 
 
@@ -213,8 +220,8 @@ class TestUpdate:
             R("Fine Person", "F1", "fine@acme.io"),
         ], db)
         assert e.errors == [
-            "Row 2: Employee Code and email do not match the existing employee; they cannot be changed from Excel",
-            "Row 3: Employee Code and email do not match the existing employee; they cannot be changed from Excel",
+            f"Row 2: {user_import.MISMATCH}",
+            f"Row 3: {user_import.MISMATCH}",
         ]
         assert _user(db, id_=EVE).email == "eve@acme.io" and _user(db, id_=EVE).designation == "Analyst"
         assert _user(db, code="F1") is None
@@ -230,22 +237,22 @@ class TestResponse:
         out = _import(learner, [
             R("Nina Newhire", "N1", "nina@acme.io"),  # row 2
             R("Eve Changed", "E1", "eve@acme.io", designation="Lead"),  # row 3: an update
-            (None,) * 9,  # row 4: an empty row is simply ignored
+            (None,) * 17,  # row 4: an empty row is simply ignored
             B("A1"),  # row 5: nothing to change, so it is skipped
             R("Code Only", "C9", None),  # row 6
             R("Email Only", None, "only@acme.io"),  # row 7
         ])
-        assert out.model_dump(by_alias=True) == {"fileName": "users.xlsx", "rowsProcessed": 5, "created": 3, "updated": 1, "skipped": 1}
+        assert out.model_dump(by_alias=True) == {"fileName": "users.xlsx", "rowsProcessed": 5, "created": 3, "updated": 1, "skipped": 1, "corrections": []}
 
     def test_nothing_created_or_changed_is_all_skipped(self, people, learner, db):
         out = _import(learner, [B("E1")])
-        assert out.model_dump(by_alias=True) == {"fileName": "users.xlsx", "rowsProcessed": 1, "created": 0, "updated": 0, "skipped": 1}
+        assert out.model_dump(by_alias=True) == {"fileName": "users.xlsx", "rowsProcessed": 1, "created": 0, "updated": 0, "skipped": 1, "corrections": []}
 
     def test_a_file_with_any_problem_is_refused_with_the_messages_and_the_good_rows_are_not_saved(self, people, learner, db):
         e = _rejected(learner, [
             R("Good One", "G1", "g1@acme.io"),  # row 2: fine, but not saved
             R("Bad Name 1", "G2", "g2@acme.io"),  # row 3: a digit in the name
-            (None,) * 9,  # row 4: empty
+            (None,) * 17,  # row 4: empty
             R("Two Problems", "G_3", "not-an-email"),  # row 5: two problems
         ], db)
         assert e.message == REFUSED
@@ -275,8 +282,8 @@ class TestResponse:
 
 
 class TestDepartmentAndLocation:
-    def test_columns_are_read_in_the_order_location_department_designation(self, people, learner, db):
-        _import(learner, [("Col Order", "CO1", "co@acme.io", "Navi Mumbai", "Food 2 Go", "Head Chef", "female", "Active")])
+    def test_columns_are_read_by_their_place_in_the_template(self, people, learner, db):
+        _import(learner, [R("Col Order", "CO1", "co@acme.io", "Head Chef", "Food 2 Go", "Navi Mumbai", "female")])
         user = _user(db, code="CO1")
         assert (user.designation, user.department, user.location) == ("Head Chef", "Food 2 Go", "Navi Mumbai")
 
@@ -287,7 +294,7 @@ class TestDepartmentAndLocation:
         user = _user(db, code="PL1")
         assert user.location == good.strip()  # spaces around the value are trimmed
 
-    @pytest.mark.parametrize("bad", ["Pune  City", "Pune_City", "Pune,", "R&D", "Pune.", "Pune\tCity", "1 + 1", "Sr. Engineer (Lead)", "x" * 121])
+    @pytest.mark.parametrize("bad", ["Pune  City", "Pune_City", "R&D", "Pune\tCity", "1 + 1", "Sr. Engineer (Lead)", "x" * 121])
     @pytest.mark.parametrize("field", ["location"])
     def test_anything_else_refuses_the_file(self, people, learner, db, field, bad):
         e = _rejected(learner, [R("Place Bad", "PL2", "pl2@acme.io", **{field: bad})], db)
@@ -362,7 +369,7 @@ class TestFillingTheMissingIdentifier:
         e = _rejected(learner, [R("Code Only", "CO1", "co1@acme.io"), R("Eve Employee", "E1", "other@acme.io"),
                                 R("Email Only", "EO1", "eo@acme.io"), R("Email Only", "EO2", "eo@acme.io")], db)
         assert e.errors[0] == f"Row 3: {user_import.MISMATCH}"  # Eve already has another email
-        assert "Row 5: EmailID 'eo@acme.io' is repeated" in e.errors[1]  # rows 4 and 5 both carry the same email
+        assert "Row 5: Corporate Mail ID 'eo@acme.io' is repeated" in e.errors[1]  # rows 4 and 5 both carry the same email
         assert _user(db, id_=3001).email is None  # nothing was saved
 
     def test_the_code_or_email_being_added_must_not_belong_to_someone_else(self, half_known, learner, db):
@@ -373,7 +380,7 @@ class TestNameIsRequired:
     @pytest.mark.parametrize("blank", ["", None, "   "])
     def test_an_empty_name_is_an_error_for_new_and_existing_employees(self, people, learner, db, blank):
         e = _rejected(learner, [R(blank, "N9", "n9@acme.io"), R(blank, "E1", "eve@acme.io")], db)  # new, then Eve
-        assert e.errors == ["Row 2: Employee Name is required", "Row 3: Employee Name is required"]
+        assert e.errors == ["Row 2: Emp Name is required", "Row 3: Emp Name is required"]
         assert _user(db, id_=EVE).name == "Eve Employee"
 
 
@@ -388,7 +395,7 @@ class TestAllErrorsAreReported:
         assert resp.status_code == 422
         body = json.loads(resp.body)
         assert body["detail"] == REFUSED
-        assert body["errors"] == ["Row 2: Enter an Employee Code or an EmailID", f"Row {4}: {user_import.MISMATCH}"]
+        assert body["errors"] == ["Row 2: Enter an Emp ID or a Corporate Mail ID", f"Row {4}: {user_import.MISMATCH}"]
 
     def test_format_repeat_and_mismatch_problems_all_come_back_together(self, people, learner, db):
         e = _rejected(learner, [
@@ -427,7 +434,7 @@ class TestValidation:
 
     def test_a_row_needs_a_name_a_status_and_a_code_or_an_email(self, people, learner, db):
         e = _rejected(learner, [R("", None, None, status="")], db)
-        assert e.errors == ["Row 2: Employee Name is required", "Row 2: Enter an Employee Code or an EmailID", "Row 2: Status is required"]
+        assert e.errors == ["Row 2: Emp Name is required", "Row 2: Enter an Emp ID or a Corporate Mail ID", "Row 2: Status is required"]
 
     def test_location_department_designation_and_gender_may_be_empty_for_a_new_employee(self, people, learner, db):
         out = _import(learner, [R("New Person", "N7", "n7@acme.io", designation="", department="", location="", gender="")])
@@ -445,8 +452,8 @@ class TestValidation:
         ], db)
         assert e.message == REFUSED
         assert e.errors == [
-            "Row 3: Employee Code 'D1' is repeated: it is already used in row 2",
-            "Row 4: EmailID 'd1@acme.io' is repeated: it is already used in row 2",
+            "Row 3: Emp ID 'D1' is repeated: it is already used in row 2",
+            "Row 4: Corporate Mail ID 'd1@acme.io' is repeated: it is already used in row 2",
             "Row 5: Gender must be one of: male, female, other",
         ]
 
@@ -456,7 +463,7 @@ class TestValidation:
         assert [x.split(":")[0] for x in e.errors] == ["Row 3", "Row 3"]  # code and email, nothing about the blank emails
 
     def test_rows_without_any_value_are_skipped_but_row_numbers_stay(self, people, learner, db):
-        e = _rejected(learner, [R("Row Two", "T2", "t2@acme.io"), (None,) * 9, R("Bad Row", "T4", "nope")], db)
+        e = _rejected(learner, [R("Row Two", "T2", "t2@acme.io"), (None,) * 17, R("Bad Row", "T4", "nope")], db)
         assert [x.split(":")[0] for x in e.errors] == ["Row 4"]
         assert _user(db, code="T2") is None
 
@@ -485,7 +492,7 @@ class TestRules:
 class TestFile:
     def test_a_file_that_is_not_the_template_is_refused_as_a_whole(self, people, learner, db):
         wrong = list(user_excel.HEADERS)
-        wrong[1] = "EmployeeID"
+        wrong[2] = "EmployeeID"
         e = _rejected(learner, [R("Some One", "S1", "s1@acme.io")], db, headers=wrong)
         assert e.message == user_excel.TEMPLATE_MISMATCH
         assert e.errors == [user_excel.TEMPLATE_MISMATCH]  # the only error: no missing / unexpected column lists
@@ -564,6 +571,68 @@ class TestStatements:
         small, large = run(3, 5, "Aa"), run(30, 50, "Bb")
         assert len(small) == len(large), f"{len(small)} statements for 8 rows but {len(large)} for 80"
         assert len(small) < 25
+
+
+class TestNewColumns:
+    def test_the_new_details_are_stored_for_new_and_existing_employees(self, people, learner, db):
+        more = dict(emp_type="Permanent", doj="05-03-2024", l1="Al Admin (A1)", l2="al@acme.io", client="Acme Corp",
+                    experience="4.5 years")
+        out = _import(learner, [R("Nina Newhire", "N1", "nina@acme.io", **more), R("Eve Employee", "E1", "eve@acme.io", **more)])
+        assert (out.created, out.updated, out.corrections) == (1, 1, [])
+        for code in ("N1", "E1"):
+            u = _user(db, code=code)
+            assert (u.emp_type, u.date_of_joining, u.manager_user_id, u.l2_manager_user_id, u.client, u.total_experience) == (
+                "Permanent", date(2024, 3, 5), AL, AL, "Acme Corp", 4.5)
+        again = _import(learner, [B("E1")])  # blank cells keep them
+        assert again.skipped == 1 and _user(db, code="E1").client == "Acme Corp"
+
+    def test_near_misses_are_mapped_to_the_listed_names_and_reported(self, people, learner, db):
+        out = _import(learner, [R("Nina Newhire", "N1", "nina@acme.io", designation="Head Cheff", department="Food",
+                                  location="pune.", emp_type="Permanant", l1="Al Admn")])
+        u = _user(db, code="N1")
+        assert (u.designation, u.department, u.location, u.emp_type, u.manager_user_id) == (
+            "Head Chef", "Food 2 Go", "Pune", "Permanent", AL)
+        assert out.corrections == [
+            "Row 2: Emp Type 'Permanant' was changed to 'Permanent'",
+            "Row 2: Department 'Food' was changed to 'Food 2 Go'",
+            "Row 2: Designation 'Head Cheff' was changed to 'Head Chef'",
+            "Row 2: L1 Manager 'Al Admn' was changed to 'Al Admin'",
+        ]
+
+    @pytest.mark.parametrize("more,message", [
+        (dict(l1="Nobody Here"), "Row 2: L1 Manager 'Nobody Here' is not an active Admin, HR or Manager in the system"),
+        (dict(l2="Eve Employee"), "Row 2: L2 Manager 'Eve Employee' is not an active Admin, HR or Manager in the system"),
+        (dict(emp_type="Robot"), "Row 2: Emp Type must be one of: Permanent, Contract, Intern"),
+        (dict(doj="31-02-2024"), "Row 2: DOJ must be a date (dd-mm-yyyy)"),
+        (dict(experience="many"), "Row 2: Total Experience must be a number of years from 0 to 60"),
+    ])
+    def test_a_value_that_means_nothing_refuses_the_file(self, people, learner, db, more, message):
+        assert _rejected(learner, [R("Nina Newhire", "N1", "nina@acme.io", **more)], db).errors == [message]
+
+    def test_group_band_and_grade_follow_the_designation(self, people, learner, db):
+        db.add_all([m.Band(id=1, name="Doer"), m.Grade(id=1, name="G2"),
+                    m.JobTitle(name="Cloud Engineer", org="Tech", band_id=1, grade_id=1)])
+        db.commit()
+        out = _import(learner, [
+            R("Right One", "R1", None, "Cloud Engineer", group="Technical", band="doer", grade="G 2"),
+            R("Wrong One", "W1", None, "Cloud Enginer", group="Support", band="M", grade="G4"),
+        ])
+        assert out.corrections == [
+            "Row 2: Group 'Technical' was changed to 'Tech' (from the Designation 'Cloud Engineer')",
+            "Row 3: Designation 'Cloud Enginer' was changed to 'Cloud Engineer'",
+            "Row 3: Group 'Support' was changed to 'Tech' (from the Designation 'Cloud Engineer')",
+            "Row 3: Band 'M' was changed to 'Doer' (from the Designation 'Cloud Engineer')",
+            "Row 3: Grade 'G4' was changed to 'G2' (from the Designation 'Cloud Engineer')",
+        ]
+
+
+class TestMatching:
+    @pytest.mark.parametrize("typed,expected", [
+        ("senior engineer", "Senior Engineer"), ("SeniorEngineer", "Senior Engineer"), ("Senior Enginer", "Senior Engineer"),
+        ("Junior Engineer", None), ("Wizard", None),
+    ])
+    def test_closest(self, typed, expected):
+        assert user_match.closest(typed, ["Engineer", "Senior Engineer"]) == expected
 
 
 class TestRoute:

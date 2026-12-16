@@ -13,6 +13,17 @@ TENANT_Q, PLATFORM_Q = 900, 901
 
 
 @pytest.fixture()
+def learner(learner):
+    """The courses here are made and edited by someone who may approve them, so they are published at once."""
+    def make(user_id: int):
+        ctx = learner(user_id)
+        ctx._privileges = {"course.approve"}
+        return ctx
+
+    return make
+
+
+@pytest.fixture()
 def questions(db, world):
     db.add_all([
         m.QuizQuestion(id=TENANT_Q, course_id=world.tenant_made, text="Tenant question?", options=["A", "B"], correct_index=0),

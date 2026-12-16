@@ -66,6 +66,7 @@ def _list_rows(ctx: AuthContext, rng: DateRange, filters: dict, *, offset: int |
 
 
 def list_employees(ctx: AuthContext, rng: DateRange, filters: dict, p: PageParams) -> EmployeeHistoryPage:
+    filters = {**filters, "team": ctx.team_of}
     items = _list_rows(ctx, rng, filters, offset=p.offset, limit=p.page_size)
     employees, with_training, trainings, completed, hours, certificates = repo.employee_totals(ctx.db, rng, **filters)
     return EmployeeHistoryPage(
@@ -78,10 +79,13 @@ def list_employees(ctx: AuthContext, rng: DateRange, filters: dict, p: PageParam
 
 
 def filter_options(ctx: AuthContext) -> EmployeeHistoryFilters:
-    return EmployeeHistoryFilters(locations=repo.employee_locations(ctx.db), departments=departments.list_names(ctx))
+    return EmployeeHistoryFilters(
+        locations=repo.employee_locations(ctx.db, ctx.team_of), departments=departments.list_names(ctx)
+    )
 
 
 def export_list(ctx: AuthContext, request: Request, fmt: str, rng: DateRange, filters: dict) -> Response:
+    filters = {**filters, "team": ctx.team_of}
     rows = [
         {
             **r.model_dump(by_alias=True), "statusText": "Active" if r.is_active else "Inactive",
@@ -153,6 +157,9 @@ def employee_record(ctx: AuthContext, user_id: int, rng: DateRange) -> EmployeeH
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Employee not found")
     user, role, manager = found
+    # anyone may read their own record; someone else's only inside the caller's team
+    if ctx.team_of is not None and user.id != ctx.user_id and user.manager_user_id != ctx.team_of:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Employee not found")
     today = utcnow().date()
     trainings = [_training(r, today) for r in repo.trainings(ctx.db, user_id, rng)]
     policies = _policies(ctx, user)
