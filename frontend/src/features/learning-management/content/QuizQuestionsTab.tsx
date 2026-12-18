@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { App, Pagination } from 'antd'
-import { CheckCircle2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CheckCircle2, HelpCircle, Lightbulb, Pencil, Plus, Trash2 } from 'lucide-react'
 import { deleteQuizQuestion } from '../../../api/authoring'
 import { getContentQuiz } from '../../../api/learning'
 import type { ContentQuizQuestion, CourseDetail } from '../../../api/types'
@@ -20,6 +20,7 @@ import { CoursePicker } from './CoursePicker'
 import { CourseSummary } from './CourseSummary'
 import { QuizQuestionFormModal } from './QuizQuestionFormModal'
 import { useFitRows } from './useFitRows'
+import './courseContent.css'
 
 /**
  * Quiz questions of the selected course - the platform's Quiz Questions tab: course picker on the left, the course
@@ -80,7 +81,12 @@ export function QuizQuestionsTab({
   const handleDelete = (q: ContentQuizQuestion) =>
     confirmDialog({
       title: 'Delete Question?',
-      content: 'Are you sure you want to delete this question?',
+      content: (
+        <>
+          Are you sure you want to delete this question?
+          <span className="cc-quote">{q.text.length > 160 ? `${q.text.slice(0, 160)}…` : q.text}</span>
+        </>
+      ),
       okText: 'Delete Question',
       okButtonProps: { danger: true },
       onOk: async () => {
@@ -125,45 +131,43 @@ export function QuizQuestionsTab({
             <ErrorBlock error={quiz.error} onRetry={quiz.refetch} />
           ) : (
             <div className="d-flex flex-column p-3 gap-3 flex-grow-1 scrollbar-thin" style={{ minHeight: 0, overflowY: 'auto' }}>
-              {pageRows.map((q) => (
-                <div key={q.id} className="rounded-3 p-3" style={{ border: '1.5px solid var(--shell-line-100)', background: 'var(--shell-tint-50)' }} data-testid="quiz-question">
-                  <div className="d-flex align-items-start justify-content-between gap-3">
-                    <div className="d-flex flex-wrap align-items-center gap-2">
-                      <Badge tone="green">{q.type}</Badge>
-                      <Badge tone="purple">{q.category}</Badge>
-                      <Badge tone="slate">{course?.name}</Badge>
-                    </div>
-                    <div className="d-flex flex-shrink-0 align-items-center gap-2">
+              {pageRows.map((q, index) => (
+                <div key={q.id} className="qq-card" data-testid="quiz-question">
+                  <div className="qq-head">
+                    <span className="qq-num">Q{(page - 1) * PAGE_SIZE + index + 1}</span>
+                    <Badge tone="green">{q.type}</Badge>
+                    <Badge tone="purple">{q.category}</Badge>
+                    <span className="qq-marks">{q.marks} mark{q.marks === 1 ? '' : 's'}</span>
+                    <div className="qq-actions">
                       <IconButton icon={<Pencil size={14} />} onClick={() => openEdit(q)} title="Edit Question" ariaLabel={`Edit question ${q.id}`} tone="blue" disabled={locked} />
                       <IconButton icon={<Trash2 size={14} />} onClick={() => void handleDelete(q)} title="Delete Question" ariaLabel={`Delete question ${q.id}`} tone="red" disabled={locked} />
                     </div>
                   </div>
 
-                  <p className="mt-3 mb-2 fw-semibold" style={{ color: 'var(--shell-text-900)' }}>
-                    {q.text}
-                  </p>
-                  <div className="d-flex flex-column gap-1">
-                    {q.options.map((opt, i) => (
-                      <div key={i} className="d-flex align-items-center gap-2 small" style={{ color: 'var(--shell-text-500)' }}>
-                        {opt}
-                        {q.correctIndices.includes(i) && <CheckCircle2 size={14} className="text-success" aria-label="Correct Answer" />}
-                      </div>
-                    ))}
-                  </div>
+                  <p className="qq-text">{q.text}</p>
+                  <ul className="qq-options">
+                    {q.options.map((opt, i) => {
+                      const correct = q.correctIndices.includes(i)
+                      return (
+                        <li key={i} className={correct ? 'is-correct' : ''}>
+                          <span className="qq-letter" aria-hidden="true">{String.fromCharCode(65 + i)}</span>
+                          <span>{opt}</span>
+                          {correct && <CheckCircle2 size={16} aria-label="Correct Answer" />}
+                        </li>
+                      )
+                    })}
+                  </ul>
                   {q.explanation && (
-                    <p className="mt-2 mb-0 small fst-italic" style={{ color: 'var(--shell-text-400)' }}>
-                      {q.explanation}
-                    </p>
+                    <div className="qq-why"><Lightbulb size={14} aria-hidden="true" /><span>{q.explanation}</span></div>
                   )}
-                  <p className="mt-2 mb-0 text-end small" style={{ color: 'var(--shell-text-400)' }}>
-                    ({q.marks} mk{q.marks === 1 ? '' : 's'})
-                  </p>
                 </div>
               ))}
               {rows.length === 0 && (
-                <p className="py-4 text-center small mb-0" style={{ color: 'var(--shell-text-400)' }}>
-                  No questions yet for this course.
-                </p>
+                <div className="cc-empty">
+                  <HelpCircle size={30} aria-hidden="true" />
+                  <strong>{query ? 'No questions match' : 'No questions yet for this course.'}</strong>
+                  <span>{query ? 'Clear the search to see them all.' : 'Use Create Question to add the first one.'}</span>
+                </div>
               )}
             </div>
           )}

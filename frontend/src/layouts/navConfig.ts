@@ -142,7 +142,7 @@ export const NAV: NavGroup[] = [
       {
         path: "/course-announcements",
         label: "Announcements",
-        subtitle: "Post announcements to the learners of a course",
+        subtitle: "Tell everyone, a role, a course or chosen people",
         privilege: P.announcementManage,
         icon: Megaphone,
       },
@@ -244,8 +244,8 @@ export const NAV: NavGroup[] = [
       },
       {
         path: "/admin/course-categories",
-        label: "Course Categories",
-        subtitle: "Categories, grades and bands for courses",
+        label: "Course Lookups",
+        subtitle: "Course categories, grades and bands",
         privilege: P.categoryManage,
         icon: FolderTree,
       },

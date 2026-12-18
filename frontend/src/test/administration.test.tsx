@@ -24,7 +24,7 @@ beforeEach(() => vi.resetAllMocks())
 describe('menu', () => {
   it('shows each administration page only to those with its own privilege', () => {
     const labels = (has: (p: string) => boolean) => visibleGroups(has).flatMap((g) => g.items.map((i) => i.label))
-    const pages = ['Course Categories', 'Audit Log']
+    const pages = ['Course Lookups', 'Audit Log']
     expect(labels((p) => p === 'course_category.manage' || p === 'audit_log.view')).toEqual(pages)
     expect(labels((p) => p === 'settings.manage')).toEqual([])
     expect(labels((p) => p === 'learning.view')).toEqual(['My Learning'])

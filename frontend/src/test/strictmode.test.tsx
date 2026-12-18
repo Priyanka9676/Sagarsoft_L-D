@@ -21,7 +21,7 @@ const PAGES: [string, Expect][] = [
   ['/admin/roles-privileges', { [R.ROLES]: 1, [R.PRIVILEGES]: 1 }],
   ['/admin/notification-settings', { [R.NOTIFICATION_TYPES]: 1 }],
   ['/admin/notification-log', { [R.NOTIFICATION_LOGS]: 1, [R.NOTIFICATION_LOGS_SUMMARY]: 1 }],
-  ['/course-announcements', { [R.ANNOUNCEMENTS]: 1, [R.COURSES]: 1 }],
+  ['/course-announcements', { [R.ANNOUNCEMENTS]: 1 }],
   ['/notifications', { [R.MY_NOTIFICATIONS]: 1 }],
   ['/reports/completion', { [R.REPORT_COMPLETION]: 1, [R.REPORT_COMPLETION_FILTERS]: 1 }],
   ['/reports/group-training', { [R.REPORT_GROUP_TRAINING]: 1 }],

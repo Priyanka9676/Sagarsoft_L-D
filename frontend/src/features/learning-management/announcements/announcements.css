@@ -1,0 +1,103 @@
+/* Announcements: the compose popup (audience cards, live reach, inbox preview) and the list. Colours come from the
+   brand tokens (--shell-*), so it follows the saved Primary in light and dark mode. */
+
+/* ---- audience cards ---- */
+.ann-audience { display: flex; flex-direction: column; gap: 16px; }
+.ann-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ann-kind {
+  position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; text-align: left; cursor: pointer;
+  border: 1px solid var(--shell-line-150); border-radius: 12px; background: var(--shell-surface); color: var(--shell-text-900);
+  transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease;
+}
+.ann-kind:hover { border-color: var(--shell-line-300); background: var(--shell-tint-50); }
+.ann-kind:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: 2px; }
+.ann-kind.is-on { border-color: var(--shell-primary); background: var(--shell-tint-100); box-shadow: 0 0 0 1px var(--shell-primary); }
+.ann-kind-icon {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px;
+  background: var(--shell-tint-200); color: var(--shell-primary); transition: background 140ms ease, color 140ms ease;
+}
+.ann-kind.is-on .ann-kind-icon { background: var(--shell-primary); color: var(--shell-on-primary); }
+.ann-kind-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.ann-kind-text b { font-size: 14px; font-weight: 700; }
+.ann-kind-text small { font-size: 12px; color: var(--shell-text-500); }
+.ann-kind-tick { position: absolute; top: 9px; right: 10px; color: var(--shell-primary); }
+
+.ann-field-label { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: var(--shell-text-900); }
+.ann-hint { margin: -4px 0 0; font-size: 12.5px; font-weight: 600; color: var(--tone-d97706); }
+.ann-muted { font-size: 13px; color: var(--shell-text-400); }
+
+/* ---- role chips ---- */
+.ann-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.ann-chip {
+  display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--shell-line-200); background: var(--shell-surface); color: var(--shell-text-700); font-size: 13px; font-weight: 600;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+.ann-chip i { font-style: normal; font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--shell-tint-200); color: var(--shell-text-500); }
+.ann-chip:hover { border-color: var(--shell-primary); }
+.ann-chip:focus-visible { outline: 2px solid var(--shell-primary-soft); outline-offset: 2px; }
+.ann-chip.is-on { background: var(--shell-primary); border-color: var(--shell-primary); color: var(--shell-on-primary); }
+.ann-chip.is-on i { background: rgba(255, 255, 255, 0.22); color: inherit; }
+
+/* ---- narrowing ---- */
+.ann-narrow { padding: 12px 14px 14px; border-radius: 12px; border: 1px dashed var(--shell-line-300); background: var(--shell-tint-50); }
+.ann-narrow-head { margin-bottom: 10px; font-size: 13px; font-weight: 700; color: var(--shell-text-900); }
+.ann-narrow-head span { font-weight: 400; font-size: 12px; color: var(--shell-text-400); }
+.ann-narrow .ann-field-label { font-size: 12.5px; color: var(--shell-text-500); }
+
+/* ---- people ---- */
+.ann-person-option { display: flex; flex-direction: column; line-height: 1.3; }
+.ann-person-option small { font-size: 12px; color: var(--shell-text-500); }
+.ann-people { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; list-style: none; }
+.ann-people li { display: flex; align-items: center; gap: 9px; padding: 6px 6px 6px 8px; border-radius: 10px; border: 1px solid var(--shell-line-150); background: var(--shell-surface); }
+.ann-person-name { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; }
+.ann-person-name small { font-size: 11.5px; font-weight: 400; color: var(--shell-text-500); }
+.ann-people button { flex: none; display: inline-flex; padding: 4px; border: 0; border-radius: 50%; background: transparent; color: var(--shell-text-400); cursor: pointer; }
+.ann-people button:hover { background: var(--shell-tint-200); color: var(--shell-text-900); }
+.ann-avatar {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+  background: var(--shell-tint-200); color: var(--shell-primary); border: 2px solid var(--shell-surface); font-size: 10.5px; font-weight: 700;
+}
+
+/* ---- live preview ---- */
+.ann-reach { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--shell-line-150); background: var(--shell-surface); box-shadow: 0 14px 30px -22px color-mix(in srgb, var(--shell-side) 45%, transparent); transition: opacity 160ms ease; }
+.ann-reach.is-loading { opacity: 0.6; }
+.ann-reach-count { display: flex; align-items: baseline; gap: 8px; }
+.ann-reach-count b { font-size: 34px; line-height: 1; font-weight: 800; color: var(--shell-primary); font-variant-numeric: tabular-nums; }
+.ann-reach-count span { font-size: 13px; font-weight: 600; color: var(--shell-text-700); }
+.ann-reach-label { margin-top: 4px; font-size: 12.5px; color: var(--shell-text-500); overflow-wrap: anywhere; }
+.ann-reach-empty { margin: 0; font-size: 13px; line-height: 1.5; color: var(--shell-text-500); }
+.ann-stack { display: flex; align-items: center; margin-top: 12px; }
+.ann-stack .ann-avatar { margin-left: -4px; width: 32px; height: 32px; font-size: 11px; }
+.ann-stack .ann-avatar:first-child { margin-left: 0; }
+.ann-stack-more { margin-left: 8px; font-size: 12px; color: var(--shell-text-500); }
+.ann-channels { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.ann-channel { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--tone-f1f5f9); color: var(--tone-475569); font-size: 11.5px; font-weight: 600; text-decoration: line-through; opacity: 0.8; }
+.ann-channel.is-on { background: rgba(22, 163, 74, 0.12); color: rgb(21, 128, 61); text-decoration: none; opacity: 1; }
+.ann-warn { display: flex; gap: 7px; align-items: flex-start; margin: 12px 0 0; padding: 8px 10px; border-radius: 10px; background: var(--tone-fef3c7); color: var(--tone-d97706); font-size: 12px; font-weight: 600; line-height: 1.4; }
+.ann-warn svg { flex: none; margin-top: 1px; }
+.ann-note-line { margin: 10px 0 0; font-size: 12px; color: var(--shell-text-500); }
+
+.ann-inbox { display: flex; gap: 10px; margin-top: 14px; padding: 12px; border-radius: 14px; border: 1px solid var(--shell-line-150); background: var(--shell-surface); }
+.ann-inbox-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; background: var(--shell-tint-200); color: var(--shell-primary); }
+.ann-inbox-body { min-width: 0; }
+.ann-inbox-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 700; color: var(--shell-text-900); overflow-wrap: anywhere; }
+.ann-inbox-title .is-empty, .ann-inbox-body p.is-empty { color: var(--shell-text-400); font-weight: 500; }
+.ann-inbox-body p { margin: 3px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--shell-text-500); white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.ann-inbox-body small { display: block; margin-top: 6px; font-size: 11px; color: var(--shell-text-400); }
+.ann-flag { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 7px; border-radius: 999px; background: var(--tone-fee2e2); color: var(--tone-dc2626); font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+/* ---- the list ---- */
+.ann-title-btn { width: auto; flex: 0 1 auto; padding: 0; border: 0; background: none; text-align: left; font-weight: 600; color: var(--shell-text-900); cursor: pointer; overflow-wrap: anywhere; }
+.ann-title-btn:hover { color: var(--shell-primary); text-decoration: underline; }
+.ann-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ann-aud { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ann-aud-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 8px; background: var(--shell-tint-200); color: var(--shell-primary); }
+.ann-aud-text { min-width: 0; line-height: 1.3; }
+.ann-aud-text div { overflow-wrap: anywhere; }
+.ann-detail-grid { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px 12px; margin: 0; font-size: 13.5px; }
+.ann-detail-grid dt { font-weight: 500; color: var(--shell-text-500); }
+.ann-detail-grid dd { margin: 0; color: var(--shell-text-900); overflow-wrap: anywhere; }
+.ann-detail-message { margin: 14px 0 18px; padding: 14px 16px; border-radius: 12px; background: var(--shell-tint-50); border: 1px solid var(--shell-line-150); white-space: pre-line; overflow-wrap: anywhere; line-height: 1.55; font-size: 14px; }
+
+@media (max-width: 575.98px) { .ann-kinds { grid-template-columns: minmax(0, 1fr); } }

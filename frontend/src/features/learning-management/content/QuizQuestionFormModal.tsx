@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Button, Checkbox, Form, Input, Radio } from 'antd'
 import { Select } from '../../../components/ui/Select'
-import { HelpCircle, Plus, Trash2 } from 'lucide-react'
+import { HelpCircle, ListChecks, Plus, Trash2 } from 'lucide-react'
 import { BrandModal } from '../../../components/ui/BrandModal'
 import { scrollToFirstError } from '../../../components/ui/scrollToError'
-import { FieldLabel as L, FormButtons } from '../../../components/ui/FieldLabel'
+import { FieldLabel as L } from '../../../components/ui/FieldLabel'
+import { FormSection } from './CourseFormLayout'
 import { createQuizQuestion, updateQuizQuestion } from '../../../api/authoring'
 import type { ContentQuizQuestion, CourseDetail, QuizType, TenantQuizInput } from '../../../api/types'
 import { useNotify } from '../../../hooks/useNotify'
@@ -71,10 +72,11 @@ function AnswersInput({ type, value, onChange, rowErrors = {} }: { type: QuizTyp
     <div>
       <div className="d-flex flex-column gap-2">
         {answers.options.map((opt, i) => (
-          <div key={i} className="d-flex align-items-center gap-2">
+          <div key={i} className={`qa-row${answers.correct.includes(i) ? ' is-correct' : ''}`}>
             {type === 'multi choice'
               ? <Checkbox checked={answers.correct.includes(i)} onChange={() => toggle(i)} aria-label={`Option ${i + 1} is correct`} />
               : <Radio checked={answers.correct[0] === i} onChange={() => set({ correct: [i] })} aria-label={`Option ${i + 1} is correct`} />}
+            <span className="qa-letter" aria-hidden="true">{String.fromCharCode(65 + i)}</span>
             <div className="flex-grow-1">
               <Input aria-label={`Option ${i + 1}`} value={opt} onChange={(e) => setOption(i, e.target.value)} status={rowErrors[i] ? 'error' : undefined} placeholder={`Enter option ${i + 1}`} />
               {rowErrors[i] && <div data-field-error style={{ fontSize: 12, lineHeight: '16px', color: 'var(--tone-dc2626)', marginTop: 6 }}>{rowErrors[i]}</div>}
@@ -205,10 +207,12 @@ export function QuizQuestionFormModal({
       subtitle="A question for a course quiz"
       icon={<HelpCircle size={20} />}
       footer={null}
+      className="cf-modal"
+      width={1100}
       onCancel={busy ? undefined : onClose}
       destroyOnHidden
     >
-      {/* Same popup size as the module form (860px wide, fixed minimum height), buttons pinned to the bottom. */}
+      {/* Same popup look as the module form: the question and its answers side by side, buttons pinned to the bottom. */}
       <Form<Values>
         form={form}
         layout="vertical"
@@ -218,72 +222,79 @@ export function QuizQuestionFormModal({
         initialValues={initial}
         onFinish={() => void submit()}
         onFinishFailed={() => { setRowErrors(checkAnswers(form.getFieldValue('type'), form.getFieldValue('answers')).rows); showFirstError() }}
-        className="d-flex flex-column gap-3"
-        style={{ minHeight: 'min(678px, calc(100vh - 240px))' }}
+        className="d-flex flex-column"
+        style={{ minHeight: 'min(640px, calc(100vh - 190px))' }}
       >
-        <div className="row g-3">
-          <div className="col-md-6">
-            <Form.Item label={<L label="Course" required />}>
-              <Select aria-label="Course" disabled value={course.id} options={[{ value: course.id, label: course.name }]} />
-            </Form.Item>
-          </div>
-          <div className="col-md-6">
-            <Form.Item name="category" label={<L label="Category" />} rules={[{ max: 80, message: 'Category must be 80 characters or fewer.' }]}>
-              <Input placeholder="Enter category" />
-            </Form.Item>
-          </div>
-        </div>
+        <div className="cf-sections cf-two">
+          <FormSection id="question" icon={<HelpCircle size={18} />} title="Question" note="What learners are asked, and what it is worth">
+            <div className="row g-3">
+              <div className="col-md-6">
+                <Form.Item label={<L label="Course" required />}>
+                  <Select aria-label="Course" disabled value={course.id} options={[{ value: course.id, label: course.name }]} />
+                </Form.Item>
+              </div>
+              <div className="col-md-6">
+                <Form.Item name="category" label={<L label="Category" />} rules={[{ max: 80, message: 'Category must be 80 characters or fewer.' }]}>
+                  <Input placeholder="Enter category" />
+                </Form.Item>
+              </div>
+            </div>
 
-        <Form.Item
-          name="text"
-          label={<L label="Question" required />}
-          rules={[{ validator: (_, v: string) => { const n = (v ?? '').trim().length; return reject(n === 0 ? 'Question text is required.' : n < 3 ? 'Question text must be at least 3 characters.' : n > 1000 ? 'Question text must be 1000 characters or fewer.' : null) } }]}
-        >
-          <Input.TextArea rows={3} placeholder="Enter question text" />
-        </Form.Item>
-
-        <div className="row g-3">
-          <div className="col-md-6">
-            <Form.Item name="type" label={<L label="Type" />}>
-              <Select aria-label="Question Type" options={TYPE_OPTIONS} onChange={changeType} />
-            </Form.Item>
-          </div>
-          <div className="col-md-6">
             <Form.Item
-              name="marks"
-              label={<L label="Marks" />}
-              rules={[{ validator: (_, v: string) => reject(/^\d+$/.test((v ?? '').trim()) && Number(v) >= 1 && Number(v) <= 100 ? null : 'Marks must be a whole number from 1 to 100.') }]}
+              name="text"
+              label={<L label="Question" required />}
+              rules={[{ validator: (_, v: string) => { const n = (v ?? '').trim().length; return reject(n === 0 ? 'Question text is required.' : n < 3 ? 'Question text must be at least 3 characters.' : n > 1000 ? 'Question text must be 1000 characters or fewer.' : null) } }]}
             >
-              <Input inputMode="numeric" maxLength={3} />
+              <Input.TextArea rows={3} placeholder="Enter question text" />
             </Form.Item>
-          </div>
+
+            <div className="row g-3">
+              <div className="col-md-6">
+                <Form.Item name="type" label={<L label="Type" />}>
+                  <Select aria-label="Question Type" options={TYPE_OPTIONS} onChange={changeType} />
+                </Form.Item>
+              </div>
+              <div className="col-md-6">
+                <Form.Item
+                  name="marks"
+                  label={<L label="Marks" />}
+                  rules={[{ validator: (_, v: string) => reject(/^\d+$/.test((v ?? '').trim()) && Number(v) >= 1 && Number(v) <= 100 ? null : 'Marks must be a whole number from 1 to 100.') }]}
+                >
+                  <Input inputMode="numeric" maxLength={3} />
+                </Form.Item>
+              </div>
+            </div>
+          </FormSection>
+
+          <FormSection id="answers" icon={<ListChecks size={18} />} title="Answers" note="The choices, the correct one and why">
+            <Form.Item
+              name="answers"
+              label={
+                <L
+                  label={type === 'true false' ? 'Correct Answer' : 'Options'}
+                  required
+                  hint={type === 'multi choice' ? 'Tick every correct answer (at least two)' : type === 'single choice' ? 'Select the radio button next to the correct answer' : undefined}
+                />
+              }
+              rules={[({ getFieldValue }) => ({ validator: (_, v: Answers) => { const r = checkAnswers(getFieldValue('type'), v); return r.whole ? reject(r.whole) : Object.keys(r.rows).length ? Promise.reject(new Error('')) : Promise.resolve() } })]}
+            >
+              <AnswersInput type={type} rowErrors={rowErrors} />
+            </Form.Item>
+
+            <Form.Item name="explanation" label={<L label="Explanation" optional hint="Shown to learners after grading." />} rules={[{ max: 1000, message: 'Explanation must be 1000 characters or fewer.' }]}>
+              <Input.TextArea rows={3} placeholder="Enter explanation" />
+            </Form.Item>
+          </FormSection>
         </div>
 
-        <Form.Item
-          name="answers"
-          label={
-            <L
-              label={type === 'true false' ? 'Correct Answer' : 'Options'}
-              required
-              hint={type === 'multi choice' ? 'Tick every correct answer (at least two)' : type === 'single choice' ? 'Select the radio button next to the correct answer' : undefined}
-            />
-          }
-          rules={[({ getFieldValue }) => ({ validator: (_, v: Answers) => { const r = checkAnswers(getFieldValue('type'), v); return r.whole ? reject(r.whole) : Object.keys(r.rows).length ? Promise.reject(new Error('')) : Promise.resolve() } })]}
-        >
-          <AnswersInput type={type} rowErrors={rowErrors} />
-        </Form.Item>
-
-        <Form.Item name="explanation" label={<L label="Explanation" optional hint="Shown to learners after grading." />} rules={[{ max: 1000, message: 'Explanation must be 1000 characters or fewer.' }]}>
-          <Input.TextArea rows={3} placeholder="Enter explanation" />
-        </Form.Item>
-
-        <div className="mt-auto">
-          <FormButtons>
+        <div className="cf-footer mt-auto">
+          <div className="cf-progress">Fields marked * are required</div>
+          <div className="cf-footer-actions">
             <Button onClick={onClose} disabled={busy}>Cancel</Button>
             <Button type="primary" htmlType="submit" loading={busy}>
               {busy ? 'Saving…' : question ? 'Save Changes' : 'Create Question'}
             </Button>
-          </FormButtons>
+          </div>
         </div>
       </Form>
     </BrandModal>

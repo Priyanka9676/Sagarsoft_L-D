@@ -135,6 +135,17 @@ describe("login", () => {
     restore();
   });
 
+  it("goes on to the page an e-mail linked to after signing in", async () => {
+    const { restore } = await renderApp("/my-learning?ref=email", ALL_PRIVILEGES, {
+      authenticated: false,
+    });
+    await userEvent.type(await screen.findByLabelText("Employee ID or Email"), "admin");
+    await userEvent.type(screen.getByLabelText("Password"), "secret");
+    await userEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    expect(await screen.findByRole("heading", { name: /My Learning/ }, { timeout: 15000 })).toBeInTheDocument();
+    restore();
+  }, 30000);
+
   it("signs in with employee ID or email and password and lands on the dashboard", async () => {
     const { restore, calls } = await renderApp("/my-learning", ALL_PRIVILEGES, {
       authenticated: false,

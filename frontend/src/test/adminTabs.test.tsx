@@ -171,8 +171,8 @@ describe('LMS Admin: the Approvals strip reads the settings', () => {
     const { restore, calls } = await renderApp('/lms-admin?tab=approvals', ALL_PRIVILEGES)
     expect(await screen.findByText('Batch approval is off', {}, T)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Open Settings/ }))
-    expect(await screen.findByText('Require Approval for New Batches', {}, T)).toBeInTheDocument()
-    expect(screen.getByText(/Off — batches are approved automatically/)).toBeInTheDocument()
+    expect(await screen.findByText('Approval Settings', {}, T)).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Automatic enrollment' })).toBeChecked()
     expect(calls.filter((c) => c.path === '/lms/settings')).toHaveLength(1) // the Settings tab used the cached read
     restore()
   }, 30000)
@@ -194,18 +194,18 @@ describe('LMS Admin: Settings', () => {
     const saves: unknown[] = []
     server.use(http.put(url('/lms/settings'), async ({ request }) => { const b = await request.json(); saves.push(b); return HttpResponse.json(b) }))
     const { restore } = await renderApp('/lms-admin?tab=settings', ALL_PRIVILEGES)
-    const toggle = await screen.findByRole('switch', { name: 'Batch Approval Required' }, T)
+    const approval = await screen.findByRole('radio', { name: 'Admin approval' }, T)
     expect(screen.getByRole('button', { name: 'Save Settings' })).toBeDisabled()
     expect(screen.getByText('All changes saved')).toBeInTheDocument()
 
     expect(screen.getByText(/skipped while off/)).toBeInTheDocument() // approval is off: the flow skips the approval step
-    await userEvent.click(toggle)
+    await userEvent.click(approval)
     expect(screen.getByText('Unsaved changes')).toBeInTheDocument()
     expect(screen.queryByText(/skipped while off/)).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(toggle).not.toBeChecked()
+    expect(screen.getByRole('radio', { name: 'Automatic enrollment' })).toBeChecked()
 
-    await userEvent.click(toggle)
+    await userEvent.click(approval)
     await userEvent.click(screen.getByRole('button', { name: 'Save Settings' }))
     await screen.findByText('Settings saved.', {}, T)
     expect(saves).toEqual([{ batchApprovalRequired: true, certValidMonths: 12 }])

@@ -326,10 +326,25 @@ export interface NotificationTestResult {
   toAddr?: string | null;
 }
 
+export type AnnouncementAudienceType = "all" | "roles" | "course" | "people";
+export type AnnouncementPriority = "normal" | "important";
+/** What an announcement was narrowed to (only the lists its audience type uses are filled). */
+export interface AnnouncementAudience {
+  roles: string[];
+  departments: string[];
+  locations: string[];
+  userIds: number[];
+}
 export interface Announcement {
   id: number;
-  courseId: number;
-  courseName: string;
+  audienceType: AnnouncementAudienceType;
+  /** the audience as the list shows it: "Everyone", "Manager, HR · Pune", "Fire Safety · Batch A", "Lina, Liam" */
+  audienceLabel: string;
+  audience: AnnouncementAudience;
+  priority: AnnouncementPriority;
+  /** only for a course announcement */
+  courseId?: number | null;
+  courseName?: string | null;
   batchId?: string | null;
   batchName?: string | null;
   title: string;
@@ -339,11 +354,45 @@ export interface Announcement {
   postedByName?: string | null;
   createdAt: string;
 }
-export interface AnnouncementInput {
-  courseId: number;
+/** Who an announcement is for. `all` and `roles` can be narrowed by departments and locations. */
+export interface AudienceInput {
+  audienceType: AnnouncementAudienceType;
+  courseId?: number;
   batchId?: string | null;
+  roles?: string[];
+  departments?: string[];
+  locations?: string[];
+  userIds?: number[];
+}
+export interface AnnouncementInput extends AudienceInput {
+  priority: AnnouncementPriority;
   title: string;
   message: string;
+}
+/** What posting to an audience would do right now. */
+export interface AudiencePreview {
+  count: number;
+  label: string;
+  /** the first few names */
+  sample: string[];
+  inApp: boolean;
+  /** e-mail is on for this type and a mail account is connected */
+  email: boolean;
+  /** false: the announcement type is switched off in the notification settings */
+  enabled: boolean;
+}
+export interface AudienceOptions {
+  everyone: number;
+  roles: { code: string; name: string; count: number }[];
+  departments: { name: string; count: number }[];
+  locations: { name: string; count: number }[];
+}
+export interface AudiencePerson {
+  id: number;
+  name: string;
+  email?: string | null;
+  department?: string | null;
+  roleName?: string | null;
 }
 
 /** A course's catalog details: what the Course Catalog searches, filters and sorts by (set on the course form). */

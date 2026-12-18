@@ -25,7 +25,7 @@ export async function login(body: LoginBody): Promise<Me> {
 export const getSsoConfig = (signal?: AbortSignal) => get<{ enabled: boolean }>(authPaths.AUTH_SSO_CONFIG, { auth: false, signal })
 
 /** Where "Sign in with Microsoft" sends the browser (a page load, not an API call); the server brings it back here. */
-export const ssoLoginUrl = () => buildUrl(authPaths.AUTH_SSO_LOGIN, { returnTo: window.location.origin })
+export const ssoLoginUrl = (path = '') => buildUrl(authPaths.AUTH_SSO_LOGIN, { returnTo: window.location.origin + path })
 
 export async function logout(): Promise<void> {
   try {

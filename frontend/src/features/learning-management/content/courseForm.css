@@ -1,5 +1,6 @@
-/* The New / Edit Course popup: pinned step bar, one card per section, pinned footer. */
-.ant-modal.brand-modal.course-form-modal .ant-modal-body { padding: 0 !important; background: var(--shell-page); }
+/* The course, module and question popups: one card per section and a pinned footer (the course form adds a step
+   bar and a live preview). */
+.ant-modal.brand-modal.cf-modal .ant-modal-body { padding: 0 !important; background: var(--shell-page); }
 
 /* ---- step bar ---- */
 .cf-steps {
@@ -58,6 +59,9 @@
 .kw-box:focus-within { border-color: var(--shell-primary); box-shadow: 0 0 0 2px color-mix(in srgb, var(--shell-primary) 14%, transparent); }
 .kw-box input { flex: 1 1 200px; min-width: 0; height: 28px; padding: 0 4px; border: 0; outline: 0; background: transparent; font-size: 14px; color: var(--shell-text-900); }
 .kw-box input::placeholder { color: var(--tone-a8aeb8); font-size: 13px; }
+.kw-icon { flex: none; margin-left: 2px; color: var(--shell-text-400); }
+.kw-how { margin-left: auto; }
+@media (max-width: 575.98px) { .kw-how { display: none; } }
 .kw-chip {
   display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 11px; border-radius: 999px;
   background: var(--shell-tint-200); color: var(--shell-primary); font-size: 12.5px; font-weight: 600;
@@ -76,3 +80,39 @@
   .cf-section { padding: 14px; }
   .cf-progress-bar { width: 70px; }
 }
+
+/* ---- course form: fields on the left, the card as learners will see it on the right ---- */
+.cf-layout { display: grid; grid-template-columns: minmax(0, 1fr) 312px; align-items: start; }
+.cf-preview { position: sticky; top: 57px; padding: 16px 20px 16px 0; }
+.cf-preview-label { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--shell-text-400); }
+.cf-card { overflow: hidden; border-radius: 16px; border: 1px solid var(--shell-line-150); background: var(--shell-surface); box-shadow: 0 14px 30px -20px color-mix(in srgb, var(--shell-side) 45%, transparent); }
+.cf-card-cover { display: flex; align-items: center; justify-content: center; aspect-ratio: 2 / 1; background: var(--shell-tint-200); color: var(--shell-primary); }
+.cf-card-cover img { width: 100%; height: 100%; object-fit: cover; }
+.cf-card-body { padding: 12px 14px 14px; }
+.cf-card-kicker { font-size: 11px; font-weight: 700; color: var(--shell-primary); }
+.cf-card-name { margin: 3px 0 0; font-size: 15px; font-weight: 700; color: var(--shell-text-900); overflow-wrap: anywhere; }
+.cf-card-name.is-empty { color: var(--shell-text-400); font-weight: 500; }
+.cf-card-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; font-size: 12px; color: var(--shell-text-500); }
+.cf-card-meta .code { padding: 0 7px; border-radius: 6px; background: var(--shell-tint-100); font-size: 11px; font-weight: 600; }
+.cf-card-desc { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--shell-text-500); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cf-card ul { margin: 10px 0 0; padding: 0; list-style: none; font-size: 12px; color: var(--shell-text-700); }
+.cf-card li { display: flex; gap: 7px; margin-top: 4px; overflow-wrap: anywhere; }
+.cf-card li svg { flex: none; margin-top: 3px; color: rgb(22, 163, 74); }
+.cf-card .kwt { margin-top: 10px; }
+.cf-preview-note { margin: 8px 2px 0; font-size: 12px; color: var(--shell-text-400); }
+@media (max-width: 1099.98px) {
+  .cf-layout { grid-template-columns: minmax(0, 1fr); }
+  .cf-preview { display: none; }
+}
+
+/* ---- question popup: lettered options, the correct one marked ---- */
+.qa-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; border-radius: 12px; border: 1px solid var(--shell-line-150); transition: border-color 140ms ease, background 140ms ease; }
+.qa-row.is-correct { border-color: rgba(22, 163, 74, 0.55); background: rgba(22, 163, 74, 0.07); }
+.qa-row .ant-radio-wrapper, .qa-row .ant-checkbox-wrapper { margin: 0; }
+.qa-letter { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; background: var(--shell-tint-200); color: var(--shell-primary); font-size: 11.5px; font-weight: 700; }
+.qa-row.is-correct .qa-letter { background: rgb(22, 163, 74); color: #fff; }
+
+/* ---- module and question popups: two columns, so the whole form is on screen ---- */
+.cf-sections.cf-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.cf-sections.cf-two.is-wide-right { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
+@media (max-width: 991.98px) { .cf-sections.cf-two, .cf-sections.cf-two.is-wide-right { grid-template-columns: minmax(0, 1fr); } }

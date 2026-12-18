@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { DatePicker, Segmented } from 'antd'
 import dayjs, { type Dayjs } from 'dayjs'
-import { ArrowRight, BookOpen, ClipboardCheck, Clock3, FileCheck2, Target, TriangleAlert } from 'lucide-react'
+import { ArrowRight, BellRing, BookOpen, ChevronDown, ClipboardCheck, Clock3, FileCheck2, Target, TriangleAlert } from 'lucide-react'
 import { myPendingPolicies } from '../../api/hrPolicies'
 import { searchCourses } from '../../api/learning'
 import { getMyLearning } from '../../api/self'
@@ -17,6 +17,9 @@ import { Cover } from './Cover'
 import { EmployeeCalendar } from './EmployeeCalendar'
 import { CategoryColumns, LearningActivity, StatusDonut } from './EmployeeCharts'
 import { PERIODS, dueOf, inRange, rangeOf, type Period } from './employeeCourses'
+
+/** How many waiting items show before "Show all", so the page still fits one screen. */
+const ATTENTION_SHOWN = 6
 
 const day = (date: string) => dayjs(date).format('D MMM YYYY')
 const greeting = (hour: number) => (hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening')
@@ -44,7 +47,7 @@ function CatalogCard({ course }: { course: CourseSearchItem }) {
 }
 
 /** One thing waiting on the employee: a policy to acknowledge or a course to give feedback on. */
-interface Task { key: string; title: string; detail: string; to: string; action: string; label: string; policy: boolean }
+interface Task { key: string; title: string; kind: string; version?: string; to: string; action: string; label: string; policy: boolean }
 
 /** Ready-made date ranges in the custom picker. */
 function datePresets(): { label: string; value: [Dayjs, Dayjs] }[] {
@@ -69,6 +72,8 @@ export function EmployeeDashboard() {
   const browses = has(P.catalogView)
   const catalog = useQuery((signal) => searchCourses({ sort: 'popularity', page: 1, pageSize: 15 }, signal), 'employee-home-catalog', browses)
   const latest = useQuery((signal) => searchCourses({ sort: 'published', order: 'desc', page: 1, pageSize: 15 }, signal), 'employee-home-newest', browses)
+  const [allTasks, setAllTasks] = useState(false)
+  const [taskKind, setTaskKind] = useState<'all' | 'policy' | 'feedback'>('all')
   const [period, setPeriod] = useState<Period>('all')
   const [custom, setCustom] = useState<[Dayjs, Dayjs]>(() => [dayjs().subtract(1, 'month'), dayjs()])
 
@@ -98,14 +103,17 @@ export function EmployeeDashboard() {
 
   const tasks: Task[] = [
     ...(policies.data ?? []).map((p) => ({
-      key: `p${p.versionId}`, title: p.policyName, detail: `Mandatory policy · v${p.versionNumber}`,
+      key: `p${p.versionId}`, title: p.policyName, kind: 'Mandatory policy', version: `v${p.versionNumber}`,
       to: `/hr-policies/view/${p.versionId}`, action: 'Review', label: `Review & Acknowledge ${p.policyName}`, policy: true,
     })),
     ...(has(P.feedbackSubmit) ? completed.filter((i) => !i.feedbackSubmitted) : []).map((i) => ({
-      key: `f${i.enrollmentId}`, title: i.courseName, detail: 'Training feedback',
+      key: `f${i.enrollmentId}`, title: i.courseName, kind: 'Training feedback',
       to: feedbackPath(i.enrollmentId), action: 'Give feedback', label: `Submit Feedback for ${i.courseName}`, policy: false,
     })),
   ]
+  const policyTasks = tasks.filter((t) => t.policy).length
+  const feedbackTasks = tasks.length - policyTasks
+  const listed = tasks.filter((t) => taskKind === 'all' || (taskKind === 'policy') === t.policy)
   const waiting = [todo.length ? `${todo.length} ${todo.length === 1 ? 'course' : 'courses'} to finish` : 'no courses waiting']
   if (tasks.length) waiting.push(`${tasks.length} ${tasks.length === 1 ? 'item that needs' : 'items that need'} your attention`)
 
@@ -156,19 +164,58 @@ export function EmployeeDashboard() {
       )}
 
       {tasks.length > 0 && (
-        <section className="eh-attention">
-          <h2>Needs Your Attention</h2>
-          <ul>
-            {tasks.map((t) => (
-              <li key={t.key}>
-                <span className={`eh-icon ${t.policy ? 'is-green' : 'is-amber'}`} aria-hidden="true">
-                  {t.policy ? <FileCheck2 size={18} /> : <ClipboardCheck size={18} />}
-                </span>
-                <span className="eh-tile-text"><strong>{t.title}</strong><span>{t.detail}</span></span>
-                <Link to={t.to} className="eh-tile-button" aria-label={t.label}>{t.action}</Link>
-              </li>
-            ))}
-          </ul>
+        <section className="eh-attention" aria-labelledby="eh-attention-title">
+          <aside className="eh-attention-side">
+            <span className="eh-attention-mark" aria-hidden="true"><BellRing size={20} /></span>
+            <h2 id="eh-attention-title">Needs Your Attention</h2>
+            <div className="eh-attention-count"><b>{tasks.length}</b><span>{tasks.length === 1 ? 'item' : 'items'} waiting</span></div>
+            <div className="eh-attention-bar" aria-hidden="true">
+              <span className="is-policy" style={{ flexGrow: policyTasks }} />
+              <span className="is-feedback" style={{ flexGrow: feedbackTasks }} />
+            </div>
+            <ul className="eh-attention-split">
+              {policyTasks > 0 && <li><i className="is-policy" />{policyTasks} {policyTasks === 1 ? 'policy' : 'policies'} to acknowledge</li>}
+              {feedbackTasks > 0 && <li><i className="is-feedback" />{feedbackTasks} feedback {feedbackTasks === 1 ? 'form' : 'forms'} to share</li>}
+            </ul>
+          </aside>
+          <div className="eh-attention-main">
+            {policyTasks > 0 && feedbackTasks > 0 && (
+              <Segmented<'all' | 'policy' | 'feedback'>
+                aria-label="Kind of item" size="small" value={taskKind}
+                options={[
+                  { label: `All ${tasks.length}`, value: 'all' },
+                  { label: `Policies ${policyTasks}`, value: 'policy' },
+                  { label: `Feedback ${feedbackTasks}`, value: 'feedback' },
+                ]}
+                onChange={(v) => { setTaskKind(v); setAllTasks(false) }}
+              />
+            )}
+            <ul className="eh-attention-list">
+              {(allTasks ? listed : listed.slice(0, ATTENTION_SHOWN)).map((t, i) => (
+                <li key={t.key} style={{ animationDelay: `${Math.min(i, 8) * 45}ms` }}>
+                  <Link to={t.to} className={`eh-task ${t.policy ? 'is-policy' : 'is-feedback'}`} aria-label={t.label}>
+                    <span className="eh-task-icon" aria-hidden="true">
+                      {t.policy ? <FileCheck2 size={20} /> : <ClipboardCheck size={20} />}
+                    </span>
+                    <span className="eh-task-text">
+                      <strong title={t.title}>{t.title}</strong>
+                      <span className="eh-task-meta">
+                        <em>{t.kind}</em>
+                        {t.version && <small>{t.version}</small>}
+                      </span>
+                    </span>
+                    <span className="eh-task-action" aria-hidden="true">{t.action} <ArrowRight size={14} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {listed.length > ATTENTION_SHOWN && (
+              <button type="button" className="eh-attention-toggle" aria-expanded={allTasks} onClick={() => setAllTasks((v) => !v)}>
+                {allTasks ? 'Show less' : `Show ${listed.length - ATTENTION_SHOWN} more`}
+                <ChevronDown size={14} aria-hidden="true" className={allTasks ? 'is-open' : ''} />
+              </button>
+            )}
+          </div>
         </section>
       )}
 

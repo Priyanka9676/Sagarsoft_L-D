@@ -182,13 +182,47 @@
 .eh-act.is-quiet:hover { color: var(--shell-text-900); background: var(--shell-line-150); filter: none; }
 
 /* ---- Things waiting on the employee ---- */
-.eh-attention { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 8px 14px 8px 18px; border: 1px solid var(--shell-line-150); border-left: 4px solid var(--shell-accent); border-radius: 14px; background: var(--shell-surface); }
-.eh-attention h2 { margin: 0; color: var(--shell-text-900); font-size: 15px; font-weight: 700; }
-.eh .eh-attention ul { display: flex; flex: 1; flex-wrap: wrap; gap: 8px 28px; }
-.eh-attention li { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.eh-attention .eh-icon { width: 36px; height: 36px; }
-.eh-attention .eh-tile-text { flex: initial; margin-right: 6px; }
-.eh-attention .eh-tile-button { height: 32px; }
+.eh-attention { display: grid; grid-template-columns: 270px minmax(0, 1fr); overflow: hidden; border: 1px solid var(--shell-line-150); border-radius: 18px; background: var(--shell-surface); box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05); }
+.eh-attention-side { position: relative; display: flex; flex-direction: column; gap: 10px; padding: 20px; overflow: hidden; color: var(--shell-on-accent); background: linear-gradient(155deg, var(--shell-accent), color-mix(in srgb, var(--shell-accent) 62%, #000)); }
+.eh-attention-side::after { content: ''; position: absolute; right: -50px; bottom: -60px; width: 190px; height: 190px; border-radius: 50%; background: rgba(255, 255, 255, 0.1); pointer-events: none; }
+.eh-attention-side > * { position: relative; z-index: 1; }
+.eh-attention-mark { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: rgba(255, 255, 255, 0.2); }
+.eh-attention h2 { margin: 0; color: inherit; font-size: 15px; font-weight: 700; }
+.eh-attention-count { display: flex; align-items: baseline; gap: 8px; }
+.eh-attention-count b { font-size: 44px; font-weight: 800; line-height: 1; }
+.eh-attention-count span { font-size: 13px; opacity: 0.85; }
+.eh-attention-bar { display: flex; gap: 3px; height: 6px; }
+.eh-attention-bar span { min-width: 0; border-radius: 999px; background: #fff; }
+.eh-attention-bar span.is-feedback { background: #fcd34d; }
+.eh .eh-attention-split { display: flex; flex-direction: column; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 12.5px; }
+.eh-attention-split li { display: flex; align-items: center; gap: 8px; }
+.eh-attention-split i { width: 8px; height: 8px; border-radius: 50%; background: #fff; }
+.eh-attention-split i.is-feedback { background: #fcd34d; }
+.eh-attention-main { display: flex; flex-direction: column; gap: 12px; min-width: 0; padding: 14px 16px 16px; }
+.eh-attention-main > .ant-segmented { align-self: flex-start; }
+.eh-attention-toggle { display: inline-flex; align-items: center; gap: 4px; align-self: center; padding: 5px 14px; border: 1px solid var(--shell-line-200); border-radius: 999px; background: var(--shell-surface); color: var(--shell-text-900); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.eh-attention-toggle:hover { background: var(--shell-line-150); }
+.eh-attention-toggle svg { transition: transform 0.2s; }
+.eh-attention-toggle svg.is-open { transform: rotate(180deg); }
+.eh .eh-attention-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.eh-attention-list > li { display: flex; min-width: 0; animation: eh-task-in 0.35s ease-out both; }
+@keyframes eh-task-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .eh-attention-list > li { animation: none; } }
+.eh-task { --eh-task: var(--tone-16a34a); display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 11px 12px; border: 1px solid var(--shell-line-150); border-radius: 14px; background: var(--shell-surface); text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
+.eh-task.is-feedback { --eh-task: var(--tone-d97706); }
+.eh-task:hover { border-color: color-mix(in srgb, var(--eh-task) 55%, var(--shell-line-150)); background: color-mix(in srgb, var(--eh-task) 4%, var(--shell-surface)); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.09); transform: translateY(-2px); }
+.eh-task:focus-visible { outline: 2px solid var(--shell-accent); outline-offset: 2px; }
+.eh-task-icon { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 42px; height: 42px; border-radius: 12px; color: var(--eh-task); background: color-mix(in srgb, var(--eh-task) 13%, transparent); }
+.eh-task-text { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; }
+.eh-task-text strong { display: -webkit-box; overflow: hidden; color: var(--shell-text-900); font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+.eh-task-meta { display: flex; align-items: center; gap: 6px; }
+.eh-task-meta em { padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--eh-task) 13%, transparent); color: var(--shell-text-900); font-size: 11px; font-style: normal; font-weight: 600; white-space: nowrap; }
+.eh-task-meta small { color: var(--shell-text-500); font-size: 11.5px; font-weight: 600; }
+.eh-task-action { display: inline-flex; flex-shrink: 0; align-items: center; gap: 5px; height: 32px; padding: 0 12px; border-radius: 999px; background: color-mix(in srgb, var(--shell-accent) 12%, transparent); color: var(--shell-accent); font-size: 12.5px; font-weight: 700; white-space: nowrap; transition: background 0.15s, color 0.15s; }
+.eh-task:hover .eh-task-action { background: var(--shell-accent); color: var(--shell-on-accent); }
+.eh-task-action svg { transition: transform 0.15s; }
+.eh-task:hover .eh-task-action svg { transform: translateX(3px); }
+@media (max-width: 900px) { .eh-attention { grid-template-columns: 1fr; } }
 .eh-tile-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .eh-tile-text strong { color: var(--shell-text-900); font-size: 14px; }
 .eh-tile-text span { overflow: hidden; color: var(--shell-text-500); font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }

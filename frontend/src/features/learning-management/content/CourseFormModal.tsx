@@ -7,6 +7,7 @@ import { BrandModal } from '../../../components/ui/BrandModal'
 import { scrollToFirstError } from '../../../components/ui/scrollToError'
 import { FieldLabel } from '../../../components/ui/FieldLabel'
 import { FormSection, StepNav } from './CourseFormLayout'
+import { CourseLivePreview } from './CourseLivePreview'
 import { KeywordsInput } from './KeywordsInput'
 import { defaultCoverUrl } from './courseCover'
 import { createCourse, updateCourse, uploadCover } from '../../../api/authoring'
@@ -147,7 +148,7 @@ function OutcomesInput({ value = [''], onChange, forceShow }: { value?: string[]
 }
 
 /** The cover picker. Uploads the file at once on pick; the returned file name is the form value. */
-function CoverInput({ value, onChange, currentUrl, category, onBusyChange }: { value?: string; onChange?: (v: string | undefined) => void; currentUrl: string | null; category?: string; onBusyChange: (busy: boolean) => void }) {
+function CoverInput({ value, onChange, currentUrl, category, onBusyChange, onPreviewChange }: { value?: string; onChange?: (v: string | undefined) => void; currentUrl: string | null; category?: string; onBusyChange: (busy: boolean) => void; onPreviewChange: (url: string | null) => void }) {
   const notify = useNotify()
   const input = useRef<HTMLInputElement>(null)
   const [preview, setPreview] = useState<string | null>(null)
@@ -165,7 +166,9 @@ function CoverInput({ value, onChange, currentUrl, category, onBusyChange }: { v
     onBusyChange(true)
     try {
       const { coverImage } = await uploadCover(file)
-      setPreview(URL.createObjectURL(file))
+      const url = URL.createObjectURL(file)
+      setPreview(url)
+      onPreviewChange(url)
       onChange?.(coverImage)
     } catch (e) {
       setProblem(e instanceof Error ? e.message : 'The upload failed.')
@@ -176,7 +179,7 @@ function CoverInput({ value, onChange, currentUrl, category, onBusyChange }: { v
       if (input.current) input.current.value = '' // lets the same file be chosen again
     }
   }
-  const remove = () => { setPreview(null); setProblem(''); onChange?.(undefined) }
+  const remove = () => { setPreview(null); onPreviewChange(null); setProblem(''); onChange?.(undefined) }
 
   const shown = preview ?? (value === undefined ? currentUrl : null)
   return (
@@ -264,6 +267,7 @@ export function CourseFormModal({
   const category = Form.useWatch('category', form)
   const includeAssessment = Form.useWatch('includeAssessment', form) ?? initial.includeAssessment
   const [submitted, setSubmitted] = useState(false)
+  const [coverPreview, setCoverPreview] = useState<string | null>(null)
   // Fields are checked when left; once a field shows an error it is re-checked on every change until it is fixed.
   const recheck = (changed: Partial<Values>) => {
     const names = (Object.keys(changed) as (keyof Values)[]).filter((n) => form.getFieldError(n).length > 0)
@@ -367,13 +371,14 @@ export function CourseFormModal({
       subtitle={course ? `${course.code} · manual content course` : 'Author a manually-built course for the catalog'}
       icon={<BookOpen size={20} />}
       footer={null}
-      width={920}
-      className="course-form-modal"
+      width={1200}
+      className="cf-modal"
       onCancel={busy ? undefined : onClose}
       destroyOnHidden
     >
       <Form<Values> form={form} layout="vertical" requiredMark={false} validateTrigger="onBlur" onValuesChange={recheck} initialValues={initial} onFinish={() => void submit()} onFinishFailed={() => { setSubmitted(true); showFirstError() }}>
         <StepNav steps={steps} />
+        <div className="cf-layout">
         <div className="cf-sections">
           <FormSection id="basics" icon={<FileText size={18} />} title="Basic Details" note="The name, code and category learners see first">
             <div className="row g-3">
@@ -532,9 +537,23 @@ export function CourseFormModal({
               name="coverImage"
               label={<L label="Upload Image" optional hint={course ? 'Leave blank to keep the current image.' : 'Without an upload, the course uses the default cover for its category.'} />}
             >
-              <CoverInput currentUrl={absoluteUrl(course?.coverImageUrl)} category={category} onBusyChange={setUploading} />
+              <CoverInput currentUrl={absoluteUrl(course?.coverImageUrl)} category={category} onBusyChange={setUploading} onPreviewChange={setCoverPreview} />
             </Form.Item>
           </FormSection>
+        </div>
+
+        <CourseLivePreview
+          name={now.name ?? ''}
+          code={now.code ?? ''}
+          category={now.category}
+          level={now.level}
+          deliveryMode={now.deliveryMode}
+          description={now.description ?? ''}
+          outcomes={now.learningOutcomes ?? []}
+          keywords={now.keywords ?? []}
+          durationHours={now.durationHours ?? ''}
+          cover={coverPreview ?? absoluteUrl(course?.coverImageUrl) ?? (now.category ? defaultCoverUrl(now.category) : null)}
+        />
         </div>
 
         <div className="cf-footer">

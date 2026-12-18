@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Tooltip } from 'antd'
-import { Pencil, Eye } from 'lucide-react'
+import { Pencil, Eye, Layers } from 'lucide-react'
 import type { CourseDetail } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
 import { P } from '../../../auth/privileges'
@@ -15,7 +15,8 @@ import { ContentTable } from './ContentTable'
 import { CoursePicker } from './CoursePicker'
 import { CourseSummary } from './CourseSummary'
 import { isLocked } from './courseApproval'
-import { moduleKindLabel } from './courseCover'
+import { moduleKindLabel, moduleTypeIcon } from './courseCover'
+import './courseContent.css'
 import { ModuleFormModal, type CourseModule } from './ModuleFormModal'
 import { useFitRows } from './useFitRows'
 
@@ -93,9 +94,30 @@ export function ModulesTab({
             pageSize={pageSize}
             rowKey="id"
             dataSource={rows}
-            locale={{ emptyText: 'No modules yet for this course.' }}
+            locale={{
+              emptyText: (
+                <div className="cc-empty">
+                  <Layers size={30} aria-hidden="true" />
+                  <strong>{query || filter !== 'All' ? 'No modules match' : 'No modules yet for this course.'}</strong>
+                  <span>{query || filter !== 'All' ? 'Clear the search or choose All.' : 'Use New Module to add the first one.'}</span>
+                </div>
+              ),
+            }}
             columns={[
-              { title: 'Title', dataIndex: 'title', render: (title: string) => <span>{title}</span> },
+              {
+                title: 'Title',
+                dataIndex: 'title',
+                render: (title: string, m: CourseModule) => {
+                  const Icon = moduleTypeIcon(m.type)
+                  return (
+                    <div className="mt-title">
+                      <span className="mt-num">{m.order}</span>
+                      <span className="mt-icon" aria-hidden="true"><Icon size={16} /></span>
+                      <span className="mt-name" title={title}>{title}</span>
+                    </div>
+                  )
+                },
+              },
               {
                 title: 'Type',
                 width: 120,

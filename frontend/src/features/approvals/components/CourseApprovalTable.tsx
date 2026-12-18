@@ -42,7 +42,13 @@ export function CourseApprovalTable({ rows, loading, canDecide, onView, onApprov
         },
         {
           title: 'Content', width: '13%', key: 'content',
-          render: (_: unknown, c: CourseApproval) => <span className="tenant-muted">{c.moduleCount} module{c.moduleCount === 1 ? '' : 's'}, {c.questionCount} question{c.questionCount === 1 ? '' : 's'}</span>,
+          // one line each, so the column stays inside its width on narrower screens and never runs into "Requested"
+          render: (_: unknown, c: CourseApproval) => (
+            <div className="tenant-muted">
+              <div>{c.moduleCount} module{c.moduleCount === 1 ? '' : 's'}</div>
+              <div>{c.questionCount} question{c.questionCount === 1 ? '' : 's'}</div>
+            </div>
+          ),
         },
         { title: 'Requested', width: '13%', key: 'requested', render: (_: unknown, c: CourseApproval) => <WhoWhen at={c.requestedAt} by={c.requestedBy} /> },
         { title: 'Decision', width: '13%', key: 'decision', render: (_: unknown, c: CourseApproval) => <WhoWhen at={c.decidedAt} by={c.decidedBy} /> },

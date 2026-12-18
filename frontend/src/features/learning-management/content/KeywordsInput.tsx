@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from 'react'
 import { Button } from 'antd'
-import { Plus, X } from 'lucide-react'
+import { Plus, Tag, X } from 'lucide-react'
 import { KEYWORD_MAX, KEYWORDS_MAX, normalizeTags } from './courseValidation'
 
 /**
@@ -26,6 +26,7 @@ export function KeywordsInput({ value = [], onChange }: { value?: string[]; onCh
   return (
     <div>
       <div className="kw-box">
+        <Tag size={15} className="kw-icon" aria-hidden="true" />
         {value.map((k, i) => (
           <span className="kw-chip" key={k}>
             {k}
@@ -49,6 +50,7 @@ export function KeywordsInput({ value = [], onChange }: { value?: string[]; onCh
           {Array.from({ length: KEYWORDS_MAX }, (_, i) => <i key={i} className={i < value.length ? 'is-on' : ''} />)}
         </span>
         <span>{Math.min(value.length, KEYWORDS_MAX)} of {KEYWORDS_MAX} keywords</span>
+        <span className="kw-how">Enter or comma adds · Backspace removes</span>
       </div>
     </div>
   )

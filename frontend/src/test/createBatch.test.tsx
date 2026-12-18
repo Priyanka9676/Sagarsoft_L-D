@@ -87,6 +87,7 @@ async function openModal(withCourse = true) {
   const r = await renderApp('/lms-admin', ALL_PRIVILEGES)
   await userEvent.click(await screen.findByRole('button', { name: /Create Schedule/ }))
   const dialog = await screen.findByRole('dialog')
+  await pick('Organisation', 'Tech Org') // the organisation comes first; the other filters wait for it
   if (withCourse) await pick('Course', 'Workplace Safety')
   return { ...r, dialog }
 }
@@ -153,24 +154,35 @@ describe('create batch: location -> department -> users', () => {
     const s = setup()
     const { restore } = await openModal()
     await waitFor(() => expect(s.userQueries.length).toBeGreaterThan(0))
+    expect(s.userQueries[0]).toMatchObject({ org: 'Tech' })
     expect(s.userQueries[0]).not.toHaveProperty('band')
-    // several bands at once
-    await pick('Band', 'Doer')
-    await pick('Band', 'Trainee')
-    await waitFor(() => expect(s.userQueries.some((q) => q.band === 'Doer,Trainee')).toBe(true))
-    // choosing an organisation drops the band it does not have
-    await pick('Organisation', 'Tech Org')
-    await userEvent.click(screen.getByRole('combobox', { name: 'Band' }))
     // only the bands the Tech organisation has
-    const option = await waitFor(() => {
-      const found = optionRows().find((r) => r.textContent === 'Doer')
-      expect(found).toBeTruthy()
-      return found!
-    })
-    expect(option).toBeInTheDocument()
+    await pick('Band', 'Doer')
+    await userEvent.click(screen.getByRole('combobox', { name: 'Band' }))
+    await waitFor(() => expect(optionRows().map((r) => r.textContent)).not.toContain('Trainee'))
     await pick('Grade', 'G2 · Engineer')
     await waitFor(() => expect(s.userQueries.some((q) => q.org === 'Tech' && q.band === 'Doer' && q.grade === 'G2')).toBe(true))
+    // choosing another organisation drops the band it does not have
+    await pick('Organisation', 'Support Org')
+    await waitFor(() => expect(s.userQueries.some((q) => q.org === 'Support' && !('band' in q))).toBe(true))
     restore()
+  })
+
+  it('has no All option for Organisation and keeps the other filters off until one is chosen', async () => {
+    setup()
+    const r = await renderApp('/lms-admin', ALL_PRIVILEGES)
+    await userEvent.click(await screen.findByRole('button', { name: /Create Schedule/ }))
+    await screen.findByRole('dialog')
+    for (const n of ['Location', 'Department', 'Band', 'Grade']) expect(screen.getByRole('combobox', { name: n })).toBeDisabled()
+    await userEvent.click(screen.getByRole('combobox', { name: 'Organisation' }))
+    await waitFor(() => expect(optionRows().map((o) => o.textContent)).toEqual(['Tech Org', 'Support Org']))
+    await userEvent.click(optionRows()[0])
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Location' })).toBeEnabled())
+    // the grades depend on the band: Grade stays off until a band is picked, and clearing the bands switches it off again
+    expect(screen.getByRole('combobox', { name: 'Grade' })).toBeDisabled()
+    await pick('Band', 'Doer')
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Grade' })).toBeEnabled())
+    r.restore()
   })
 
   it('disables already-assigned users, tags them, and shows the summary counts', async () => {
@@ -219,7 +231,8 @@ describe('create batch: location -> department -> users', () => {
     const { restore } = await openModal()
     await userEvent.type(screen.getByLabelText('Batch Name'), 'Hand picked')
     await pick('Select Users', 'Anna Free')
-    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    // the pill under the field (the open dropdown's own panel also counts what is picked)
+    expect(document.querySelector('.batch-selected-pill')).toHaveTextContent('1 selected')
     expect(screen.getByText('1 will be added | 8 already assigned (skipped)')).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: /Select all eligible/ })).not.toBeInTheDocument()
     const [start, end] = screen.getAllByPlaceholderText(/Start date|End date/)

@@ -4,7 +4,7 @@ import { Tooltip } from 'antd'
 import { Select } from '../../../components/ui/Select'
 import {
   AlertTriangle, Award, BookOpen, Ban, Check, CheckCircle2, ChevronDown, ChevronRight, Clock, Eye,
-  HelpCircle, Layers, LayoutGrid, List, Pencil, Plus, ShieldCheck, Target,
+  HelpCircle, Languages, Layers, LayoutGrid, List, MonitorPlay, Pencil, Plus, ShieldCheck, Target, UserRound,
 } from 'lucide-react'
 import type { CourseDetail as Course } from '../../../api/types'
 import { useAuth } from '../../../auth/AuthContext'
@@ -19,6 +19,8 @@ import { ContentCoursePreview, hasFinalAssessment } from '../ContentCoursePrevie
 import { approvalOf, courseStateLabel as statusText } from './courseApproval'
 import { CourseCertificate } from './CourseCertificate'
 import { courseCoverUrl, moduleKindLabel, moduleTypeIcon } from './courseCover'
+import { KeywordTags } from './KeywordTags'
+import './courseContent.css'
 import { useTemplateName } from './useTemplateName'
 import { DEFAULT_GROUP_STYLE, FALLBACK_STYLES, GROUP_STYLE } from './courseGroups'
 
@@ -154,6 +156,7 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus, onAddModules }: {
         </div>
         {hasNoModules(course) && <p className="chp-warn"><AlertTriangle size={14} aria-hidden="true" /> {NO_MODULES_TEXT}</p>}
         {course.description && <p className="chp-desc">{course.description}</p>}
+        <KeywordTags keywords={course.keywords} />
 
         {outcomes.length > 0 && (
           <div className="chp-block">
@@ -223,8 +226,10 @@ function GridCard({ course, onPreview, onEdit, onToggleStatus, onAddModules }: {
         <h3 className="course-grid-name">{course.name}</h3>
         <div className="course-grid-sub">
           <span className="course-grid-code">{course.code}</span>
-          {course.level && <span style={{ color: 'var(--shell-text-400)' }}>{course.level}</span>}
+          <span className="course-grid-mode">{[course.level, course.deliveryMode].filter(Boolean).join(' · ')}</span>
         </div>
+        {course.description && <p className="course-grid-desc">{course.description}</p>}
+        <KeywordTags keywords={course.keywords} max={3} />
         <div className="course-grid-facts">
           {facts.map(([icon, value, label]) => (
             <span key={label || 'duration'}>{icon}<strong>{value}</strong>{label ? ` ${label}` : null}</span>
@@ -285,20 +290,24 @@ function ListRow({ course, expanded, onToggle, first, ...actions }: { course: Co
         aria-label={`${course.name}, ${course.code}`}
         onClick={onToggle}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle() } }}
-        className="course-row d-flex align-items-center gap-3"
+        className="course-row ct-row"
         data-testid="course-row"
       >
-        <CoverThumb course={course} />
-        <div className="flex-grow-1 min-w-0">
-          <div className="course-row-title text-truncate">{course.name}</div>
-          <div className="course-row-meta">
-            <span className="course-row-code">{course.code}</span>
-            <span className="course-row-stat"><Layers size={13} aria-hidden="true" /> {plural(modules, 'module')}</span>
-            <span className="course-row-stat"><HelpCircle size={13} aria-hidden="true" /> {plural(questions, 'question')}</span>
+        <div className="ct-course">
+          <CoverThumb course={course} />
+          <div className="min-w-0">
+            <div className="course-row-title text-truncate">{course.name}</div>
+            <div className="course-row-meta flex-nowrap">
+              <span className="course-row-code">{course.code}</span>
+              <KeywordTags keywords={course.keywords} max={3} />
+            </div>
           </div>
         </div>
-        <span className={`course-status-pill ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{statusText(course)}</span>
-        <RowActions course={course} {...actions} />
+        <span className="ct-cell ct-level">{course.level || '—'}</span>
+        <span className="ct-cell ct-modules"><Layers size={13} aria-hidden="true" /> {plural(modules, 'module')}</span>
+        <span className="ct-cell ct-questions"><HelpCircle size={13} aria-hidden="true" /> {plural(questions, 'question')}</span>
+        <span className={`ct-status course-status-pill ${course.status === 'Inactive' ? 'is-inactive' : 'is-active'}`}><span className="dot" />{statusText(course)}</span>
+        <div className="ct-actions"><RowActions course={course} {...actions} /></div>
         <span className="course-row-chevron" aria-hidden="true"><ChevronDown size={16} /></span>
       </div>
       {expanded && <RowDetail course={course} />}
@@ -316,6 +325,9 @@ function RowDetail({ course: c }: { course: Course }) {
     ...(hasFinalAssessment(c) ? [{ icon: <Target size={15} />, label: 'Pass Score', value: c.passScore != null ? `${c.passScore}%` : 'Not set' }] : []),
     { icon: <Clock size={15} />, label: 'Duration', value: c.durationHours != null ? plural(c.durationHours, 'hour') : 'Not set' },
     ...(c.level ? [{ icon: <BookOpen size={15} />, label: 'Level', value: c.level }] : []),
+    ...(c.deliveryMode ? [{ icon: <MonitorPlay size={15} />, label: 'Delivery Mode', value: c.deliveryMode }] : []),
+    ...(c.language ? [{ icon: <Languages size={15} />, label: 'Language', value: c.language }] : []),
+    ...(c.instructorName ? [{ icon: <UserRound size={15} />, label: 'Instructor', value: c.instructorName }] : []),
     { icon: <ShieldCheck size={15} />, label: 'Certificate Validity', value: c.certValidMonths ? plural(c.certValidMonths, 'month') : 'No expiry' },
   ]
   return (
@@ -323,6 +335,12 @@ function RowDetail({ course: c }: { course: Course }) {
       <div className="crd-main">
         {hasNoModules(c) && <p className="crd-note is-warn"><AlertTriangle size={14} aria-hidden="true" /> {NO_MODULES_TEXT}</p>}
         {c.description && <p className="crd-desc">{c.description}</p>}
+        {!!c.keywords?.length && (
+          <div className="crd-block">
+            <h4 className="crd-h">Keywords</h4>
+            <KeywordTags keywords={c.keywords} />
+          </div>
+        )}
 
         {outcomes.length > 0 && (
           <div className="crd-block">
@@ -418,18 +436,18 @@ export function CoursesTab({
     const known = categoryTypes.filter((t) => present.includes(t))
     return [...known, ...present.filter((p) => !known.includes(p)).sort()]
   }, [courses, categoryTypes])
-  // On first load only the first category is open; the rest start collapsed.
+  // Every category is open on first load, so the courses are on screen without a click.
   const [open, setOpen] = useState<Set<string>>(new Set())
   const openInit = useRef(false)
   useEffect(() => {
     if (openInit.current || !categories.length) return
     openInit.current = true
-    setOpen(new Set(categories.slice(0, 1)))
+    setOpen(new Set(categories))
   }, [categories])
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    return courses.filter((c) => (status === 'All' || c.status === status) && (category === 'all' || categoryOf(c) === category) && (!q || `${c.name} ${c.code}`.toLowerCase().includes(q)))
+    return courses.filter((c) => (status === 'All' || c.status === status) && (category === 'all' || categoryOf(c) === category) && (!q || `${c.name} ${c.code} ${(c.keywords ?? []).join(' ')}`.toLowerCase().includes(q)))
   }, [courses, query, status, category])
 
   const styleFor = (name: string) => GROUP_STYLE[name] ?? (categories.length > 1 ? FALLBACK_STYLES[categories.indexOf(name) % FALLBACK_STYLES.length] : DEFAULT_GROUP_STYLE)
@@ -463,7 +481,7 @@ export function CoursesTab({
         <PillToolbar<StatusFilter>
           query={query}
           onQueryChange={setQuery}
-          searchPlaceholder="Title or course code"
+          searchPlaceholder="Title, code or keyword"
           searchLabel="Search Courses"
           filters={STATUS_FILTERS}
           activeFilter={status}
@@ -528,6 +546,9 @@ export function CoursesTab({
                   </div>
                 ) : (
                   <div className="d-flex flex-column px-2 pb-2">
+                    <div className="ct-head" aria-hidden="true">
+                      <span>Course</span><span className="ct-level">Level</span><span className="ct-modules">Modules</span><span className="ct-questions">Questions</span><span>Status</span><span>Actions</span><span />
+                    </div>
                     {inGroup.map((c, i) => (
                       <ListRow key={c.id} course={c} first={i === 0} expanded={expanded.has(c.id)} onToggle={() => toggleRow(c.id)} {...actionsFor(c)} />
                     ))}

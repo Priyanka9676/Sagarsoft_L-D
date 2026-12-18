@@ -19,7 +19,7 @@ const ALL_LEARNERS: Learners = { all: true, userIds: [], excluded: [] }
 const MAX_EXPLICIT = 5000 // the API accepts at most 5000 explicit userIds
 const MAX_COURSES = 20 // and at most 20 courses at once
 
-interface Values { courseIds: number[]; name: string; range: [Dayjs, Dayjs]; dueDate?: Dayjs; learners: Learners }
+interface Values { courseIds: number[]; org: string; name: string; range: [Dayjs, Dayjs]; dueDate?: Dayjs; learners: Learners }
 const FMT = 'YYYY-MM-DD'
 const ALL = 'ALL'
 // letters, digits, - and _ ; words separated by single spaces (no leading/trailing/double spaces)
@@ -36,7 +36,10 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
   // Only Active courses can get a batch (the tenant's own and the ones assigned to it).
   const courses = useQuery((s) => listContentCourses({ status: 'Active' }, s), 'content-courses-active', open)
   const courseIds = Form.useWatch('courseIds', form) ?? []
-  const chosen = courseIds.length > 0
+  // Organisation is chosen first (no "All"); location, department, band and grade follow it
+  const org = Form.useWatch('org', form) ?? ''
+  const hasOrg = org !== ''
+  const chosen = courseIds.length > 0 && hasOrg
   const several = courseIds.length > 1
   // who is already assigned is shown only for a single course; with several the server leaves them out course by course
   const courseId = courseIds.length === 1 ? courseIds[0] : undefined
@@ -46,7 +49,6 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
   const learners = assignType === 'all' ? ALL_LEARNERS : picked
 
   const [location, setLocation] = useState(ALL)
-  const [org, setOrg] = useState(ALL)
   // several departments / bands / grades may be picked; none picked = all of them
   const [pickedDepartments, setPickedDepartments] = useState<string[]>([])
   const [bands, setBands] = useState<string[]>([])
@@ -61,10 +63,10 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
   const filterOptions = useQuery(getUserFilterOptions, 'user-filter-options', open)
   const locations = filterOptions.data?.locations ?? []
   const departments = filterOptions.data?.departments ?? []
-  // Organisation, band and grade offer only what has a job title on the chart
+  // Organisation -> band -> grade: each offers only what has a job title on the chart under the choice before it
   const titles = useQuery(listJobTitles, 'job-titles', open)
   const chartFor = (o: string, b: string[]) => chartChoices(
-    titles.data ?? [], filterOptions.data?.bands ?? [], filterOptions.data?.grades ?? [], o === ALL ? null : o, b,
+    titles.data ?? [], filterOptions.data?.bands ?? [], filterOptions.data?.grades ?? [], o || null, b,
   )
   const chart = chartFor(org, bands)
   const band = bands.join(',') || undefined
@@ -79,7 +81,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
   const listQuery = {
     location: location === ALL ? undefined : location,
     department,
-    org: org === ALL ? undefined : org,
+    org: org || undefined,
     band,
     grade,
     courseId,
@@ -124,9 +126,10 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
   }
   const changeOrg = (v: string) => {
     const kept = bands.filter((b) => chartFor(v, []).bands.includes(b))
-    setOrg(v); setBands(kept); keepGrades(v, kept); clearLearners()
+    setBands(kept); keepGrades(v, kept); clearLearners()
   }
-  const changeBands = (v: string[]) => { setBands(v); keepGrades(org, v); clearLearners() }
+  // a grade only means something inside a band, so clearing the bands clears the grades too
+  const changeBands = (v: string[]) => { setBands(v); if (v.length) keepGrades(org, v); else setGrades([]); clearLearners() }
   const changeGrades = (v: string[]) => { setGrades(v); clearLearners() }
   const changeAssignType = (v: 'all' | 'specific') => { setAssignType(v); setSearch(''); clearLearners() }
 
@@ -135,7 +138,6 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
     setChosenCategories([])
     setLocation(ALL)
     setPickedDepartments([])
-    setOrg(ALL)
     setBands([])
     setGrades([])
     setSearch('')
@@ -257,12 +259,31 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
           </div>
         </div>
 
+        <Form.Item
+          name="org"
+          label={<FieldLabel label="Organisation" required />}
+          htmlFor="batch-org"
+          rules={[{ required: true, message: 'Choose an organisation' }]}
+          extra={hasOrg ? undefined : 'Choose the organisation first, then the location, department, band and grade.'}
+        >
+          <Select
+            id="batch-org"
+            aria-label="Organisation"
+            placeholder="Select an organisation"
+            onChange={changeOrg}
+            loading={titles.loading}
+            suffixIcon={titles.loading ? <TenantRing size={16} /> : undefined}
+            options={chart.orgs.map((o) => ({ value: o, label: `${o} Org` }))}
+          />
+        </Form.Item>
+
         <div className="row g-3">
           <div className="col-12 col-md-6">
             <Form.Item label="Location" htmlFor="batch-location">
               <Select
                 id="batch-location"
                 aria-label="Location"
+                disabled={!hasOrg}
                 value={location}
                 onChange={changeLocation}
                 loading={filterOptions.loading}
@@ -278,6 +299,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
                 aria-label="Department"
                 mode="multiple"
                 allowClear
+                disabled={!hasOrg}
                 placeholder="All"
                 maxTagCount="responsive"
                 value={pickedDepartments}
@@ -293,26 +315,14 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
         </div>
 
         <div className="row g-3">
-          <div className="col-12 col-md-4">
-            <Form.Item label="Organisation" htmlFor="batch-org">
-              <Select
-                id="batch-org"
-                aria-label="Organisation"
-                value={org}
-                onChange={changeOrg}
-                loading={titles.loading}
-                suffixIcon={titles.loading ? <TenantRing size={16} /> : undefined}
-                options={[{ value: ALL, label: 'All' }, ...chart.orgs.map((o) => ({ value: o, label: `${o} Org` }))]}
-              />
-            </Form.Item>
-          </div>
-          <div className="col-12 col-md-4">
+          <div className="col-12 col-md-6">
             <Form.Item label="Band" htmlFor="batch-band">
               <Select
                 id="batch-band"
                 aria-label="Band"
                 mode="multiple"
                 allowClear
+                disabled={!hasOrg}
                 placeholder="All"
                 maxTagCount="responsive"
                 value={bands}
@@ -323,13 +333,14 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
               />
             </Form.Item>
           </div>
-          <div className="col-12 col-md-4">
-            <Form.Item label="Grade" htmlFor="batch-grade">
+          <div className="col-12 col-md-6">
+            <Form.Item label="Grade" htmlFor="batch-grade" extra={hasOrg && !bands.length ? 'Pick a band first: the grades depend on it.' : undefined}>
               <Select
                 id="batch-grade"
                 aria-label="Grade"
                 mode="multiple"
                 allowClear
+                disabled={!hasOrg || !bands.length}
                 placeholder="All"
                 maxTagCount="responsive"
                 // the list shows the job titles; a picked grade is only its short name
@@ -339,7 +350,11 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
                 loading={filterOptions.loading}
                 suffixIcon={filterOptions.loading ? <TenantRing size={16} /> : undefined}
                 popupMatchSelectWidth={false}
-                options={chart.grades.map((g) => ({ value: g.name, label: g.titles.length ? `${g.name} · ${g.titles.join(', ')}` : g.name }))}
+                // one band: the job titles at that grade; several bands: which of them have the grade
+                options={chart.grades.map((g) => ({
+                  value: g.name,
+                  label: g.titles.length ? `${g.name} · ${g.titles.join(', ')}` : g.inBands.length ? `${g.name} · ${g.inBands.join(', ')}` : g.name,
+                }))}
               />
             </Form.Item>
           </div>
@@ -366,7 +381,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
             aria-live="polite"
             message={
               !chosen
-                ? 'Choose a course to see how many employees will be added.'
+                ? 'Choose an organisation and a course to see how many employees will be added.'
                 : counting
                   ? 'Counting employees…'
                   : several
@@ -386,7 +401,7 @@ export function CreateBatchModal({ open, onClose, onCreated }: { open: boolean; 
                 (v?.userIds.length ?? 0) >= 1 ? Promise.resolve() : Promise.reject(new Error('Select at least one learner')),
             }]}
             extra={!chosen
-              ? 'Choose a course to see which learners can be added.'
+              ? 'Choose an organisation and a course to see which learners can be added.'
               : several ? 'Anyone already assigned to one of the courses is left out of that course\u2019s batch.' : undefined}
           >
             <UserMultiSelect

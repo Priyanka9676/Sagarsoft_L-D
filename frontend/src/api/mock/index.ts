@@ -113,11 +113,11 @@ const privNames: Record<string, string> = {
   "user.manage": "Manage Users",
   "role.manage": "Manage Roles and Privileges",
   "settings.manage": "Manage LMS Settings",
-  "course_category.manage": "Course Categories",
+  "course_category.manage": "Course Lookups",
   "audit_log.view": "Audit Log",
   "notification_template.manage": "Manage Notification Templates",
   "notification_log.view": "View Notification Log",
-  "announcement.manage": "Post Course Announcements",
+  "announcement.manage": "Post Announcements",
   "calendar.manage": "Manage Calendar Events",
   "report.completion.view": "View Learning Progress Report",
   "report.group_training.view": "View Location-wise Training",
@@ -493,17 +493,37 @@ const notificationTypes: NotificationType[] = [
   notifType("class_upcoming", "Upcoming Class", "scheduled", { supportsReminders: true, reminderDays: [3, 1] }),
   notifType("assessment_deadline", "Assessment Deadline", "scheduled", { supportsReminders: true, reminderDays: [7, 3, 1] }),
   notifType("assignment_submitted", "Assignment Submission", "automatic", { allowedRecipientGroups: ["learner", "reporting_manager", "admin", "hr"] }),
-  notifType("course_announcement", "Course Announcement", "manual"),
+  notifType("course_announcement", "Announcement", "manual"),
   notifType("course_updated", "Course Update", "automatic", { allowedRecipientGroups: ["learner"] }),
   notifType("certificate_issued", "Certificate Issued", "automatic", { allowedRecipientGroups: ["learner", "reporting_manager", "admin", "hr"] }),
   notifType("training_reminder", "Training Reminder", "manual"),
 ];
 const defaultTypes = JSON.parse(JSON.stringify(notificationTypes)) as NotificationType[];
 let announcements: Announcement[] = [
-  { id: 1, courseId: 1, courseName: "Fire Safety", batchId: null, batchName: null, title: "Live session moved to Friday",
+  { id: 1, audienceType: "course", audienceLabel: "Fire Safety", audience: { roles: [], departments: [], locations: [], userIds: [] },
+    priority: "normal", courseId: 1, courseName: "Fire Safety", batchId: null, batchName: null, title: "Live session moved to Friday",
     message: "The live session moves to Friday at 3 pm.", recipientCount: 24, isActive: true, postedByName: "Test User",
     createdAt: minutesAgo(60) },
+  { id: 2, audienceType: "roles", audienceLabel: "Manager · Pune", audience: { roles: ["manager"], departments: [], locations: ["Pune"], userIds: [] },
+    priority: "important", courseId: null, courseName: null, batchId: null, batchName: null, title: "Quarterly review calendar",
+    message: "Please send your team's review dates by Friday.", recipientCount: 3, isActive: true, postedByName: "Test User",
+    createdAt: minutesAgo(600) },
 ];
+/** The active people an audience holds (the signed-in user does not announce to themselves, except to chosen people). */
+const audienceMembers = (b: Record<string, any>) => { // eslint-disable-line @typescript-eslint/no-explicit-any
+  const active = users.filter((u) => u.isActive !== false);
+  if (b.audienceType === "people") return active.filter((u) => (b.userIds ?? []).includes(u.id));
+  if (b.audienceType === "course") return active.slice(0, 24);
+  return active.filter((u) => u.id !== sessionUser?.id
+    && (b.audienceType !== "roles" || (b.roles ?? []).includes(u.roleCode))
+    && (!(b.departments ?? []).length || b.departments.includes(u.department))
+    && (!(b.locations ?? []).length || b.locations.includes(u.location)));
+};
+const countBy = (key: "department" | "location") => {
+  const counts = new Map<string, number>();
+  for (const u of users.filter((x) => x.isActive !== false)) counts.set(String(u[key]), (counts.get(String(u[key])) ?? 0) + 1);
+  return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([name, count]) => ({ name, count }));
+};
 const fillSample = (t: string) => t.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k) => `[${k}]`);
 
 const learning: MyLearningItem[] = [
@@ -1155,21 +1175,55 @@ const table: [RouteKey, string, Handler][] = [
     "ANNOUNCEMENTS",
     "GET",
     (c) => page(announcements.filter((a) => (c.query.includeWithdrawn === "true" || a.isActive)
-      && (!c.query.courseId || a.courseId === Number(c.query.courseId))), c.query),
+      && (!c.query.courseId || a.courseId === Number(c.query.courseId))
+      && (!c.query.audienceType || a.audienceType === c.query.audienceType)), c.query),
   ],
   [
     "ANNOUNCEMENTS",
     "POST",
     (c) => {
-      const course = courses.find((x) => x.id === Number(c.body.courseId));
-      if (!course) return fail(404, "Course not found");
-      const a: Announcement = { id: Math.max(0, ...announcements.map((x) => x.id)) + 1, courseId: course.id, courseName: course.name,
-        batchId: c.body.batchId ?? null, batchName: batches.find((b) => b.batchId === c.body.batchId)?.name ?? null,
-        title: c.body.title, message: c.body.message, recipientCount: 12, isActive: true, postedByName: sessionUser?.name ?? null,
-        createdAt: new Date().toISOString() };
+      const b = c.body;
+      const course = b.audienceType === "course" ? courses.find((x) => x.id === Number(b.courseId)) : undefined;
+      if (b.audienceType === "course" && !course) return fail(404, "Course not found");
+      const members = audienceMembers(b);
+      if (!members.length) return fail(422, "Nobody matches this audience, so nobody would get it");
+      const batchName = batches.find((x) => x.batchId === b.batchId)?.name ?? null;
+      const label = course ? (batchName ? `${course.name} · ${batchName}` : course.name)
+        : b.audienceType === "people" ? members.map((m) => m.name).slice(0, 2).join(", ")
+        : [b.audienceType === "roles" ? (b.roles as string[]).map((r) => roles.find((x) => x.code === r)?.name ?? r).join(", ") : "Everyone",
+          [...(b.departments ?? []), ...(b.locations ?? [])].join(" · ")].filter(Boolean).join(" · ");
+      const a: Announcement = { id: Math.max(0, ...announcements.map((x) => x.id)) + 1, audienceType: b.audienceType, audienceLabel: label,
+        audience: { roles: b.roles ?? [], departments: b.departments ?? [], locations: b.locations ?? [], userIds: b.userIds ?? [] },
+        priority: b.priority ?? "normal", courseId: course?.id ?? null, courseName: course?.name ?? null,
+        batchId: b.batchId ?? null, batchName, title: b.title, message: b.message, recipientCount: members.length, isActive: true,
+        postedByName: sessionUser?.name ?? null, createdAt: new Date().toISOString() };
       announcements = [a, ...announcements];
       return st(201, a);
     },
+  ],
+  [
+    "ANNOUNCEMENT_AUDIENCE_OPTIONS",
+    "GET",
+    () => st(200, {
+      everyone: users.filter((u) => u.isActive !== false).length,
+      roles: roles.map((r) => ({ code: r.code, name: r.name, count: users.filter((u) => u.isActive !== false && u.roleCode === r.code).length })),
+      departments: countBy("department"),
+      locations: countBy("location"),
+    }),
+  ],
+  [
+    "ANNOUNCEMENT_AUDIENCE_PREVIEW",
+    "POST",
+    (c) => {
+      const members = audienceMembers(c.body);
+      return st(200, { count: members.length, label: "", sample: members.slice(0, 6).map((m) => m.name), inApp: true, email: true, enabled: true });
+    },
+  ],
+  [
+    "ANNOUNCEMENT_PEOPLE",
+    "GET",
+    (c) => st(200, users.filter((u) => u.isActive !== false && `${u.name} ${u.email}`.toLowerCase().includes((c.query.q ?? "").toLowerCase()))
+      .slice(0, 20).map((u) => ({ id: u.id, name: u.name, email: u.email, department: u.department, roleName: roles.find((r) => r.code === u.roleCode)?.name }))),
   ],
   [
     "ANNOUNCEMENT",

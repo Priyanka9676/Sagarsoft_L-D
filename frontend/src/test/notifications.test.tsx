@@ -6,7 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import * as api from '../api/notifications'
 import * as announcementApi from '../api/announcements'
 import { listBatches, listCourses } from '../api/learning'
-import type { Announcement, InboxItem, NotificationConfig, NotificationType } from '../api/types'
+import type { Announcement, AudiencePreview, InboxItem, NotificationConfig, NotificationType } from '../api/types'
 import NotificationSettingsPage from '../features/notifications/settings/NotificationSettingsPage'
 import AnnouncementsPage from '../features/learning-management/AnnouncementsPage'
 import { timeAgo } from '../features/notifications/inbox/inboxSync'
@@ -31,7 +31,10 @@ vi.mock('../api/notifications', () => ({
   previewNotificationType: vi.fn(),
   testNotificationType: vi.fn(),
 }))
-vi.mock('../api/announcements', () => ({ listAnnouncements: vi.fn(), postAnnouncement: vi.fn(), withdrawAnnouncement: vi.fn() }))
+vi.mock('../api/announcements', () => ({
+  listAnnouncements: vi.fn(), postAnnouncement: vi.fn(), withdrawAnnouncement: vi.fn(),
+  getAudienceOptions: vi.fn(), previewAudience: vi.fn(), searchAudiencePeople: vi.fn(),
+}))
 vi.mock('../api/learning', () => ({ listCourses: vi.fn(), listBatches: vi.fn() }))
 const m = vi.mocked(api)
 const a = vi.mocked(announcementApi)
@@ -407,34 +410,134 @@ describe('Notification Settings with e-mail on but no mail account connected yet
 
 // ------------------------------------------------------------------------------------------- announcements
 const announcement = (over: Partial<Announcement> = {}): Announcement => ({
-  id: 7, courseId: 1, courseName: 'Fire Safety', batchId: null, batchName: null, title: 'Room change', message: 'Room 4 from Monday.',
+  id: 7, audienceType: 'course', audienceLabel: 'Fire Safety', audience: { roles: [], departments: [], locations: [], userIds: [] },
+  priority: 'normal', courseId: 1, courseName: 'Fire Safety', batchId: null, batchName: null, title: 'Room change', message: 'Room 4 from Monday.',
   recipientCount: 24, isActive: true, postedByName: 'Ada Admin', createdAt: '2026-12-03T10:00:00Z', ...over,
+})
+const reach = (over: Partial<AudiencePreview> = {}): AudiencePreview => ({
+  count: 12, label: 'Fire Safety', sample: ['Asha Rao', 'Vikram Shah'], inApp: true, email: true, enabled: true, ...over,
 })
 
 describe('Announcements', () => {
   beforeEach(() => {
     a.listAnnouncements.mockResolvedValue({ items: [announcement()], total: 1, page: 1, pageSize: 15 })
+    a.getAudienceOptions.mockResolvedValue({
+      everyone: 120,
+      roles: [{ code: 'manager', name: 'Manager', count: 12 }, { code: 'employee', name: 'Employee', count: 100 }],
+      departments: [{ name: 'Sales', count: 30 }], locations: [{ name: 'Pune', count: 40 }],
+    })
+    a.previewAudience.mockResolvedValue(reach())
+    a.searchAudiencePeople.mockResolvedValue([{ id: 9, name: 'Lina Das', email: 'lina@acme.test', department: 'Sales', roleName: 'Employee' }])
     vi.mocked(listCourses).mockResolvedValue([{ id: 1, name: 'Fire Safety' }] as never)
     vi.mocked(listBatches).mockResolvedValue({ items: [], total: 0, page: 1, pageSize: 30 } as never)
   })
 
-  it('lists them with the audience and recipients', async () => {
+  const compose = async (path = '/') => {
+    show(<AnnouncementsPage />, path)
+    await userEvent.click(await screen.findByRole('button', { name: /New Announcement/ }))
+    return await screen.findByRole('dialog')
+  }
+  const write = async (dialog: HTMLElement, title: string, message: string) => {
+    await userEvent.type(within(dialog).getByPlaceholderText(/Live session moved/), title)
+    await userEvent.type(within(dialog).getByPlaceholderText(/What do the learners need to know/), message)
+  }
+
+  it('lists them with the audience, priority and recipients', async () => {
+    a.listAnnouncements.mockResolvedValue({
+      items: [announcement(), announcement({ id: 8, title: 'Quarterly review', audienceType: 'roles', audienceLabel: 'Manager · Pune', priority: 'important', courseId: null, courseName: null, recipientCount: 3 })],
+      total: 2, page: 1, pageSize: 15,
+    })
     show(<AnnouncementsPage />)
     expect(await screen.findByText('Room change')).toBeInTheDocument()
     expect(screen.getByText('Every batch')).toBeInTheDocument()
     expect(screen.getByText('24')).toBeInTheDocument()
+    expect(screen.getByText('Manager · Pune')).toBeInTheDocument()
+    expect(screen.getByText('By role')).toBeInTheDocument()
+    expect(screen.getByText('Important')).toBeInTheDocument()
   })
 
-  it('posts a new one to a course', async () => {
+  it('filters the list by audience type', async () => {
+    show(<AnnouncementsPage />, '/?audience=people')
+    await screen.findByText('Room change')
+    expect(lastCall(a.listAnnouncements)[0]).toMatchObject({ audienceType: 'people' })
+  })
+
+  it('opens the whole announcement', async () => {
+    show(<AnnouncementsPage />)
+    await userEvent.click(await screen.findByRole('button', { name: 'View Room change' }))
+    const drawer = await screen.findByRole('dialog')
+    expect(within(drawer).getByText('Room 4 from Monday.')).toBeInTheDocument()
+    expect(within(drawer).getByText('24 people')).toBeInTheDocument()
+  })
+
+  it('posts a new one to a course and shows how many people it reaches', async () => {
     a.postAnnouncement.mockResolvedValue(announcement({ id: 8, title: 'Exam on Friday', recipientCount: 12 }))
-    show(<AnnouncementsPage />, '/?courseId=1')
-    await userEvent.click(await screen.findByRole('button', { name: /New Announcement/ }))
-    const dialog = await screen.findByRole('dialog')
-    await userEvent.type(within(dialog).getByPlaceholderText(/Live session moved/), 'Exam on Friday')
-    await userEvent.type(within(dialog).getByPlaceholderText(/What do the learners need to know/), 'Bring a pen.')
+    const dialog = await compose('/?courseId=1')
+    expect(await within(dialog).findByText('will get this', { exact: false })).toBeInTheDocument()
+    expect(within(dialog).getByRole('radio', { name: /A course/ })).toBeChecked()
+    await write(dialog, 'Exam on Friday', 'Bring a pen.')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Post Announcement' }))
-    await waitFor(() => expect(a.postAnnouncement).toHaveBeenCalledWith({ courseId: 1, batchId: null, title: 'Exam on Friday', message: 'Bring a pen.' }))
+    await waitFor(() => expect(a.postAnnouncement).toHaveBeenCalledWith({
+      audienceType: 'course', courseId: 1, batchId: null, priority: 'normal', title: 'Exam on Friday', message: 'Bring a pen.',
+    }))
     expect(await screen.findByText('Sent to 12 people.')).toBeInTheDocument()
+  })
+
+  it('posts to some roles, narrowed to a department, as important', async () => {
+    a.previewAudience.mockResolvedValue(reach({ count: 5, label: 'Manager · Sales' }))
+    a.postAnnouncement.mockResolvedValue(announcement({ id: 9, audienceType: 'roles', recipientCount: 5 }))
+    const dialog = await compose()
+    await userEvent.click(within(dialog).getByRole('radio', { name: /By role/ }))
+    expect(within(dialog).getByText('Choose at least one role')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Post Announcement' })).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('button', { name: /Manager/ }))
+    await userEvent.click(within(dialog).getByText('Important'))
+    await write(dialog, 'Review dates', 'Send them by Friday.')
+    await waitFor(() => expect(a.previewAudience).toHaveBeenLastCalledWith({ audienceType: 'roles', roles: ['manager'], departments: [], locations: [] }, expect.anything()))
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Post Announcement' })).toBeEnabled())
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Post Announcement' }))
+    await waitFor(() => expect(a.postAnnouncement).toHaveBeenCalledWith({
+      audienceType: 'roles', roles: ['manager'], departments: [], locations: [], priority: 'important', title: 'Review dates', message: 'Send them by Friday.',
+    }))
+  })
+
+  it('asks before announcing to everyone', async () => {
+    a.previewAudience.mockResolvedValue(reach({ count: 120, label: 'Everyone' }))
+    a.postAnnouncement.mockResolvedValue(announcement({ id: 10, audienceType: 'all', recipientCount: 120 }))
+    const dialog = await compose()
+    expect(within(dialog).getByRole('radio', { name: /Everyone/ })).toBeChecked()
+    await write(dialog, 'Office closed', 'Friday is a holiday.')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Post Announcement' })).toBeEnabled())
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Post Announcement' }))
+    expect(a.postAnnouncement).not.toHaveBeenCalled()
+    const confirm = (await screen.findByText('Send to 120 people?')).closest<HTMLElement>('[role="dialog"]')!
+    await userEvent.click(within(confirm).getByRole('button', { name: 'Send now' }))
+    await waitFor(() => expect(a.postAnnouncement).toHaveBeenCalledWith({
+      audienceType: 'all', departments: [], locations: [], priority: 'normal', title: 'Office closed', message: 'Friday is a holiday.',
+    }))
+  })
+
+  it('cannot be posted when nobody matches or the type is switched off', async () => {
+    a.previewAudience.mockResolvedValue(reach({ count: 0, label: 'Everyone · Pune' }))
+    const dialog = await compose()
+    expect(await within(dialog).findByText('Nobody matches this audience yet.')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Post Announcement' })).toBeDisabled()
+  })
+
+  it('adds specific people by searching for them', async () => {
+    a.previewAudience.mockResolvedValue(reach({ count: 1, label: 'Lina Das', sample: ['Lina Das'] }))
+    a.postAnnouncement.mockResolvedValue(announcement({ id: 11, audienceType: 'people', recipientCount: 1 }))
+    const dialog = await compose()
+    await userEvent.click(within(dialog).getByRole('radio', { name: /Specific people/ }))
+    await userEvent.click(within(dialog).getByRole('combobox', { name: 'Add a person' }))
+    await userEvent.click(await screen.findByText('Lina Das'))
+    expect(await within(dialog).findByRole('button', { name: 'Remove Lina Das' })).toBeInTheDocument()
+    await write(dialog, 'Your badge', 'Collect it today.')
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Post Announcement' })).toBeEnabled())
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Post Announcement' }))
+    await waitFor(() => expect(a.postAnnouncement).toHaveBeenCalledWith({
+      audienceType: 'people', userIds: [9], priority: 'normal', title: 'Your badge', message: 'Collect it today.',
+    }))
   })
 
   it('withdraws one after confirming', async () => {

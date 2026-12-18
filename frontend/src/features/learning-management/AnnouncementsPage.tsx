@@ -1,10 +1,9 @@
 import { useState } from 'react'
-import { Button, Form, Input, Modal, Switch, Tag, Tooltip } from 'antd'
+import { Button, Drawer, Switch, Tag, Tooltip } from 'antd'
 import { Select } from '../../components/ui/Select'
-import { Megaphone, Undo2 } from 'lucide-react'
-import { listBatches, listCourses } from '../../api/learning'
-import { listAnnouncements, postAnnouncement, withdrawAnnouncement } from '../../api/announcements'
-import type { Announcement, AnnouncementInput, Course } from '../../api/types'
+import { Flag, Megaphone, Undo2 } from 'lucide-react'
+import { listAnnouncements, withdrawAnnouncement } from '../../api/announcements'
+import type { Announcement, AnnouncementAudienceType } from '../../api/types'
 import { ConfirmModal } from '../../components/ui/ConfirmModal'
 import { ListCard } from '../../components/ui/ListCard'
 import { ErrorBlock, LoadingBlock } from '../../components/ui/State'
@@ -13,34 +12,36 @@ import { useNotify } from '../../hooks/useNotify'
 import { useQuery } from '../../hooks/useQuery'
 import { PAGE_SIZES, useUrlFilters } from '../../hooks/useUrlFilters'
 import { ContentTable } from './content/ContentTable'
+import { AUDIENCE_KINDS, audienceKind, peopleText } from './announcements/audience'
+import { ComposeAnnouncementModal } from './announcements/ComposeAnnouncementModal'
 import { fmtDateTime } from '../../utils/dates'
+import './announcements/announcements.css'
 
-const TITLE_MAX = 200
-const MESSAGE_MAX = 5000
-
-const courseList = (r: Course[] | { items: Course[] } | undefined): Course[] => (Array.isArray(r) ? r : r?.items ?? [])
+const AUDIENCE_FILTERS = AUDIENCE_KINDS.map((k) => ({ value: k.type, label: k.title }))
 
 /**
- * Course announcements: post one to the learners of a course, or of one of its batches. They get it as a Course
- * Announcement notification (in-app and / or e-mail, as set in Notification Settings). Withdrawing one takes it out of
- * their inboxes; e-mails already sent stay sent.
+ * Announcements: post one to everyone, to some roles (narrowed by department and location), to the learners of a course
+ * or one of its batches, or to chosen people. They get it as an Announcement notification (in-app and / or e-mail, as set
+ * in Notification Settings). Withdrawing one takes it out of their inboxes; e-mails already sent stay sent.
  */
 export default function AnnouncementsPage() {
-  const { values, set, page, pageSize } = useUrlFilters({ courseId: '', withdrawn: '' })
-  const query = { courseId: values.courseId, includeWithdrawn: values.withdrawn === '1' || undefined, page, pageSize }
+  const { values, set, page, pageSize } = useUrlFilters({ courseId: '', audience: '', withdrawn: '' })
+  const query = {
+    courseId: values.courseId, audienceType: values.audience, includeWithdrawn: values.withdrawn === '1' || undefined, page, pageSize,
+  }
   const { data, loading, error, refetch } = useQuery((signal) => listAnnouncements(query, signal), JSON.stringify(query))
-  const courses = useQuery(listCourses, 'courses')
   const [composing, setComposing] = useState(false)
+  const [viewing, setViewing] = useState<Announcement | null>(null)
   const [withdrawing, setWithdrawing] = useState<Announcement | null>(null)
   const notify = useNotify()
-  const options = courseList(courses.data).map((c) => ({ value: String(c.id), label: c.name }))
 
   const withdraw = async () => {
     if (!withdrawing) return
     try {
       await withdrawAnnouncement(withdrawing.id)
-      notify.success('Announcement withdrawn', 'It has been removed from the learners’ notifications.')
+      notify.success('Announcement withdrawn', 'It has been removed from the recipients’ notifications.')
       setWithdrawing(null)
+      setViewing(null)
       refetch()
     } catch (e) {
       notify.error(e, 'Could not withdraw')
@@ -55,17 +56,14 @@ export default function AnnouncementsPage() {
         onNew={() => setComposing(true)}
         extra={
           <div className="d-flex align-items-center gap-3 flex-wrap">
-            <Select
-              aria-label="Course"
+            <Select<string>
+              aria-label="Audience"
               allowClear
-              showSearch
-              optionFilterProp="label"
-              placeholder="All courses"
-              style={{ width: 260 }}
-              loading={courses.loading}
-              value={values.courseId || undefined}
-              options={options}
-              onChange={(courseId) => set({ courseId: courseId ?? '' })}
+              placeholder="All audiences"
+              style={{ width: 200 }}
+              value={values.audience || undefined}
+              options={AUDIENCE_FILTERS}
+              onChange={(audience) => set({ audience: audience ?? '' })}
             />
             <label className="d-flex align-items-center gap-2 mb-0">
               <Switch size="small" checked={values.withdrawn === '1'} onChange={(on) => set({ withdrawn: on ? '1' : '' })} aria-label="Show withdrawn" />
@@ -83,7 +81,7 @@ export default function AnnouncementsPage() {
           rowKey="id"
           dataSource={data?.items ?? []}
           loading={loading}
-          locale={{ emptyText: 'No announcements yet. Post one to tell a course’s learners something.' }}
+          locale={{ emptyText: 'No announcements yet. Post one to tell people something.' }}
           pagination={{
             current: data?.page ?? page,
             pageSize: data?.pageSize ?? pageSize,
@@ -94,29 +92,29 @@ export default function AnnouncementsPage() {
             showTotal: (total, [from, to]) => (total === 0 ? '0 items' : `Showing ${from}–${to} of ${total} ${total === 1 ? 'item' : 'items'}`),
           }}
           columns={[
-            { title: 'Posted', width: 180, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{fmtDateTime(v)}</span> },
+            { title: 'Posted', width: 150, dataIndex: 'createdAt', render: (v: string) => <span className="text-nowrap tenant-muted">{fmtDateTime(v)}</span> },
             {
               title: 'Announcement', dataIndex: 'title',
               render: (v: string, r) => (
                 <div className="min-w-0">
-                  <div className="fw-semibold">{v}</div>
+                  <div className="ann-title-row">
+                    <button type="button" className="ann-title-btn" onClick={() => setViewing(r)} aria-label={`View ${r.title}`}>{v}</button>
+                    {r.priority === 'important' && <ImportantFlag />}
+                  </div>
                   <div className="tenant-muted" style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>
-                    {r.message.length > 160 ? `${r.message.slice(0, 160)}…` : r.message}
+                    {r.message.length > 140 ? `${r.message.slice(0, 140)}…` : r.message}
                   </div>
                 </div>
               ),
             },
+            { title: 'Audience', width: 205, dataIndex: 'audienceLabel', render: (_: string, r) => <AudienceCell a={r} /> },
+            { title: 'Recipients', width: 95, dataIndex: 'recipientCount', align: 'right' },
+            { title: 'Posted By', width: 125, dataIndex: 'postedByName', render: (v?: string | null) => v ?? '—' },
             {
-              title: 'Course', width: 240, dataIndex: 'courseName',
-              render: (v: string, r) => (<div><div>{v}</div><small className="tenant-muted">{r.batchName ?? 'Every batch'}</small></div>),
-            },
-            { title: 'Recipients', width: 110, dataIndex: 'recipientCount', align: 'right' },
-            { title: 'Posted By', width: 160, dataIndex: 'postedByName', render: (v?: string | null) => v ?? '—' },
-            {
-              title: '', width: 120, key: 'actions',
+              title: '', width: 140, key: 'actions',
               render: (_: unknown, r) =>
                 r.isActive ? (
-                  <Tooltip title="Remove it from the learners’ notifications">
+                  <Tooltip title="Remove it from the recipients’ notifications">
                     <Button size="small" icon={<Undo2 size={14} />} onClick={() => setWithdrawing(r)} aria-label={`Withdraw ${r.title}`}>Withdraw</Button>
                   </Tooltip>
                 ) : (
@@ -128,8 +126,7 @@ export default function AnnouncementsPage() {
       )}
 
       {composing && (
-        <ComposeModal
-          courses={options}
+        <ComposeAnnouncementModal
           defaultCourse={values.courseId}
           onClose={() => setComposing(false)}
           onPosted={(a) => {
@@ -139,6 +136,7 @@ export default function AnnouncementsPage() {
           }}
         />
       )}
+      <AnnouncementDetail announcement={viewing} onClose={() => setViewing(null)} onWithdraw={setWithdrawing} />
       <ConfirmModal
         open={!!withdrawing}
         title="Withdraw this announcement?"
@@ -147,72 +145,66 @@ export default function AnnouncementsPage() {
         onConfirm={withdraw}
         onCancel={() => setWithdrawing(null)}
       >
-        “{withdrawing?.title}” will be removed from the learners’ notifications. E-mails already sent cannot be taken back.
+        “{withdrawing?.title}” will be removed from the recipients’ notifications. E-mails already sent cannot be taken back.
       </ConfirmModal>
     </ListCard>
   )
 }
 
-interface FormValues { courseId?: string; batchId?: string; title: string; message: string }
+const ImportantFlag = () => <span className="ann-flag"><Flag size={10} strokeWidth={3} />Important</span>
 
-function ComposeModal({
-  courses, defaultCourse, onClose, onPosted,
-}: { courses: { value: string; label: string }[]; defaultCourse: string; onClose: () => void; onPosted: (a: Announcement) => void }) {
-  const [form] = Form.useForm<FormValues>()
-  const [busy, setBusy] = useState(false)
-  const notify = useNotify()
-  const courseId = Form.useWatch('courseId', form) ?? (defaultCourse || undefined)
-  const batches = useQuery(
-    (signal) => listBatches({ courseId, status: 'scheduled', page: 1, pageSize: 30 }, signal),
-    `announce-batches-${courseId}`,
-    !!courseId,
-  )
-
-  const submit = async (v: FormValues) => {
-    setBusy(true)
-    try {
-      const body: AnnouncementInput = { courseId: Number(v.courseId), batchId: v.batchId || null, title: v.title.trim(), message: v.message.trim() }
-      onPosted(await postAnnouncement(body))
-    } catch (e) {
-      if (!notify.fieldErrors(form, e)) notify.error(e, 'Could not post the announcement')
-    } finally {
-      setBusy(false)
-    }
-  }
-
+/** The audience of a row: the icon of its kind, who it is, and what kind of audience that is (the batch, for a course). */
+function AudienceCell({ a }: { a: Announcement }) {
+  const kind = audienceKind(a.audienceType)
+  const Icon = kind.icon
   return (
-    <Modal
-      open
-      centered
-      width={620}
-      title="New Announcement"
-      okText="Post Announcement"
-      okButtonProps={{ loading: busy }}
-      onOk={() => form.submit()}
-      onCancel={busy ? undefined : onClose}
-      destroyOnHidden
-    >
-      <Form<FormValues> form={form} layout="vertical" onFinish={submit} initialValues={{ courseId: defaultCourse || undefined }}>
-        <Form.Item name="courseId" label="Course" rules={[{ required: true, message: 'Choose a course' }]}>
-          <Select showSearch optionFilterProp="label" placeholder="Choose a course" options={courses}
-            onChange={() => form.setFieldValue('batchId', undefined)} />
-        </Form.Item>
-        <Form.Item name="batchId" label="Batch" extra="Leave empty to reach every learner of the course.">
-          <Select
-            allowClear
-            placeholder={courseId ? 'Every batch' : 'Choose a course first'}
-            disabled={!courseId}
-            loading={batches.loading}
-            options={(batches.data?.items ?? []).map((b) => ({ value: b.batchId, label: `${b.name} (${b.memberCount} learners)` }))}
-          />
-        </Form.Item>
-        <Form.Item name="title" label="Title" rules={[{ required: true, whitespace: true, min: 3, message: 'Enter a title of 3 characters or more' }]}>
-          <Input maxLength={TITLE_MAX} showCount placeholder="e.g. Live session moved to Friday" />
-        </Form.Item>
-        <Form.Item name="message" label="Message" rules={[{ required: true, whitespace: true, message: 'Enter the message' }]}>
-          <Input.TextArea rows={6} maxLength={MESSAGE_MAX} showCount placeholder="What do the learners need to know?" />
-        </Form.Item>
-      </Form>
-    </Modal>
+    <div className="ann-aud">
+      <span className="ann-aud-icon" aria-hidden="true"><Icon size={16} /></span>
+      <div className="ann-aud-text">
+        <div>{a.audienceLabel || a.courseName}</div>
+        <small className="tenant-muted">{a.audienceType === 'course' ? a.batchName ?? 'Every batch' : kind.title}</small>
+      </div>
+    </div>
+  )
+}
+
+const KIND_NAME: Record<AnnouncementAudienceType, string> = { all: 'Everyone', roles: 'By role', course: 'A course', people: 'Specific people' }
+
+/** The whole announcement: the full message and who it went to. */
+function AnnouncementDetail({ announcement: a, onClose, onWithdraw }: {
+  announcement: Announcement | null
+  onClose: () => void
+  onWithdraw: (a: Announcement) => void
+}) {
+  return (
+    <Drawer open={!!a} onClose={onClose} width={480} destroyOnHidden title="Announcement">
+      {a && (
+        <>
+          <div className="ann-title-row mb-1">
+            <h3 className="mb-0" style={{ fontSize: 18, fontWeight: 700, overflowWrap: 'anywhere' }}>{a.title}</h3>
+            {a.priority === 'important' && <ImportantFlag />}
+            {!a.isActive && <Tag>Withdrawn</Tag>}
+          </div>
+          <p className="ann-detail-message">{a.message}</p>
+          <dl className="ann-detail-grid">
+            <dt>Audience</dt>
+            <dd><AudienceCell a={a} /></dd>
+            <dt>Type</dt>
+            <dd>{KIND_NAME[a.audienceType]}</dd>
+            <dt>Recipients</dt>
+            <dd>{peopleText(a.recipientCount)}</dd>
+            <dt>Posted by</dt>
+            <dd>{a.postedByName ?? '—'}</dd>
+            <dt>Posted on</dt>
+            <dd>{fmtDateTime(a.createdAt)}</dd>
+          </dl>
+          {a.isActive && (
+            <div className="mt-4">
+              <Button icon={<Undo2 size={14} />} onClick={() => onWithdraw(a)}>Withdraw</Button>
+            </div>
+          )}
+        </>
+      )}
+    </Drawer>
   )
 }

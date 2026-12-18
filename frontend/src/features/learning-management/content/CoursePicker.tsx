@@ -4,6 +4,14 @@ import { Select } from '../../../components/ui/Select'
 import { BookOpen, Search } from 'lucide-react'
 import type { CourseDetail } from '../../../api/types'
 import { courseStateLabel } from './courseApproval'
+import { courseCoverUrl } from './courseCover'
+import './courseContent.css'
+
+function Thumb({ course }: { course: CourseDetail }) {
+  const [failed, setFailed] = useState<string | null>(null)
+  const src = courseCoverUrl(course, failed)
+  return <img className="cp-thumb" src={src} alt="" onError={() => setFailed(src)} />
+}
 
 /** Left-hand "pick a course" card shared by the Modules and Quiz Questions tabs (only courses the tenant created). */
 export function CoursePicker({ courses, selectedId, onSelect, categories }: { courses: CourseDetail[]; selectedId: number | null; onSelect: (id: number) => void; categories: string[] }) {
@@ -31,9 +39,13 @@ export function CoursePicker({ courses, selectedId, onSelect, categories }: { co
           <ul className="course-picker-list list-unstyled mb-0">
             {rows.map((c) => (
               <li key={c.id}>
-                <button type="button" className={`course-picker-item${c.id === selectedId ? ' is-active' : ''}`} aria-pressed={c.id === selectedId} onClick={() => onSelect(c.id)}>
-                  <span className="name">{c.name}</span>
-                  <span className="code">{c.code}{courseStateLabel(c) === 'Active' ? '' : ` · ${courseStateLabel(c)}`}</span>
+                <button type="button" className={`course-picker-item cp-row${c.id === selectedId ? ' is-active' : ''}`} aria-pressed={c.id === selectedId} onClick={() => onSelect(c.id)}>
+                  <Thumb course={c} />
+                  <span className="cp-text">
+                    <span className="name">{c.name}</span>
+                    <span className="code">{c.code}{courseStateLabel(c) === 'Active' ? '' : ` · ${courseStateLabel(c)}`}</span>
+                  </span>
+                  <span className="cp-count" aria-hidden="true" title={`${c.modules?.length ?? 0} modules`}>{c.modules?.length ?? 0}</span>
                 </button>
               </li>
             ))}

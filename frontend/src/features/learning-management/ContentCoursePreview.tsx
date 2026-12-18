@@ -15,6 +15,7 @@ import { useCertificateDownload } from '../self-service/useCertificateDownload'
 import { DESIGN_NAME } from './content/CourseCertificate'
 import { ModuleBody } from './content/ModuleBody'
 import { courseCoverUrl, moduleKindLabel, moduleTypeIcon } from './content/courseCover'
+import { KeywordTags } from './content/KeywordTags'
 
 type Module = NonNullable<CourseDetail['modules']>[number]
 type Selection = { type: 'overview' } | { type: 'module'; id: number } | { type: 'quiz' } | { type: 'certificate' }
@@ -349,6 +350,7 @@ export function ContentCoursePreview({ course, onClose }: { course: CourseDetail
                       {course.level && <Badge tone="blue">{course.level}</Badge>}
                     </div>
                     {course.description && <p>{course.description}</p>}
+                    <KeywordTags keywords={course.keywords} />
                   </div>
                 </div>
 

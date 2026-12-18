@@ -3,7 +3,8 @@ import { Button, Form, Input, Segmented, Upload } from 'antd'
 import { Select } from '../../../components/ui/Select'
 import { BrandModal } from '../../../components/ui/BrandModal'
 import { scrollToFirstError } from '../../../components/ui/scrollToError'
-import { FieldLabel as L, FormButtons } from '../../../components/ui/FieldLabel'
+import { FieldLabel as L } from '../../../components/ui/FieldLabel'
+import { FormSection } from './CourseFormLayout'
 import { CheckCircle2, FileArchive, FileText, FileUp, Film, ImagePlus, Loader2, Trash2, UploadCloud, X } from 'lucide-react'
 import { createModule, updateModule, uploadModuleMedia, uploadScorm } from '../../../api/authoring'
 import { ApiError } from '../../../api/client'
@@ -322,7 +323,6 @@ export function ModuleFormModal({
     (type === 'video' && `MP4/WEBM/MOV/OGG, up to ${MEDIA_MAX_MB} MB.`) ||
     (type === 'document' && `PDF/DOC/DOCX/PPT/PPTX, up to ${MEDIA_MAX_MB} MB.`) ||
     undefined
-  const short = type === 'hybrid' // hybrid has no Status field (as on the platform), so the two fields share the row
 
   return (
     <BrandModal
@@ -331,6 +331,8 @@ export function ModuleFormModal({
       subtitle={module ? `${course.name} · module ${module.order}` : 'Author a content unit for a course'}
       icon={<FileText size={20} />}
       footer={null}
+      className="cf-modal"
+      width={1180}
       onCancel={busy ? undefined : onClose}
       destroyOnHidden
     >
@@ -345,111 +347,118 @@ export function ModuleFormModal({
         initialValues={initial}
         onFinishFailed={showFirstError}
         onFinish={() => void submit()}
-        className="d-flex flex-column gap-3"
-        style={{ minHeight: 'min(678px, calc(100vh - 240px))' }}
+        className="d-flex flex-column"
+        style={{ minHeight: 'min(640px, calc(100vh - 190px))' }}
       >
-        <div className="row g-3">
-          <div className="col-md-6">
-            <Form.Item label={<L label="Course" required />}>
-              <Select aria-label="Course" disabled value={course.id} options={[{ value: course.id, label: course.code ? `${course.name} (${course.code})` : course.name }]} />
-            </Form.Item>
-          </div>
-          <div className="col-md-6">
-            <Form.Item name="type" label={<L label="Content Type" required />}>
-              <Select aria-label="Content Type" options={TYPES} onChange={changeType} />
-            </Form.Item>
-          </div>
-        </div>
-
-        <Form.Item name="title" label={<L label="Module Title" required />} rules={[{ validator: (_, v: string) => reject(validateModuleTitle(v ?? '')) }]}>
-          <Input maxLength={MODULE_TITLE_MAX} placeholder="Enter module title" />
-        </Form.Item>
-
-        <div className="row g-3">
-          <div className={short ? 'col-md-6' : 'col-6 col-md-4'}>
-            <Form.Item name="order" label={<L label="Sequence Order" />} rules={[{ validator: (_, v: string) => reject(validateOrder(v ?? '')) }]}>
-              <Input inputMode="numeric" maxLength={4} />
-            </Form.Item>
-          </div>
-          <div className={short ? 'col-md-6' : 'col-6 col-md-4'}>
-            <Form.Item name="duration" label={<L label="Duration (Minutes)" />} rules={[{ validator: (_, v: string) => reject(validateModuleDuration(v ?? '')) }]}>
-              <Input inputMode="numeric" maxLength={12} placeholder="Enter duration" />
-            </Form.Item>
-          </div>
-          {type !== 'hybrid' && (
-            <div className="col-12 col-md-4">
-              <Form.Item name="status" label={<L label="Status" />}>
-                <Select aria-label="Status" options={(['Active', 'Inactive'] as const).map((st) => ({ value: st, label: st }))} />
-              </Form.Item>
+        <div className="cf-sections cf-two is-wide-right">
+          <FormSection id="module-details" icon={<FileText size={18} />} title="Module Details" note="Where it sits in the course">
+            <div className="row g-3">
+              <div className="col-12">
+                <Form.Item label={<L label="Course" required />}>
+                  <Select aria-label="Course" disabled value={course.id} options={[{ value: course.id, label: course.code ? `${course.name} (${course.code})` : course.name }]} />
+                </Form.Item>
+              </div>
+              <div className="col-12">
+                <Form.Item name="type" label={<L label="Content Type" required />}>
+                  <Select aria-label="Content Type" options={TYPES} onChange={changeType} />
+                </Form.Item>
+              </div>
             </div>
-          )}
+
+            <Form.Item name="title" label={<L label="Module Title" required />} rules={[{ validator: (_, v: string) => reject(validateModuleTitle(v ?? '')) }]}>
+              <Input maxLength={MODULE_TITLE_MAX} placeholder="Enter module title" />
+            </Form.Item>
+
+            <div className="row g-3">
+              <div className="col-6">
+                <Form.Item name="order" label={<L label="Sequence Order" />} rules={[{ validator: (_, v: string) => reject(validateOrder(v ?? '')) }]}>
+                  <Input inputMode="numeric" maxLength={4} />
+                </Form.Item>
+              </div>
+              <div className="col-6">
+                <Form.Item name="duration" label={<L label="Duration (Minutes)" />} rules={[{ validator: (_, v: string) => reject(validateModuleDuration(v ?? '')) }]}>
+                  <Input inputMode="numeric" maxLength={12} placeholder="Enter duration" />
+                </Form.Item>
+              </div>
+              {type !== 'hybrid' && (
+                <div className="col-12">
+                  <Form.Item name="status" label={<L label="Status" />}>
+                    <Select aria-label="Status" options={(['Active', 'Inactive'] as const).map((st) => ({ value: st, label: st }))} />
+                  </Form.Item>
+                </div>
+              )}
+            </div>
+          </FormSection>
+
+          <FormSection id="module-content" icon={<FileUp size={18} />} title="Content" note="What learners read, watch or open">
+            {type === 'scorm' && (
+              <Form.Item
+                name="scormPackage"
+                label={<L label="SCORM Content" required hint="No quiz or certificate at the module level - those stay set on the course." />}
+                rules={[{ validator: (_, v: ScormValue | null) => reject(v || module ? null : 'Upload a SCORM package for this module.') }]} // editing may remove the package
+              >
+                <ScormInput onBusyChange={track} />
+              </Form.Item>
+            )}
+
+            {type === 'video' && (
+              <Form.Item name="videoSource" label={<L label="Video Source" />}>
+                <Segmented block options={[{ value: 'file', label: 'Upload file' }, { value: 'link', label: 'Video link' }]} />
+              </Form.Item>
+            )}
+
+            {MEDIA_TYPES.includes(type) && !byLink && (
+              <Form.Item
+                name="media"
+                className="form-item-grow"
+                label={<L label={`Module ${type[0].toUpperCase() + type.slice(1)}`} required hint={fileHint} />}
+                rules={[{ validator: (_, v: MediaValue | null) => reject(v ? null : type === 'video' ? 'Upload a video file.' : `Upload a file for this ${type} module.`) }]}
+              >
+                <MediaInput type={type} onBusyChange={track} />
+              </Form.Item>
+            )}
+
+            {byLink && (
+              <Form.Item
+                name="videoUrl"
+                label={<L label="External Video URL" required hint={initial.media ? 'Saving a link removes the uploaded file.' : 'A YouTube or Vimeo link, or a direct .mp4 / .webm link.'} />}
+                rules={[{ validator: (_, v: string) => reject((v ?? '').trim() ? validateVideoLink(v, isPlayableLink) : 'Paste a video link.') }]}
+              >
+                <Input aria-label="External Video URL" placeholder="e.g. YouTube or Vimeo link" />
+              </Form.Item>
+            )}
+
+            {(type === 'image' || type === 'video') && (
+              <Form.Item name="displaySize" label={<L label="Display Size" hint={`How wide the ${type} appears to learners.`} />}>
+                <Select aria-label="Display Size" options={DISPLAY_SIZES.map((d) => ({ value: d.value, label: d.label }))} />
+              </Form.Item>
+            )}
+
+            {showEditor && (
+              <Form.Item
+                name="content"
+                label={<L label="Module Content" required />}
+                rules={[{ validator: (_, v: string) => reject(validateModuleContent(v ?? '', type === 'hybrid' ? 'hybrid' : 'text')) }]}
+              >
+                <RichTextEditor
+                  key={type /* a fresh editor when switching between text and hybrid: hybrid adds the Insert menu */}
+                  placeholder="Enter module content"
+                  allowDocuments={type !== 'hybrid'} // hybrid takes pictures and videos only; documents have their own module type
+                  onUploadMedia={type === 'hybrid' ? uploadForEditor : undefined}
+                />
+              </Form.Item>
+            )}
+          </FormSection>
         </div>
 
-        {type === 'scorm' && (
-          <Form.Item
-            name="scormPackage"
-            label={<L label="SCORM Content" required hint="No quiz or certificate at the module level - those stay set on the course." />}
-            rules={[{ validator: (_, v: ScormValue | null) => reject(v || module ? null : 'Upload a SCORM package for this module.') }]} // editing may remove the package
-          >
-            <ScormInput onBusyChange={track} />
-          </Form.Item>
-        )}
-
-        {type === 'video' && (
-          <Form.Item name="videoSource" label={<L label="Video Source" />}>
-            <Segmented block options={[{ value: 'file', label: 'Upload file' }, { value: 'link', label: 'Video link' }]} />
-          </Form.Item>
-        )}
-
-        {MEDIA_TYPES.includes(type) && !byLink && (
-          <Form.Item
-            name="media"
-            className="form-item-grow"
-            label={<L label={`Module ${type[0].toUpperCase() + type.slice(1)}`} required hint={fileHint} />}
-            rules={[{ validator: (_, v: MediaValue | null) => reject(v ? null : type === 'video' ? 'Upload a video file.' : `Upload a file for this ${type} module.`) }]}
-          >
-            <MediaInput type={type} onBusyChange={track} />
-          </Form.Item>
-        )}
-
-        {byLink && (
-          <Form.Item
-            name="videoUrl"
-            label={<L label="External Video URL" required hint={initial.media ? 'Saving a link removes the uploaded file.' : 'A YouTube or Vimeo link, or a direct .mp4 / .webm link.'} />}
-            rules={[{ validator: (_, v: string) => reject((v ?? '').trim() ? validateVideoLink(v, isPlayableLink) : 'Paste a video link.') }]}
-          >
-            <Input aria-label="External Video URL" placeholder="e.g. YouTube or Vimeo link" />
-          </Form.Item>
-        )}
-
-        {(type === 'image' || type === 'video') && (
-          <Form.Item name="displaySize" label={<L label="Display Size" hint={`How wide the ${type} appears to learners.`} />}>
-            <Select aria-label="Display Size" options={DISPLAY_SIZES.map((d) => ({ value: d.value, label: d.label }))} />
-          </Form.Item>
-        )}
-
-        {showEditor && (
-          <Form.Item
-            name="content"
-            label={<L label="Module Content" required />}
-            rules={[{ validator: (_, v: string) => reject(validateModuleContent(v ?? '', type === 'hybrid' ? 'hybrid' : 'text')) }]}
-          >
-            <RichTextEditor
-              key={type /* a fresh editor when switching between text and hybrid: hybrid adds the Insert menu */}
-              placeholder="Enter module content"
-              allowDocuments={type !== 'hybrid'} // hybrid takes pictures and videos only; documents have their own module type
-              onUploadMedia={type === 'hybrid' ? uploadForEditor : undefined}
-            />
-          </Form.Item>
-        )}
-
-        <div className="mt-auto">
-          <FormButtons>
+        <div className="cf-footer mt-auto">
+          <div className="cf-progress">Fields marked * are required</div>
+          <div className="cf-footer-actions">
             <Button onClick={onClose} disabled={busy}>Cancel</Button>
             <Button type="primary" htmlType="submit" loading={busy} disabled={busy || uploading > 0}>
               {busy ? 'Saving…' : uploading > 0 ? 'Uploading…' : module ? 'Save Changes' : 'Create Module'}
             </Button>
-          </FormButtons>
+          </div>
         </div>
       </Form>
     </BrandModal>

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ProductName } from '../../components/ui/ProductName'
-import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Divider, Form, Input } from "antd";
 import { ArrowRight, Check } from "lucide-react";
 import { getSsoConfig, ssoLoginUrl } from "../../api/auth";
@@ -131,6 +131,9 @@ export default function LoginPage() {
   const { status, login } = useAuth();
   const navigate = useNavigate();
   const [query] = useSearchParams();
+  // a signed-out visitor who followed an e-mail's link (?ref=email) goes on to that page; anyone else to the dashboard
+  const asked = (useLocation().state as { from?: string } | null)?.from ?? "";
+  const from = new URLSearchParams(asked.split("?")[1]).get("ref") === "email" ? asked : "/";
   const [error, setError] = useState(() => SSO_PROBLEMS[query.get("sso") ?? ""] ?? "");
   const sso = useQuery(getSsoConfig, "sso-config");
   const [busy, setBusy] = useState(false);
@@ -143,7 +146,7 @@ export default function LoginPage() {
   // reports "missing" on a 404 (the page does not exist). Any other lookup failure keeps the sign-in usable.
   const { status: domain, brand } = useBrand();
   if (domain === "missing") return <NotFoundPage showBackToStart={false} />;
-  if (status === "authenticated" && !signingIn) return <Navigate to="/" replace />;
+  if (status === "authenticated" && !signingIn) return <Navigate to={from} replace />;
   if (domain === "loading") return null;
 
   // A saved brand's cleared headline or paragraph stays empty; a host with no saved brand (localhost) shows the Sagarsoft text.
@@ -169,7 +172,7 @@ export default function LoginPage() {
         password: v.password,
       });
       await new Promise((done) => setTimeout(done, SPLASH_MS)); // the launch splash, now with the tenant's letter
-      navigate("/", { replace: true });
+      navigate(from, { replace: true });
     } catch (e) {
       setSigningIn(false);
       setError(
@@ -239,7 +242,7 @@ export default function LoginPage() {
       {sso.data?.enabled && (
         <>
           <Divider plain className="my-3">or</Divider>
-          <Button block size="large" icon={<MicrosoftMark />} onClick={() => window.location.assign(ssoLoginUrl())}>
+          <Button block size="large" icon={<MicrosoftMark />} onClick={() => window.location.assign(ssoLoginUrl(from === "/" ? "" : from))}>
             Sign in with Microsoft
           </Button>
         </>

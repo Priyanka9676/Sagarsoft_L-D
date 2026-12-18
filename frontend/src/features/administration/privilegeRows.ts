@@ -30,7 +30,7 @@ const SECTIONS: PrivilegeSection[] = [
     action('Approve batches', 'Approve or reject on Course Schedule', P.batchApprove),
     screen('Course Content', 'Create and edit courses and quizzes', P.contentView),
     screen('Approvals', 'Approve new courses; without it a course waits for approval', P.courseApprove),
-    screen('Announcements', 'Post to the learners of a course', P.announcementManage),
+    screen('Announcements', 'Post to everyone, a role, a course or chosen people', P.announcementManage),
     screen('Course Requests', "Approve the course requests of direct reports", P.requestApprove),
   ] },
   { name: 'Policies', rows: [
@@ -54,7 +54,7 @@ const SECTIONS: PrivilegeSection[] = [
     screen('Roles & Privileges', 'Choose what each role can do', P.roleManage),
     screen('Notification Settings', 'Templates, recipients and reminder days', P.templateManage),
     screen('Notification Log', 'Delivery history and resend', P.logView),
-    screen('Course Categories', 'Groups for courses', P.categoryManage),
+    screen('Course Lookups', 'Course categories, grades and bands', P.categoryManage),
     screen('Audit Log', 'What was done, by whom and when', P.auditLogView),
   ] },
 ]
