@@ -3,7 +3,8 @@
     [logo]                                   COURSE ENROLLMENT     <- the notification type
     ███ You are enrolled in Workplace Safety ███                   <- the subject, on the brand's primary colour
     Hello Asha, ...                                                <- the type's template (catalog.py / the admin's text)
-    [ Open Sagarsoft ]                                             <- when KANVAS_LMS_APP_URL is set
+    [ View Course ]                                                <- when KANVAS_LMS_APP_URL is set: the page the
+    https://lms.example.com/my-learning/12?ref=email                  notification is about, also written out
     footer: automated message, support address, (c) year
 
 The brand is the one saved in Admin Panel > Branding (brands). Its logo is used when it is a PNG or
@@ -122,10 +123,28 @@ def _table(style: str, rows: str, width: str = "100%") -> str:
     )
 
 
-def _button(brand: EmailBrand) -> str:
+def page_of(brand: EmailBrand, path: str = "") -> tuple[str, str] | None:
+    """(address, button label) of the web app page a mail leads to; None when the app's address is not set. `path` is the
+    page the notification is about, "" for the home page."""
     if not brand.app_url:
+        return None
+    # the calendar page is switched off in the web app (frontend src/features/flags.ts): its events lead to My Learning
+    if path.startswith("/calendar"):
+        path = "/my-learning"
+    label = (
+        "View Course" if path.startswith("/my-learning/")
+        else "View My Learning" if path == "/my-learning"
+        else f"Open {brand.name}"
+    )
+    # the mark tells the sign-in page to go on to this page (without it, signing in lands on the dashboard)
+    return brand.app_url.rstrip("/") + (f"{path}?ref=email" if path else ""), label
+
+
+def _button(brand: EmailBrand, path: str = "") -> str:
+    page = page_of(brand, path)
+    if page is None:
         return ""
-    url, label = html.escape(brand.app_url, quote=True), html.escape(f"Open {brand.name}")
+    url, label = html.escape(page[0], quote=True), html.escape(page[1])
     return (
         '<tr><td style="padding:4px 36px 32px">'
         + _table(
@@ -137,14 +156,19 @@ def _button(brand: EmailBrand) -> str:
             f'font-weight:600;color:{brand.on_primary};text-decoration:none;border-radius:6px">{label}</a></td></tr>',
             width="auto",
         )
+        + f'<p style="margin:14px 0 0;{_FONT}font-size:12px;line-height:1.6;color:#8a8f9e">Or copy this link:<br>'
+        f'<a href="{url}" target="_blank" style="color:#5b6070;word-break:break-all">{url}</a></p>'
         + "</td></tr>"
     )
 
 
-def wrap(content_html: str, brand: EmailBrand, *, inline_logo: bool, title: str = "", label: str = "") -> str:
+def wrap(
+    content_html: str, brand: EmailBrand, *, inline_logo: bool, title: str = "", label: str = "", path: str = "",
+) -> str:
     """The whole e-mail document around the message.
 
-    `title`: the heading on the colour band (the subject); `label`: the small type name beside the logo.
+    `title`: the heading on the colour band (the subject); `label`: the small type name beside the logo;
+    `path`: the web app page the button opens.
     `inline_logo`: True for a sent mail (the logo is the attachment LOGO_CID), False for a preview in the browser (the
     logo is a data: address)."""
     logo_src = f"cid:{LOGO_CID}" if inline_logo else brand.logo_data_uri()
@@ -188,7 +212,7 @@ def wrap(content_html: str, brand: EmailBrand, *, inline_logo: bool, title: str 
     card = _table(
         "width:100%;max-width:600px;background:#ffffff;border:1px solid #e3e5ec;border-radius:10px;"
         "border-collapse:separate;overflow:hidden",
-        header + band + message + _button(brand),
+        header + band + message + _button(brand, path),
         width="600",
     )
     return (

@@ -193,7 +193,7 @@ page. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 ## 7. Notifications
 
 In-app (the bell) and e-mail notifications for: course enrollment, upcoming classes, assessment deadlines, assignment
-(assessment) submissions, course announcements, course updates, certificate issuance and training reminders. The code is
+(assessment) submissions, announcements, course updates, certificate issuance and training reminders. The code is
 in `app/notifications/` (routers, services, repositories, models and schemas; each `__init__.py` says what is where).
 
 - **Users**: `/lms/notifications/me` — their own notifications, unread count, mark read / unread, dismiss.
@@ -202,7 +202,11 @@ in `app/notifications/` (routers, services, repositories, models and schemas; ea
   defaults.
 - **History** (Admin and HR): `/lms/notifications/logs` — recipient, type, sent date and delivery status of every
   notification (both channels, with read state), summary, Excel / CSV export, resend of a failed e-mail.
-- **Announcements** (`announcement.manage`): `/lms/announcements`.
+- **Announcements** (`announcement.manage`): `/lms/announcements` — post to everyone, to some roles (narrowed by
+  department and location), to the learners of a course or one batch, or to chosen people; normal or important.
+  `GET /audience-options` (roles, departments, locations with their head counts), `GET /people?q=` (the person picker) and
+  `POST /audience-preview` (how many people an audience holds, how they would be told) feed the compose screen. Existing
+  databases: `sql_change_scripts/17-12-2026/announcement_audiences.sql`.
 
 E-mail is off by default (`KANVAS_LMS_EMAIL_NOTIFICATIONS=false`): notifications are in-app only. To send e-mail set
 `KANVAS_LMS_EMAIL_NOTIFICATIONS=true` plus `KANVAS_LMS_SMTP_HOST`, `_PORT`, `_USERNAME`, `_PASSWORD`, `_FROM` and

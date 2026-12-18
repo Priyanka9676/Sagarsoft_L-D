@@ -106,16 +106,25 @@ def course_updated(
     ), background)
 
 
+def announcement_link(enrollment_id: int | None) -> str:
+    """Where an announcement leads: the course page for a course's learners, otherwise the notifications page."""
+    return course_link(enrollment_id) if enrollment_id is not None else "/notifications"
+
+
 def course_announcement(
-    db: Session, background: BackgroundTasks | None, *, announcement: CourseAnnouncement, course: Course,
-    learners: Iterable[tuple[int, int]], posted_by: str,
+    db: Session, background: BackgroundTasks | None, *, announcement: CourseAnnouncement, course: Course | None,
+    recipients: Iterable[Learner], audience_label: str, posted_by: str,
 ) -> Outcome:
-    """`learners` are (enrolment id, user id) pairs."""
+    """An announcement to its audience. `course_name` is the course, or the audience's name when it is not a course's
+    learners, so the texts written for course announcements still read well. An important one starts its title with
+    `priority_tag`."""
     return notify(db, Notice(
-        E.COURSE_ANNOUNCEMENT, [Learner(uid, link=course_link(eid)) for eid, uid in learners],
+        E.COURSE_ANNOUNCEMENT, list(recipients),
         {
-            "course_name": course.name, "announcement_title": announcement.title,
-            "announcement_message": announcement.message, "posted_by": posted_by, "posted_on": today_text(),
+            "course_name": course.name if course else audience_label, "audience_name": audience_label,
+            "announcement_title": announcement.title, "announcement_message": announcement.message,
+            "priority_tag": "Important: " if announcement.priority == "important" else "",
+            "posted_by": posted_by, "posted_on": today_text(),
         },
         entity_type="announcement", entity_id=announcement.id, actor_id=announcement.created_by,
     ), background)

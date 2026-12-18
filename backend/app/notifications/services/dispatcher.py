@@ -136,7 +136,13 @@ def _queue(db: Session, notice: Notice) -> Outcome:
             emails.append(NotificationLog(
                 **base, channel=NotificationChannel.EMAIL, recipient_user_id=d.recipient.id, to_addrs=to_addr,
                 subject=render.single_line(prefix + render.render(cfg.subject, values, escape=False), SUBJECT_MAX),
-                status=status, dedupe_key=key, context={**values, **({"_note": note} if note else {})},
+                status=status, dedupe_key=key,
+                context={
+                    **values,
+                    **({"_note": note} if note else {}),
+                    # the page the mail's button opens; a copy has none (the learner's page is not the reader's)
+                    **({"_link": d.entry.link} if d.entry.link and not d.is_copy else {}),
+                },
             ))
 
     if not inbox and not emails:  # everyone already had it (a reminder the scheduler sent before)

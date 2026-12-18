@@ -21,6 +21,7 @@ def client(Session, monkeypatch):
     monkeypatch.setattr(s, "azure_client_id", "client")
     monkeypatch.setattr(s, "azure_client_secret", "secret")
     monkeypatch.setattr(s, "cors_origins", [APP])
+    monkeypatch.setattr(s, "lms_app_url", "")  # not the one in .env
     monkeypatch.setattr(s, "lms_cookie_secure", False)
     monkeypatch.setattr(s, "lms_refresh_cookie_samesite", "lax")
     with Session() as db:
@@ -95,3 +96,10 @@ def test_the_browser_is_never_sent_to_an_origin_that_is_not_listed(client, monke
 def test_email_login_still_works(client):
     answer = client.post("/lms/auth/login", json={"identifier": "ann@example.com", "password": "Secret-123"}, headers={"Origin": APP})
     assert answer.status_code == 200
+
+
+def test_signing_in_goes_on_to_the_page_an_email_linked_to(client, monkeypatch):
+    sent = start(client, f"{APP}/my-learning/7")
+    monkeypatch.setattr(azure, "redeem_code", lambda code, *, code_verifier, nonce: {"preferred_username": "ann@example.com"})
+    answer = client.get("/lms/auth/sso/callback", params={"code": "abc", "state": sent["state"]}, follow_redirects=False)
+    assert answer.headers["location"] == f"{APP}/my-learning/7"

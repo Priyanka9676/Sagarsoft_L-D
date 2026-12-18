@@ -20,7 +20,7 @@ from app.schemas.learning import QuizSubmitIn
 from app.services import authoring, content, learning
 from app.services import quiz as quiz_service
 from app.services.learning_progress import Evaluation
-from app.notifications.services import catalog, delivery, dispatcher, mailer, render, scheduler
+from app.notifications.services import catalog, delivery, dispatcher, layout, mailer, render, scheduler
 from app.setup_db import seed_notification_templates
 
 from .conftest import World as W
@@ -501,6 +501,95 @@ def test_no_announcement_while_the_type_is_switched_off_or_without_the_privilege
     assert client(ADMIN, "batch.manage").post("/lms/announcements", json=body).status_code == 403
 
 
+def _post(client, **body):
+    body.setdefault("title", "Holiday on Friday")
+    body.setdefault("message", "The office is closed.")
+    return client().post("/lms/announcements", json=body)
+
+
+def _everyone_but_the_poster(db):
+    return {u.id for u in db.scalars(select(lm.LmsUser).where(lm.LmsUser.is_active.is_(True)))} - {ADMIN}
+
+
+def test_an_announcement_to_everyone_skips_the_poster(db, client):
+    r = _post(client, audienceType="all")
+    assert r.status_code == 201, r.text
+    body = r.json()
+    everyone = _everyone_but_the_poster(db)
+    assert body["recipientCount"] == len(everyone) and body["audienceType"] == "all" and body["audienceLabel"] == "Everyone"
+    assert body["courseId"] is None and body["courseName"] is None
+    assert len(inbox(db, LINA, "course_announcement")) == 1 and inbox(db, HR, "course_announcement")
+    assert inbox(db, ADMIN, "course_announcement") == []
+    (n,) = inbox(db, LINA, "course_announcement")
+    assert n.link == "/notifications" and n.message == "Everyone: The office is closed."
+
+
+def test_an_announcement_to_roles_and_to_a_department_or_location(db, client):
+    assert _post(client, audienceType="roles", roles=["hr"]).json()["recipientCount"] == 1
+    assert len(inbox(db, HR, "course_announcement")) == 1 and inbox(db, LINA, "course_announcement") == []
+
+    lina = db.get(lm.LmsUser, LINA)
+    lina.department, lina.location = "Sales", "Pune"
+    db.get(lm.LmsUser, LIAM).department = "Sales"
+    db.commit()
+    r = _post(client, audienceType="all", departments=["Sales"], locations=["Pune"]).json()
+    assert r["recipientCount"] == 1 and r["audienceLabel"] == "Everyone · Sales · Pune"
+    assert r["audience"] == {"roles": [], "departments": ["Sales"], "locations": ["Pune"], "userIds": []}
+    r = _post(client, audienceType="roles", roles=["learner"], departments=["Sales"]).json()
+    assert r["recipientCount"] == 2 and r["audienceLabel"] == "Learner · Sales"
+
+
+def test_an_announcement_to_chosen_people_and_an_important_one(db, client):
+    r = _post(client, audienceType="people", userIds=[LINA, LINA, 999999], priority="important")
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["recipientCount"] == 1 and body["audienceLabel"] == "Lina" and body["priority"] == "important"
+    (n,) = inbox(db, LINA, "course_announcement")
+    assert n.title == "Important: Holiday on Friday"
+    assert client().get("/lms/announcements", params={"audienceType": "people"}).json()["total"] == 1
+    assert client().get("/lms/announcements", params={"audienceType": "roles"}).json()["total"] == 0
+
+
+@pytest.mark.parametrize("body, code", [
+    ({"audienceType": "roles", "roles": []}, 422),
+    ({"audienceType": "roles", "roles": ["wizard"]}, 422),  # no such role
+    ({"audienceType": "roles", "roles": ["hr"], "locations": ["Nowhere"]}, 422),  # nobody matches
+    ({"audienceType": "people", "userIds": []}, 422),
+    ({"audienceType": "people", "userIds": [999999]}, 422),
+    ({"audienceType": "course"}, 422),  # no course chosen
+    ({"audienceType": "everybody"}, 422),
+])
+def test_audience_errors(client, body, code):
+    assert _post(client, **body).status_code == code
+
+
+def test_the_preview_counts_the_audience_and_says_how_they_are_told(db, client):
+    r = client().post("/lms/announcements/audience-preview", json={"audienceType": "roles", "roles": ["hr", "admin"]})
+    body = r.json()
+    assert r.status_code == 200 and body["count"] == 1 and body["sample"] == ["Hari HR"] and body["label"] == "HR, Admin"
+    assert body["enabled"] is True and body["inApp"] is True and body["email"] is False  # no mail account in this test
+    empty = client().post("/lms/announcements/audience-preview", json={"audienceType": "people", "userIds": [999999]}).json()
+    assert empty["count"] == 0 and empty["sample"] == []
+    configure(client, "course_announcement", isEnabled=False)
+    assert client().post("/lms/announcements/audience-preview", json={"audienceType": "all"}).json()["enabled"] is False
+
+
+def test_the_audience_options_and_the_people_search(db, client):
+    lina = db.get(lm.LmsUser, LINA)
+    lina.department, lina.location = "Sales", "Pune"
+    db.commit()
+    options = client().get("/lms/announcements/audience-options").json()
+    assert options["everyone"] == len(_everyone_but_the_poster(db)) + 1
+    assert {"code": "hr", "name": "HR", "count": 1} in options["roles"]
+    assert options["departments"] == [{"name": "Sales", "count": 1}] and options["locations"] == [{"name": "Pune", "count": 1}]
+
+    found = client().get("/lms/announcements/people", params={"q": "LIN"}).json()
+    assert [p["name"] for p in found] == ["Lina"] and found[0]["email"] == "lina@acme.test" and found[0]["department"] == "Sales"
+    assert len(client().get("/lms/announcements/people").json()) >= 5
+    for path in ("audience-options", "people"):
+        assert client(ADMIN, "batch.manage").get(f"/lms/announcements/{path}").status_code == 403
+
+
 # ------------------------------------------------------------------------------------------------- history
 def test_the_history_shows_recipient_type_date_status_and_read_state(db, client):
     create_batch(client, [LINA, LIAM])
@@ -592,3 +681,28 @@ def test_with_email_notifications_off_nothing_goes_by_email(db, client, smtp, mo
     assert history(db, channel=NotificationChannel.EMAIL) == []
     assert {r.recipient_user_id for r in history(db, channel=NotificationChannel.IN_APP)} >= {LINA, LIAM}
     assert client().post(f"/lms/notifications/logs/{logs[0].id}/resend").status_code == 409
+
+
+# ------------------------------------------------------------------------------------------- links in e-mails
+def test_an_email_links_to_the_page_it_is_about():
+    brand = layout.EmailBrand(
+        name="Acme", primary="#1b2039", logo=b"x", logo_mime="image/png", app_url="https://lms.acme.test/",
+    )
+    mail = delivery.branded_mail(1, "a@acme.test", "S", "<p>Hi</p>", brand, title="S", label="L", path="/my-learning/7")
+    assert mail.body_text.count("View Course: https://lms.acme.test/my-learning/7?ref=email") == 1
+    assert 'href="https://lms.acme.test/my-learning/7?ref=email"' in mail.body_html and "Or copy this link:" in mail.body_html
+    # the calendar page is switched off in the web app
+    assert layout.page_of(brand, "/calendar?date=2026-12-08&event=1") == (
+        "https://lms.acme.test/my-learning?ref=email", "View My Learning",
+    )
+    assert layout.page_of(brand) == ("https://lms.acme.test", "Open Acme")
+
+
+def test_addresses_written_in_an_email_are_clickable():
+    body = delivery.email_body(
+        '<p>{{ event_details }}</p><p><a href="{{ meeting_link }}">Join</a></p>',
+        {"event_details": 'Join online: https://meet.test/a?x=1&y=2.\n"https://b.test"', "meeting_link": "https://c.test"},
+    )
+    assert 'href="https://meet.test/a?x=1&amp;y=2"' in body and "</a>.<br>" in body
+    assert 'href="https://b.test"' in body and "&quot;<a" in body
+    assert '<a href="https://c.test">Join</a>' in body

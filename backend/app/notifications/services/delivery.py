@@ -70,7 +70,7 @@ def _render(db: Session, rows: list[NotificationLog]) -> tuple[list[mailer.Mail]
             content = email_body(configs[key].body_html, row.context or {})
             mails.append(branded_mail(
                 row.id, row.to_addrs, row.subject or "", content, brand,
-                title=row.subject or "", label=type_name(row.event_type),
+                title=row.subject or "", label=type_name(row.event_type), path=(row.context or {}).get("_link", ""),
             ))
         except Exception as exc:  # noqa: BLE001 - e.g. a retired notification type
             results[row.id] = (NotificationStatus.FAILED, f"Cannot render ({type(exc).__name__})")
@@ -79,17 +79,20 @@ def _render(db: Session, rows: list[NotificationLog]) -> tuple[list[mailer.Mail]
 
 def branded_mail(
     key: int, to_addr: str, subject: str, content_html: str, brand: layout.EmailBrand, *, title: str, label: str,
+    path: str = "",
 ) -> mailer.Mail:
     """A mail whose message sits in the branded frame, with the logo attached inline. `title`: the heading (the subject
     without a "[Test]" mark); `label`: the notification type's name."""
     text = [title, "", render.plain_text(content_html)]
-    if brand.app_url:
-        text += ["", f"Open {brand.name}: {brand.app_url}"]
+    page = layout.page_of(brand, path)
+    if page is not None:
+        text += ["", f"{page[1]}: {page[0]}"]
     text += ["", "--", f"This is an automated message from {brand.name}. Please do not reply to this e-mail."]
     if brand.support_email:
         text.append(f"Need help? Contact {brand.support_email}")
     return mailer.Mail(
-        key, to_addr, subject, layout.wrap(content_html, brand, inline_logo=True, title=title, label=label),
+        key, to_addr, subject,
+        layout.wrap(content_html, brand, inline_logo=True, title=title, label=label, path=path),
         inline_images=((layout.LOGO_CID, brand.logo, brand.logo_mime),), body_text="\n".join(text),
     )
 
@@ -101,7 +104,7 @@ def type_name(event_type: str | None) -> str:
 
 def email_body(body_template: str, context: dict) -> str:
     """The e-mail body: the rendered template, after the copy note when the mail is a copy."""
-    body = render.render(body_template, context, escape=True)
+    body = render.linkify(render.render(body_template, context, escape=True))
     note = context.get("_note")
     if note:
         body = (

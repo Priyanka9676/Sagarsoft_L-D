@@ -16,6 +16,9 @@ _PLACEHOLDER = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
 _FORBIDDEN_MARKUP = re.compile(r"<\s*(script|iframe|object|embed|form|meta|link|base)\b|\bon\w+\s*=|javascript\s*:", re.I)
 _TAG = re.compile(r"<[^>]+>")
 _BLOCK_END = re.compile(r"</\s*(p|div|h[1-6]|li|tr)\s*>|<\s*br\s*/?\s*>", re.I)
+_TAG_SPLIT = re.compile(r"(<[^>]*>)")
+# an address in escaped text: it ends at a space or at an escaped quote or angle bracket
+_URL = re.compile(r"""https?://(?:(?!&(?:quot|#x27|lt|gt|nbsp);)[^\s<>"'])+""")
 _OLD_NAMES = {"tenant_name": "company_name"}  # saved templates may still use a former variable name
 _LABEL_END = re.compile(r"</\s*th\s*>", re.I)  # a details row's label: "Course: ..."
 _CELL_END = re.compile(r"</\s*td\s*>", re.I)
@@ -57,6 +60,28 @@ def render(text: str, values: Mapping[str, object], *, escape: bool) -> str:
         return html.escape(v).replace("\r\n", "\n").replace("\n", "<br>") if escape else v.replace("\r", "")
 
     return _PLACEHOLDER.sub(sub, text)
+
+
+def linkify(body_html: str) -> str:
+    """Makes the web addresses written in the text of an e-mail body clickable (a meeting link, one in an announcement).
+    Addresses inside a tag, and the text of an existing link, are left alone."""
+
+    def anchor(m: re.Match) -> str:
+        url = m.group(0).rstrip(".,:!?)]")
+        rest = m.group(0)[len(url):]
+        return f'<a href="{url}" target="_blank" style="color:#1d4ed8;word-break:break-all">{url}</a>{rest}'
+
+    parts = _TAG_SPLIT.split(body_html)
+    in_link = False
+    for i, part in enumerate(parts):
+        if i % 2:  # a tag
+            if re.match(r"<a[\s>]", part, re.I):
+                in_link = True
+            elif re.match(r"</a\s*>", part, re.I):
+                in_link = False
+        elif not in_link:
+            parts[i] = _URL.sub(anchor, part)
+    return "".join(parts)
 
 
 def single_line(text: str, limit: int) -> str:

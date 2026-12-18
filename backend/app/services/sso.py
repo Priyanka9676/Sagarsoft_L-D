@@ -44,6 +44,16 @@ def _web_app_url(return_to: str | None) -> str:
     return (s.lms_app_url or (s.cors_origins[0] if s.cors_origins else "")).rstrip("/")
 
 
+def _web_app_path(return_to: str | None) -> str:
+    """The page to open after signing in (an e-mail's link led there): the path of `return_to` when its origin is an
+    allowed one, else the home page."""
+    if return_to:
+        parts = urlsplit(return_to)
+        if parts.path.startswith("/") and is_allowed_origin(f"{parts.scheme}://{parts.netloc}"):
+            return f"{parts.path}?{parts.query}" if parts.query else parts.path
+    return "/"
+
+
 def _challenge(verifier: str) -> str:
     return base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
 
@@ -55,7 +65,8 @@ def start(return_to: str | None) -> RedirectResponse:
     state, nonce, verifier = secrets.token_urlsafe(24), secrets.token_urlsafe(24), secrets.token_urlsafe(48)
     pending = jwt.encode(
         {
-            "state": state, "nonce": nonce, "verifier": verifier, "app": _web_app_url(return_to), "aud": STATE_AUDIENCE,
+            "state": state, "nonce": nonce, "verifier": verifier, "app": _web_app_url(return_to), "path": _web_app_path(return_to),
+            "aud": STATE_AUDIENCE,
             "exp": datetime.now(timezone.utc) + timedelta(seconds=STATE_SECONDS),
         },
         s.lms_jwt_secret, algorithm=s.lms_jwt_algorithm,
@@ -127,6 +138,6 @@ def callback(db: Session, request: Request, code: str | None, state: str | None,
         db.commit()
         return _back(app_url, "/login?sso=inactive")
     user, role = loaded
-    response = _back(app_url, "/")
+    response = _back(app_url, pending.get("path") or "/")
     auth.start_session(db, request, response, user, role.code, details={"loginBy": "microsoft"})
     return response

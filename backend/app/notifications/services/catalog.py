@@ -162,17 +162,18 @@ SPECS: dict[E, EventSpec] = {
             (G.LEARNER,), _ALL_GROUPS,
         ),
         EventSpec(
-            E.COURSE_ANNOUNCEMENT, "Course Announcement",
-            "When an announcement is posted to the learners of a course or of one of its batches.",
-            "manual", _BROADCAST + ("announcement_title", "announcement_message", "posted_by", "posted_on"),
-            "{{ course_name }}: {{ announcement_title }}",
-            "<p>Hello {{ recipient_name }},</p><p>A new announcement was posted for <b>{{ course_name }}</b>:</p>"
+            E.COURSE_ANNOUNCEMENT, "Announcement",
+            "When an announcement is posted: to everyone, to some roles, departments or locations, to the learners of a "
+            "course or one of its batches, or to chosen people.",
+            "manual", _BROADCAST + ("audience_name", "announcement_title", "announcement_message", "priority_tag", "posted_by", "posted_on"),
+            "{{ course_name }}: {{ priority_tag }}{{ announcement_title }}",
+            "<p>Hello {{ recipient_name }},</p><p>A new announcement was posted for <b>{{ audience_name }}</b>:</p>"
             + _callout(
-                '<p style="margin:0 0 8px;font-size:16px;font-weight:600">{{ announcement_title }}</p>'
+                '<p style="margin:0 0 8px;font-size:16px;font-weight:600">{{ priority_tag }}{{ announcement_title }}</p>'
                 '<p style="margin:0">{{ announcement_message }}</p>'
             )
             + _MUTED + "Posted by {{ posted_by }} on {{ posted_on }}</p>",
-            "{{ announcement_title }}",
+            "{{ priority_tag }}{{ announcement_title }}",
             "{{ course_name }}: {{ announcement_message }}",
             (G.LEARNER,), _COPY_GROUPS, broadcast=True,
         ),
@@ -287,7 +288,7 @@ SAMPLE: dict[str, str] = {
     "course_name": "Workplace Safety Essentials", "batch_name": "Batch A - October", "start_date": "01 Oct 2026",
     "end_date": "31 Oct 2026", "due_date": "25 Oct 2026", "days_left": "3", "when": "in 3 days", "score": "80%",
     "pass_score": "70%", "result": "Passed", "attempt_no": "1", "submitted_on": "09 Oct 2026",
-    "announcement_title": "Live session moved to Friday",
+    "audience_name": "Workplace Safety Essentials", "priority_tag": "", "announcement_title": "Live session moved to Friday",
     "announcement_message": "The live session moves to Friday at 3 pm.\nThe meeting link stays the same.",
     "posted_by": "Training Team", "posted_on": "05 Oct 2026", "update_summary": "New module added: Fire Safety Basics",
     "updated_on": "05 Oct 2026", "completed_on": "09 Oct 2026", "certificate_number": "SAGARSOFT-0001-202610-000042",
